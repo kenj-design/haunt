@@ -1,12 +1,10 @@
 /**
- * Whether this device is one visit away from forgetting the account.
+ * Whether this device is one visit away from forgetting its saved session.
  *
  * iOS deletes script-writable storage — including the one localStorage key the
- * session lives in — after seven days without a visit to the site. Since the
- * recovery code is derived rather than stored, nobody can put that account back:
- * eviction is loss. A web app added to the Home Screen is exempt, because it gets
- * its own storage container, so on iOS that is not a nicety but the difference
- * between a durable account and a temporary one.
+ * session lives in — after seven days without a visit to the site. The username
+ * and password can restore a session after that, but adding the web app to the
+ * Home Screen keeps Safari from clearing its saved session during that period.
  *
  * Nothing here can trigger the install — no browser exposes it — so the app can
  * only say where the button is.

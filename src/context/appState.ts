@@ -28,9 +28,9 @@ export type Screen =
   | { name: 'pass'; hauntId: string }
   | { name: 'drop' }
   | { name: 'notifications' }
-  | { name: 'recovery' }
+  | { name: 'credentials' }
+  | { name: 'credentials-preview' }
   | { name: 'design' }
-  | { name: 'recovery-preview' }
   | { name: 'sign-in-preview' }
   | { name: 'friend'; handle: string }
 
@@ -46,19 +46,15 @@ export interface AppState {
   friendRequests: FriendRequest[]
 
   // --- account ---
-  /**
-   * True while this account exists only on this device.
-   *
-   * The shell blocks on it after onboarding: without a recovery code, losing
-   * the device loses everything. Always false on a backend without accounts.
-   */
-  needsRecoveryCode: boolean
+  /** True for older anonymous and recovery-code accounts that have not migrated. */
+  needsCredentials: boolean
+  accountUsername: string | null
   /** Whether this backend has accounts. False on the mock backend. */
   hasAccounts: boolean
-  /** Mints a recovery code and returns it once. Never callable twice for the same code. */
-  createRecoveryCode: () => Promise<string>
-  /** Marks the code as saved, releasing the shell. */
-  confirmRecoveryCodeSaved: () => void
+  /** Adds or changes the Supabase username and password for this account. */
+  setAccountCredentials: (username: string, password: string, currentPassword?: string) => Promise<void>
+  /** Ends the session on this device and returns to the way in. */
+  signOut: () => Promise<void>
 
   // --- session + navigation ---
   onboarded: boolean
@@ -90,7 +86,7 @@ export interface AppState {
   completeOnboarding: (handle: string) => Promise<boolean>
   /** Claims a handle early so onboarding can show availability before advancing. */
   claimOnboardingHandle: (handle: string) => Promise<string | null>
-  /** Signs into an existing account with its recovery code and reloads it. */
+  /** Signs into an older account with its recovery code and reloads it. */
   recoverWithCode: (code: string) => Promise<void>
   /** Asks for location only when a location-dependent screen is entered. */
   requestLocation: () => Promise<boolean>

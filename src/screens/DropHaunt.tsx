@@ -19,7 +19,7 @@
  * so the map fills up without anything leaking. The few words a finder writes
  * for friends are still added afterwards, on Haunt Detail.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   Camera,
   Check,
@@ -28,6 +28,7 @@ import {
   MapPin,
   Plus,
   Users,
+  X,
 } from 'lucide-react'
 import { useApp } from '../context/appState'
 import { PrimaryButton, primaryButtonClass, ScreenHeader, VibePill } from '../components/ui'
@@ -36,7 +37,9 @@ import { inviteLabel } from '../lib/invite'
 import { stringSeed } from '../lib/seed'
 import ArrivalNoteComposer from '../components/ArrivalNoteComposer'
 import { HoldToRelease } from '../components/ShroudRitual'
-import LocationPickerMap from '../components/LocationPickerMap'
+/* Leaflet, and only for the people whose browser refused a location. Most
+   drops never render this, so it should not be in the first load. */
+const LocationPickerMap = lazy(() => import('../components/LocationPickerMap'))
 import { GRADIENT_SWATCHES, VIBE_TAGS } from '../domain'
 import type { Haunt, HauntDraft } from '../domain'
 import { zonePreviewTileUrl } from '../lib/geo'
@@ -75,7 +78,7 @@ function zoneTileStyle(zone: { x: number; y: number; lat?: number; lng?: number 
 }
 
 export default function DropHaunt() {
-  const { goBack, navigate, dropHaunt, friends, user, isBusy, location, requestLocation } = useApp()
+  const { goBack, navigate, setTab, dropHaunt, friends, user, isBusy, location, requestLocation } = useApp()
   const scrollRef = useRef<HTMLDivElement>(null)
   const photoUrlsRef = useRef<string[]>([])
   const submittedRef = useRef(false)
@@ -132,6 +135,10 @@ export default function DropHaunt() {
     if (!files?.length) return
 
     const remaining = MAX_PHOTOS - photoUrlsRef.current.length
+    if (remaining <= 0) {
+      setPhotoError('up to 3 photos is plenty for one haunt')
+      return
+    }
     const nextUrls: string[] = []
     let error: string | null = null
 
@@ -153,6 +160,21 @@ export default function DropHaunt() {
       setPhotoUrls(next)
     }
     setPhotoError(error)
+  }
+
+  /**
+   * Takes a photo back off the haunt.
+   *
+   * The object URL is revoked here because nothing else will: the unmount
+   * cleanup only knows about the photos still on the draft, and after a drop
+   * lands the rest belong to the haunt.
+   */
+  const removePhoto = (url: string) => {
+    const next = photoUrlsRef.current.filter((candidate) => candidate !== url)
+    photoUrlsRef.current = next
+    setPhotoUrls(next)
+    setPhotoError(null)
+    URL.revokeObjectURL(url)
   }
 
   const canSubmit = name.trim().length > 0 && selectedLocation !== null
@@ -276,6 +298,28 @@ export default function DropHaunt() {
                 className="notes-name-input"
               />
             </div>
+            {photoUrls.length > 0 && (
+              <ul className="mt-2.5 flex flex-wrap gap-2" aria-label="photos on this haunt">
+                {photoUrls.map((url, index) => (
+                  <li key={url}>
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(url)}
+                      aria-label={`remove photo ${index + 1}`}
+                      className="pressable relative h-14 w-14 cursor-pointer overflow-hidden rounded-[14px] border border-white/[0.12]"
+                      style={{ backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                    >
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white/90 opacity-0 transition-opacity duration-200 hover:opacity-100 focus-visible:opacity-100">
+                        <X size={15} strokeWidth={1.8} />
+                      </span>
+                      <span className="absolute right-1 bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white/90">
+                        <X size={10} strokeWidth={2.2} />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {photoError && <p className="notes-error">{photoError}</p>}
           </section>
 
@@ -351,11 +395,17 @@ export default function DropHaunt() {
                 <p className="mt-3 text-[11px] leading-[1.45] text-white/42">
                   location access is off — drag anywhere in the world and tap the map to place this haunt.
                 </p>
-                <LocationPickerMap
-                  location={manualLocation}
-                  radius={radius}
-                  onChange={setManualLocation}
-                />
+                <Suspense
+                  fallback={
+                    <p className="mt-3 text-[11px] text-white/34">loading the map…</p>
+                  }
+                >
+                  <LocationPickerMap
+                    location={manualLocation}
+                    radius={radius}
+                    onChange={setManualLocation}
+                  />
+                </Suspense>
               </>
             )}
             {zoneEditing && (
@@ -464,7 +514,9 @@ export default function DropHaunt() {
         <Aftermath
           haunt={dropped}
           canPass={friends.length > 0}
-          onMap={goBack}
+          /* Named destination, not "wherever you came from": this screen is
+             also reached from the profile, where going back is not the map. */
+          onMap={() => setTab('map')}
           inviteFooter={inviteLabel(user.handle)}
           onOpen={() => navigate({ name: 'haunt', hauntId: dropped.id }, { replace: true })}
           onPass={() => navigate({ name: 'pass', hauntId: dropped.id }, { replace: true })}

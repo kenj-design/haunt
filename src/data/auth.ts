@@ -5,47 +5,33 @@
  * so `createAuthGateway()` returns `null` there and the app skips the whole
  * step. Anything that gates on a session has to cope with its absence.
  *
- * The model is device-first: opening the app makes an account, and a recovery
- * code is what lets that account move to another device. No email, no password
- * to invent, nothing to verify. The cost is that a lost code is a lost account,
- * which is why saving it is a step you cannot walk past.
+ * Supabase Auth accepts email or phone identifiers for password sign-in. The
+ * app maps usernames to private .invalid email aliases so no email is needed.
  */
 
 import { config } from '../config'
 
 export interface AuthSession {
   userId: string
-  /**
-   * True while the account exists only on this device.
-   *
-   * Until a recovery code is made, losing the device loses the account, so the
-   * app blocks on this before letting anyone properly in.
-   */
-  needsRecoveryCode: boolean
+  username: string | null
+  needsCredentials: boolean
 }
 
 export interface AuthGateway {
   /** The session on this device, or `null`. Never throws for "signed out". */
   currentSession(): Promise<AuthSession | null>
 
-  /** Makes a new account that lives on this device until a code is created. */
-  startFresh(): Promise<AuthSession>
+  createAccount(username: string, password: string): Promise<AuthSession>
+  signInWithUsernamePassword(username: string, password: string): Promise<AuthSession>
+  setCredentials(username: string, password: string, currentPassword?: string): Promise<AuthSession>
 
   /**
-   * Moves an existing account onto this device.
+   * Supports accounts created before username/password sign-in.
    *
    * Whatever was on this device before is left behind, not merged — see
    * `supabaseAuthGateway.ts` for why merging is not on the table.
    */
   signInWithRecoveryCode(code: string): Promise<AuthSession>
-
-  /**
-   * Mints a code for the signed-in account and returns it once.
-   *
-   * The only time it is ever readable. Calling this again replaces the old code,
-   * which stops working immediately.
-   */
-  createRecoveryCode(): Promise<string>
 
   signOut(): Promise<void>
 }

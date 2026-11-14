@@ -4,8 +4,8 @@
  * The art arrives as ink on paper; the paper is keyed out before it ships, so
  * what is left is the impression itself — transparent where the pad ran dry,
  * carrying its carving texture in the alpha channel rather than in a colour. The
- * inks are remapped to the app's own state colours, so a stamp sits in the
- * palette instead of importing a second one. See `docs/illustrations.md`.
+ * marks are rendered in pale grey so every stamp reads against Haunt's black
+ * ground. See `docs/illustrations.md`.
  *
  * Still hand-pressed, so it keeps a degree or two of tilt. Nothing under it: ink
  * on a black ground casts no shadow.
@@ -17,6 +17,14 @@
 import { useState } from 'react'
 import { artUrl } from '../lib/art'
 import type { ArtSlot } from '../lib/art'
+
+const ENGRAVED_ART = new Set<ArtSlot>([
+  'onboardOpen',
+  'onboardPassed',
+  'onboardName',
+  'onboardInvite',
+  'onboardWaiting',
+])
 
 export default function Stamp({
   slot,
@@ -34,6 +42,8 @@ export default function Stamp({
   const [missing, setMissing] = useState(false)
   if (missing) return null
 
+  const style = { transform: `rotate(${tilt}deg)` }
+
   return (
     <img
       src={artUrl(slot)}
@@ -42,8 +52,8 @@ export default function Stamp({
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       onError={() => setMissing(true)}
-      style={{ transform: `rotate(${tilt}deg)` }}
-      className={`stamp-mark ${className}`}
+      style={style}
+      className={`stamp-mark ${ENGRAVED_ART.has(slot) ? 'stamp-mark-engraved' : ''} ${className}`}
     />
   )
 }

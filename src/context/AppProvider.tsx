@@ -68,7 +68,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return dataSource
   }, [])
 
-  const previewOnboarding = useMemo(shouldPreviewOnboarding, [])
+  /*
+   * State, not a memo. The replay has to be able to end: holding it constant
+   * for the session meant the last step of a replayed intro re-rendered the
+   * intro, with no way out of it but a reload.
+   */
+  const [previewOnboarding, setPreviewOnboarding] = useState(shouldPreviewOnboarding)
   const invited = useMemo(invitedHandle, [])
   const invitedSent = useRef(false)
 
@@ -78,7 +83,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [pendingCount, setPendingCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [needsRecoveryCode, setNeedsRecoveryCode] = useState(false)
+  const [needsCredentials, setNeedsCredentials] = useState(false)
+  const [accountUsername, setAccountUsername] = useState<string | null>(null)
   const [hasAccounts, setHasAccounts] = useState(false)
   const [location, setLocation] = useState<UserLocation | null>(null)
 
@@ -104,7 +110,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setStatus('signed-out')
           return
         }
-        setNeedsRecoveryCode(session.needsRecoveryCode)
+        setNeedsCredentials(session.needsCredentials)
+        setAccountUsername(session.username)
       }
 
       dataSourceRef.current ??= await createDataSource()
@@ -181,10 +188,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * These are handed to `SignIn` as plain callbacks rather than the gateway
    * itself, so a screen never holds a piece of the data layer.
    */
-  const startFresh = useCallback(async () => {
-    await authGatewayRef.current?.startFresh()
-    await boot()
-  }, [boot])
+  const createAccount = useCallback(
+    async (username: string, password: string) => {
+      const gateway = authGatewayRef.current
+      if (!gateway) throw new Error('this backend has no accounts')
+      await gateway.createAccount(username, password)
+      await boot()
+    },
+    [boot],
+  )
+
+  const signInWithPassword = useCallback(
+    async (username: string, password: string) => {
+      const gateway = authGatewayRef.current
+      if (!gateway) throw new Error('this backend has no accounts')
+      await gateway.signInWithUsernamePassword(username, password)
+      await boot()
+    },
+    [boot],
+  )
 
   const recoverWithCode = useCallback(
     async (code: string) => {
@@ -194,14 +216,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [boot],
   )
 
-  const createRecoveryCode = useCallback(async () => {
+  /**
+   * Applies the session the gateway hands back rather than rebooting.
+   *
+   * Rebooting threw away the navigation stack, so saving from the profile
+   * landed the person back on the map with nothing to say the change had
+   * taken. The data is unaffected by a credential change — only these two
+   * fields are — so there is nothing to reload.
+   */
+  const setAccountCredentials = useCallback(async (
+    username: string,
+    password: string,
+    currentPassword?: string,
+  ) => {
     const gateway = authGatewayRef.current
     if (!gateway) throw new Error('this backend has no accounts')
-    return gateway.createRecoveryCode()
+    const session = await gateway.setCredentials(username, password, currentPassword)
+    setNeedsCredentials(session.needsCredentials)
+    setAccountUsername(session.username)
   }, [])
 
-  // The account is no longer device-only, so the shell stops blocking on it.
-  const confirmRecoveryCodeSaved = useCallback(() => setNeedsRecoveryCode(false), [])
+  /**
+   * Ends the session and goes back to the way in.
+   *
+   * Everything cached from the old account is dropped rather than left on
+   * screen: the next person to sign in on this device should never see a frame
+   * of someone else's places.
+   */
+  const signOut = useCallback(async () => {
+    const gateway = authGatewayRef.current
+    if (!gateway) return
+    setStatus('loading')
+    try {
+      await gateway.signOut()
+    } catch (cause) {
+      setError(toDataError(cause, "couldn't sign you out").message)
+      setStatus('ready')
+      return
+    }
+    // The data source caches rows for the account that just left, so it is
+    // rebuilt on the next sign-in rather than reused.
+    dataSourceRef.current = undefined
+    setSnapshot(null)
+    setNeedsCredentials(false)
+    setAccountUsername(null)
+    setLocation(null)
+    setError(null)
+    setTabState('map')
+    setStack([{ name: 'map' }])
+    setStatus('signed-out')
+  }, [])
+
   const dismissError = useCallback(() => setError(null), [])
 
   // --- session --------------------------------------------------------------
@@ -216,7 +281,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         "couldn't claim that handle",
       )
       if (claimed && previewOnboarding) {
-        // Drop the preview flag so a reload doesn't replay the intro forever.
+        // Drop the preview flag so neither this session nor a reload replays
+        // the intro again.
+        setPreviewOnboarding(false)
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`)
       }
       return claimed
@@ -449,10 +516,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       missedVisitId: snapshot.missedVisitId,
       notificationsUnread: snapshot.notificationsUnread,
       location,
-      needsRecoveryCode,
+      needsCredentials,
+      accountUsername,
       hasAccounts,
-      createRecoveryCode,
-      confirmRecoveryCodeSaved,
+      setAccountCredentials,
+      signOut,
       isBusy: pendingCount > 0,
       error,
       dismissError,
@@ -486,10 +554,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pendingCount,
     error,
     dismissError,
-    needsRecoveryCode,
+    needsCredentials,
+    accountUsername,
     hasAccounts,
-    createRecoveryCode,
-    confirmRecoveryCodeSaved,
+    setAccountCredentials,
+    signOut,
     completeOnboarding,
     claimOnboardingHandle,
     recoverWithCode,
@@ -514,7 +583,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (status === 'signed-out' && authGatewayRef.current) {
     return (
       <PhoneFrame>
-        <SignIn onStartFresh={startFresh} onRecoverWithCode={recoverWithCode} />
+        <SignIn
+          onCreateAccount={createAccount}
+          onSignIn={signInWithPassword}
+          onRecoverWithCode={recoverWithCode}
+        />
       </PhoneFrame>
     )
   }

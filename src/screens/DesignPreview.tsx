@@ -167,9 +167,9 @@ export default function DesignPreview() {
           />
           <TourRow
             icon={<KeyRound size={14} strokeWidth={1.5} />}
-            title="Recovery code"
-            detail="Local visual preview of the account key screen."
-            onClick={() => navigate({ name: 'recovery-preview' })}
+            title="Account credentials"
+            detail="Local visual preview of the username and password screen."
+            onClick={() => navigate({ name: 'credentials-preview' })}
           />
           <TourRow
             icon={<LogIn size={14} strokeWidth={1.5} />}

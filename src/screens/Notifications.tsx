@@ -12,6 +12,7 @@ import { useEffect } from 'react'
 import { Footprints, Mail, MapPin } from 'lucide-react'
 import { useApp } from '../context/appState'
 import { Avatar, ScreenHeader } from '../components/ui'
+import Stamp from '../components/Stamp'
 import type { Notification } from '../domain'
 
 function iconFor(notification: Notification) {
@@ -33,6 +34,11 @@ export default function Notifications() {
     void markNotificationsRead()
   }, [markNotificationsRead])
 
+  // A notice about a place that is no longer in the snapshot — expired, or
+  // removed — has nowhere to go, so it is shown as a plain row instead of a
+  // button that silently does nothing.
+  const canOpen = (n: Notification) => haunts.some((h) => h.id === n.hauntId)
+
   const open = (n: Notification) => {
     const haunt = haunts.find((h) => h.id === n.hauntId)
     if (!haunt) return
@@ -44,12 +50,23 @@ export default function Notifications() {
   return (
     <div className="screen-in h-full overflow-y-auto no-scrollbar pb-10">
       <ScreenHeader title="Quiet News" serif onBack={goBack} />
+      {notifications.length === 0 && (
+        <div className="mx-4 mt-6 flex flex-col items-center rounded-[22px] border border-line bg-surface px-5 py-9">
+          <Stamp slot="newsEmpty" className="w-[168px]" />
+          <p className="mt-4 text-center text-[13px] leading-relaxed text-ink-3">
+            nothing yet. this fills in when someone reaches one of your places, or
+            hands one on.
+          </p>
+        </div>
+      )}
       <div className="stagger flex flex-col px-4">
         {notifications.map((n) => (
           <button
             key={n.id}
+            type="button"
+            disabled={!canOpen(n)}
             onClick={() => open(n)}
-            className="premium-card mb-2 flex pressable cursor-pointer items-center gap-3.5 rounded-[22px] px-4 py-3.5 text-left transition-colors duration-200 hover:bg-white/[0.09]"
+            className="premium-card mb-2 flex pressable items-center gap-3.5 rounded-[22px] px-4 py-3.5 text-left transition-colors duration-200 enabled:cursor-pointer enabled:hover:bg-white/[0.09] disabled:cursor-default"
           >
             {n.actorHandle ? (
               <Avatar handle={n.actorHandle} role={n.kind === 'visit' ? 'visitor' : 'passer'} size={38} />

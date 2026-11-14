@@ -102,15 +102,11 @@ and — importantly — for what has not yet been run against a live database, a
 
 ### Accounts
 
-Only the Supabase backend has them, and there is no email field anywhere.
-Opening the app creates an anonymous account tied to the device. A **recovery
-code** — sixteen characters, shown exactly once — is what carries that account to
-another device.
-
-Both halves of the credential are derived from the code by SHA-256, so nothing
-stores the code or a hash of it. That is why it cannot be shown twice and why
-nobody can look it up for someone who lost it. The mock backend skips all of
-this: it is a single imaginary person.
+Only the Supabase backend has accounts. Sign in with a username and password;
+the app maps the username to a private, undeliverable Supabase Auth alias, so no
+email address is needed. Older accounts can still be opened with their recovery
+code and migrated to username/password. The mock backend skips accounts and is
+a single imaginary person.
 
 ### Making the mock backend behave like a real one
 

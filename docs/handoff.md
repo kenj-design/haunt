@@ -53,8 +53,8 @@ src/data/       the backend seam. dataSource.ts is the contract.
                 supabase/          — the real one
 src/context/    AppProvider (state) + appState (contract + useApp hook)
 src/screens/    one file per screen
-src/lib/        geo, time, seeds, ids, recovery codes — all pure
-supabase/migrations/  0001…0006
+src/lib/        geo, time, seeds, ids, username aliases, legacy recovery codes
+supabase/migrations/  0001…0011
 ```
 
 Dependency flow is one-way: screens → context → data → domain. **Only
@@ -166,13 +166,13 @@ confirmation and the detail gallery both show photos now, so a broken signing
 path will be obvious rather than invisible. One drop with a photo, on a phone,
 settles it.
 
-**6 — Anonymous signup still needs a CAPTCHA decision.** Anonymous sessions can
- finish onboarding, but the database now refuses haunt drops and media uploads
- until a recovery key upgrades the account. Server-side member quotas now exist,
- plus `scripts/supabase-maintenance.mjs` can report, pause writes, and clean
- abandoned anonymous accounts. CAPTCHA is still the strongest protection
- against auth-row growth, but it remains intentionally off for the low-friction
- alpha.
+**6 — Password signup still needs a CAPTCHA decision.** Username/password
+accounts use private `.invalid` aliases, but public signup can still create Auth
+rows. Server-side member quotas now exist, and
+`scripts/supabase-maintenance.mjs` can report, pause writes, and clean abandoned
+anonymous accounts left by the old flow. CAPTCHA remains the strongest
+protection against auth-row growth, but it is still off for the low-friction
+alpha. Password reset is also unavailable because accounts have no real email.
 
 **7 — `record_proximity` unproven end to end.** It writes `visits.near_at` and is
 deployed, but the "did you make it?" prompt appearing purely from walking past
@@ -197,7 +197,10 @@ Accounts from verification runs: `@alpha`, `@beta`, `@gamma`, `@testghost`,
 `@ken`, plus anonymous ones. Clear them all with:
 
 ```sql
-delete from auth.users where email like '%@haunt.invalid' or is_anonymous;
+delete from auth.users
+where email like '%@haunt.invalid'
+   or email like '%@username.haunt.invalid'
+   or is_anonymous;
 ```
 
 Free-tier Supabase pauses a project after about a week of no activity, which

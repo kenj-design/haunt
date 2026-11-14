@@ -10,8 +10,10 @@ part first — what has and has not actually been tested.
 2026-08-29 with three connected accounts (`@alpha`, `@beta`, `@gamma`) in
 isolated browser sessions on the live deployment:
 
-- **Accounts.** Anonymous sign-in, `complete_onboarding`, and a recovery code
-  that survived a full session wipe and brought the same account back.
+- **Accounts (legacy flow).** Anonymous sign-in, `complete_onboarding`, and a
+  recovery code that survived a full session wipe and brought the same account
+  back. The replacement username/password flow has not yet been verified against
+  the live project.
 - **Asking and accepting.** `@beta` asked `@alpha` by exact handle; `@alpha`
   accepted.
 - **The friendship gate.** `@alpha`'s haunt was **invisible** to `@beta` before
@@ -123,28 +125,29 @@ marks each one with a `viewer-resolved` comment for exactly this reason.
 
 ## Sessions, and what actually ends one
 
-Set under **Authentication → Sessions**, and worth knowing because the account has
-no other way back in:
+Set under **Authentication → Sessions**:
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Access token expiry | **86400** (24h) | Was the 3600 default. A longer token means the app opens from cache on bad signal instead of blocking on a refresh — which matters for something used while walking around. The cost is revocation latency: an access token is checked by signature alone, so a stolen one works until it expires. The dashboard allows up to 604800 (a week); a day is the compromise. |
-| Time-box user sessions | 0 (off) | No forced end. |
-| Inactivity timeout | 0 (off) | No idle end. |
+| Access token expiry | **604800** (7 days) | Set to the dashboard maximum on 2026-11-09. This reduces refresh frequency, but a stolen access token can be used until it expires. |
+| Time-box user sessions | 0 (never) | No forced end; session-duration controls are disabled on the project's Free plan. |
+| Inactivity timeout | 0 (never) | No idle end; session-duration controls are disabled on the project's Free plan. |
 | Refresh token reuse interval | 10s | Default. |
 
-So nothing on the server ever ends a session. What ends one is the browser losing
-the single `localStorage` key the refresh token lives in — and on iOS Safari that
-happens after **seven days without a visit**, unless the app has been added to the
-Home Screen, which moves it to storage the seven-day cap does not touch. `main.tsx`
-asks for persistent storage on boot for the same reason.
+User sessions have no time-box or inactivity limit. The access token expires
+every seven days and the client refreshes it using the saved refresh token. The
+session ends if that refresh token is revoked or the browser loses its
+`localStorage` entry — on iOS Safari, that can happen after **seven days without
+a visit**, unless the app has been added to the Home Screen, which uses storage
+the seven-day cap does not touch. `main.tsx` asks for persistent storage on boot
+for the same reason. A longer access-token expiry does not prevent Safari from
+clearing inactive browser storage.
 
-None of this is recoverable server-side: the recovery code is derived from itself
-and stored nowhere, so eviction without a saved code is account loss. Which is why
-the app is installable — `index.html` carries a manifest and the Apple meta tags,
-so iOS offers a real web app rather than a bookmark, and the recovery screen and
-the profile both say where that button is when the visitor is on iOS and has not
-used it.
+If the browser clears its session, sign in again with the username and password.
+There is no email address for a password reset, so users need to keep the password
+safe. The app is installable — `index.html` carries a manifest and Apple meta
+tags — and adding it to the Home Screen keeps Safari from clearing its saved
+session during the seven-day inactive period.
 
 ## Visibility, and where it is enforced
 
@@ -195,14 +198,19 @@ involved, a policy is enough.
 1. Create a project at [supabase.com](https://supabase.com). Note the project
    URL and the anon key from **Project Settings → API**.
 
-2. Turn on two auth settings. Both are required and the app does not work
-   without them — see [Accounts](#accounts) for why.
+2. Check the auth settings:
 
-   - **Authentication → Providers → Anonymous sign-ins: on.** Opening the app
-     creates an account this way.
-   - **Authentication → Providers → Email → Confirm email: off.** Securing an
-     account writes a deliberately undeliverable `@haunt.invalid` address, so a
-     confirmation step would strand every account at the moment it is created.
+   - **Authentication → Providers → Email → Confirm email: off.** Usernames map
+     to deliberately undeliverable `.invalid` aliases, so a confirmation email
+     would strand sign-ups.
+   - **Authentication → Providers → Email → Secure email change: off.** With it
+     on, attaching a username to an existing account parks the new alias on
+     `new_email` and waits for a confirmation that can never arrive — the
+     password changes, the username does not, and the account is asked to set
+     credentials again on every boot. The app refuses that half-change with an
+     explicit error rather than looping, but the setting is what fixes it.
+   - **Authentication → Settings → Manual linking: on** if migrating an existing
+     anonymous account to username/password.
 
 3. Apply the migrations, in order. PostGIS must be installed in the `extensions`
    schema. If you enable it in the Dashboard first, keep the default `extensions`
@@ -240,25 +248,22 @@ broad grant were added back, that key becomes a public door to it.
 
 ## Accounts
 
-There is no email field anywhere, and no password to invent. Opening the app
-calls `signInAnonymously()`, which is a real `auth.users` row with a real
-session; the `handle_new_user` trigger gives it a profile, and every policy
-treats it like any other user.
+The app asks for a username and password, never an email. Supabase password
+sign-in accepts email or phone identifiers, so Haunt hashes the normalized
+username into a private `<sha256>@username.haunt.invalid` alias and sends that to
+Auth. The alias cannot receive mail and is never shown to the user. Email
+confirmation must remain off.
 
-That account lives on one device. A **recovery code** is what moves it:
+Supabase stores and checks the password. If a browser loses its saved session,
+the person signs in again with the same username and password. There is no email
+address for a password reset, so a forgotten password currently means losing
+access to that account.
 
-- 16 characters, 80 bits of randomness, shown exactly once.
-- Both halves of a credential — an `@haunt.invalid` address and a password — are
-  derived from the code by SHA-256. Making the code calls
-  `updateUser({ email, password })` on the anonymous account, upgrading it in
-  place. The user id never changes, so nothing they have made is re-keyed.
-- Entering the code on another device recomputes the same pair and signs in.
-- Nothing stores the code, or a hash of it, or a list of which codes exist. That
-  is why it cannot be shown twice, and why nobody can look it up for a user who
-  lost it.
-
-The security rests on the code's entropy. 80 bits against Supabase's per-IP auth
-rate limiting is far past brute force.
+Older accounts still use their saved recovery code on the sign-in screen. After
+they sign in, the app asks them to set a username and password on the existing
+Auth user, preserving its UUID and Haunt data. That replaces the old recovery
+credentials. This migration path and the new username/password sign-up still
+need a fresh end-to-end check against the live project.
 
 ### Admin recovery for alpha support
 
@@ -282,19 +287,18 @@ project shows, but Supabase now recommends the `secret` key.
 
 Two things are still worth doing before this is public:
 
-- **Turn on CAPTCHA** for auth endpoints (Authentication → Settings). Anonymous
-  sign-in is otherwise an open door to creating rows.
-- **Clean up abandoned anonymous accounts.** Anyone who opens the app and leaves
-  without making a code is a permanent row. A scheduled job deleting
-  `auth.users` where `is_anonymous` and `created_at < now() - interval '30 days'`
-  keeps that from accumulating.
+- **Turn on CAPTCHA** for auth endpoints (Authentication → Settings). Public
+  password sign-up can otherwise be abused to create Auth rows.
+- **Clean up abandoned anonymous accounts** left by the old flow or interrupted
+  migrations. A scheduled job deleting `auth.users` where `is_anonymous` and
+  `created_at < now() - interval '30 days'` keeps those rows from accumulating.
 
 The repository now also includes server-side abuse controls in
 `0010_abuse_controls.sql`. The defaults are intentionally generous for an
 alpha, but are real backend limits rather than UI hints:
 
-- anonymous users: no drops and no media uploads until they create a recovery
-  key;
+- anonymous users: no drops and no media uploads until they add sign-in
+  credentials;
 - recovered/member accounts: 20 drops per rolling 24 hours, 500 total, and
   100 MB of media;
 - each media object: 5 MB maximum, image MIME types only, and only the expected
@@ -314,9 +318,8 @@ node scripts/supabase-maintenance.mjs report
 
 The same script supports `cleanup` (dry-run by default), `cleanup --apply`,
 `pause`, and `resume`. `pause` blocks onboarding completion, haunt drops, and
-media uploads through the private `app_controls` row. It does not replace
-turning off anonymous sign-ins in Authentication settings, which is the hard
-stop for new auth rows.
+media uploads through the private `app_controls` row. To stop new account rows,
+disable email sign-ups in Authentication settings.
 
 ## What is missing
 
@@ -337,14 +340,13 @@ built and sitting in `src/components/unwired/`. Neither has a write path yet.
 
 In rough order of how likely each is to be wrong:
 
-1. **Anonymous sign-in works at all.** If the provider is off, the sign-in
-   screen fails on "start here" with the reason Supabase gives.
-2. **A recovery code round-trips.** Make one, note it, open the app in a private
-   window, choose "I have a recovery code", and confirm you land on the same
-   account with the same haunts. If email confirmation is still on, this is
-   where it fails.
-3. **The migrations apply cleanly.** They have never been run. Expect to fix
-   something.
+1. **Username/password sign-up and sign-in work.** Check that email
+   confirmation is off, create an account, then sign in from a private window.
+2. **Legacy recovery migration works.** Open an older account with its saved
+   code, set a username/password, then sign out and confirm both the account and
+   its haunts return through username/password.
+3. **The migrations apply cleanly on a new project.** The existing project has
+   already applied them; check a fresh `db push` before shipping schema changes.
 4. **`haunt_feed` returns rows at all.** It is the largest function here and
    everything reads through it. Call it directly in the SQL editor as a real user
    before blaming the client.

@@ -20,7 +20,7 @@ const HEIGHT = 1920
 const INK = '#f2f2f4'
 const INK_DIM = 'rgba(242,242,244,0.56)'
 const INK_FAINT = 'rgba(242,242,244,0.32)'
-const GROUND = '#05070a'
+const GROUND = '#000000'
 
 /** Matches the app's stack; falls back to whatever the device has. */
 const SANS = '"SF Pro Display", -apple-system, system-ui, "Helvetica Neue", sans-serif'
@@ -51,8 +51,8 @@ function drawFog(context: CanvasRenderingContext2D, seed: number): void {
   const centreX = WIDTH / 2
   const centreY = HEIGHT * 0.38
   const core = context.createRadialGradient(centreX, centreY, 0, centreX, centreY, 300)
-  core.addColorStop(0, 'rgba(214,211,244,0.3)')
-  core.addColorStop(0.5, 'rgba(170,178,208,0.13)')
+  core.addColorStop(0, 'rgba(232,232,234,0.24)')
+  core.addColorStop(0.5, 'rgba(168,169,172,0.11)')
   core.addColorStop(1, 'rgba(0,0,0,0)')
   context.fillStyle = core
   context.fillRect(0, 0, WIDTH, HEIGHT)
@@ -64,8 +64,8 @@ function drawFog(context: CanvasRenderingContext2D, seed: number): void {
     const x = centreX + Math.cos(angle) * distance
     const y = centreY + Math.sin(angle) * distance * 0.72
     const gradient = context.createRadialGradient(x, y, 0, x, y, radius)
-    gradient.addColorStop(0, `rgba(203,199,240,${0.16 + noise(seed, index + 60) * 0.1})`)
-    gradient.addColorStop(0.55, 'rgba(152,162,192,0.07)')
+    gradient.addColorStop(0, `rgba(220,220,222,${0.14 + noise(seed, index + 60) * 0.08})`)
+    gradient.addColorStop(0.55, 'rgba(142,143,146,0.06)')
     gradient.addColorStop(1, 'rgba(0,0,0,0)')
     context.fillStyle = gradient
     context.fillRect(0, 0, WIDTH, HEIGHT)

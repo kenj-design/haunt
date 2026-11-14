@@ -245,15 +245,19 @@ export function PrimaryButton({
   onClick,
   disabled = false,
   variant = 'solid',
+  /* `submit` lets a form's own Enter key reach this button, which is the only
+     way a soft keyboard's go key can finish a one-field screen. */
+  type = 'button',
 }: {
   children: ReactNode
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void
   disabled?: boolean
   variant?: ButtonVariant
+  type?: 'button' | 'submit'
 }) {
   return (
     <button
-      type="button"
+      type={type}
       disabled={disabled}
       onClick={onClick}
       className={primaryButtonClass(variant, disabled)}

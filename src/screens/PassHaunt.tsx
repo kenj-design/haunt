@@ -21,7 +21,22 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
   const [to, setTo] = useState<string | null>(null)
   const [note, setNote] = useState('')
   if (!haunt) return null
-  const eligibleFriends = friends.filter((friend) => friend.handle !== haunt.finderHandle)
+
+  /*
+   * Anyone already on the chain has been here — the finder, whoever founded it
+   * with them, and everyone it has since passed through. Offering them the
+   * place again is offering someone a place they already keep, and the note
+   * written for a first arrival would read as nonsense.
+   */
+  const alreadyHere = new Set(
+    [haunt.finderHandle, ...haunt.founders, ...haunt.lineage.map((entry) => entry.handle)].map(
+      (handle) => handle.toLowerCase(),
+    ),
+  )
+  const eligibleFriends = friends.filter(
+    (friend) => !alreadyHere.has(friend.handle.toLowerCase()),
+  )
+  const excludedCount = friends.length - eligibleFriends.length
 
   const confirm = async () => {
     if (!to || !haunt) return
@@ -105,10 +120,18 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
             })}
             {eligibleFriends.length === 0 && (
               <p className="rounded-[16px] border border-line bg-surface px-4 py-6 text-center text-[13px] text-ink-3">
-                there’s no one eligible to receive this haunt yet
+                {friends.length === 0
+                  ? 'there’s no one to pass this to yet'
+                  : 'everyone you know has already been here'}
               </p>
             )}
           </div>
+          {eligibleFriends.length > 0 && excludedCount > 0 && (
+            <p className="mt-3 px-1 text-[11px] leading-[1.45] text-ink-3">
+              {excludedCount === 1 ? 'one friend is' : `${excludedCount} friends are`} already on
+              this haunt’s chain, so they aren’t listed.
+            </p>
+          )}
           <div className="mt-8">
             <PrimaryButton disabled={!to} onClick={() => setStep(2)}>
               continue

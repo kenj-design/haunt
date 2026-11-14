@@ -28,8 +28,8 @@ import { useApp } from '../context/appState'
 import { PrimaryButton } from '../components/ui'
 import Stamp from '../components/Stamp'
 import ShareStory from '../components/ShareStory'
-import SignIn from './SignIn'
 import { inviteLabel, inviteLink } from '../lib/invite'
+import { isValidUsername } from '../lib/username'
 import { stringSeed } from '../lib/seed'
 
 /* Location is a real browser permission, so it has to be requested from a user
@@ -51,10 +51,8 @@ export default function Onboarding() {
     sendFriendRequest,
     requestLocation,
     location,
-    recoverWithCode,
   } = useApp()
   const [step, setStep] = useState(initialStep)
-  const [showRecovery, setShowRecovery] = useState(false)
   const [handle, setHandle] = useState('')
   const [query, setQuery] = useState('')
   /** Handles to ask about, sent for real once this handle is actually claimed. */
@@ -65,7 +63,9 @@ export default function Onboarding() {
   const [handleBusy, setHandleBusy] = useState(false)
   const [handleError, setHandleError] = useState('')
 
-  const claimed = handle.trim().length >= 3
+  // The same rule the backend applies, so "valid handle format" is not a lie
+  // that only turns into an error after the round trip.
+  const claimed = isValidUsername(handle)
   // `?add=` is read back on boot and turned into a real request to know them.
   const invite = useMemo(() => inviteLink(handle), [handle])
 
@@ -74,17 +74,6 @@ export default function Onboarding() {
     typedHandle.length >= 3 &&
     typedHandle !== handle.trim().toLowerCase() &&
     !invites.includes(typedHandle)
-
-  if (showRecovery) {
-    return (
-      <SignIn
-        recoveryOnly
-        onStartFresh={async () => setShowRecovery(false)}
-        onRecoverWithCode={recoverWithCode}
-        onBack={() => setShowRecovery(false)}
-      />
-    )
-  }
 
   const copyInvite = async () => {
     try {
@@ -178,7 +167,7 @@ export default function Onboarding() {
           <OnboardingStep key={1}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
-                <Stamp slot="onboardOpen" eager tilt={-1.9} className="w-[250px] aspect-square" />
+                <Stamp slot="onboardOpen" eager tilt={-1.9} className="h-[250px] w-[250px] object-contain" />
               </div>
             </div>
             <h1 className="max-w-[335px] text-[40px] font-semibold leading-[1] tracking-[-0.055em] text-white">
@@ -191,9 +180,6 @@ export default function Onboarding() {
             </p>
             <div className="onboarding-actions">
               <PrimaryButton onClick={() => setStep(2)}>start haunting</PrimaryButton>
-              <PrimaryButton variant="ghost" onClick={() => setShowRecovery(true)}>
-                use recovery code
-              </PrimaryButton>
             </div>
           </OnboardingStep>
         )}
@@ -256,15 +242,15 @@ export default function Onboarding() {
           <OnboardingStep key={4}>
             <div className="onboarding-art onboarding-art-small">
               <div className="onboarding-stamp-print">
-                <Stamp slot="onboardName" tilt={1.5} className="w-[112px] aspect-square" />
+                <Stamp slot="onboardName" tilt={1.5} className="w-[140px]" />
               </div>
             </div>
             <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
               What should friends call you?
             </h1>
             <p className="mt-3 text-[15px] leading-[1.5] text-white/52">
-              This is how you show up when a place is passed along. No email, no
-              password — this name and the code on the next screen are the account.
+              This is how you show up when a place is passed along. Your login
+              username is private and can be different.
             </p>
             <div className="onboarding-field mt-7 flex items-center rounded-[24px] px-5 py-4">
               <span className="font-mono text-[17px] text-white/38">@</span>
@@ -273,22 +259,39 @@ export default function Onboarding() {
                 aria-label="handle"
                 autoCapitalize="none"
                 autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                maxLength={30}
                 value={handle}
                 onChange={(event) => {
-                  setHandle(event.target.value.replace(/[^a-zA-Z0-9._]/g, ''))
+                  setHandle(event.target.value.replace(/[^a-zA-Z0-9._]/g, '').slice(0, 30))
                   setHandleError('')
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    void claimHandle()
+                  }
                 }}
                 placeholder="yourname"
                 className="ml-1 w-full bg-transparent text-[17px] font-medium text-white placeholder:text-white/26"
               />
             </div>
             <div className="mt-3 min-h-5">
-              {claimed && (
+              {handleError ? (
+                <p className="fade-in text-[12px] text-fof">{handleError}</p>
+              ) : claimed ? (
                 <p className="fade-in flex items-center gap-1.5 text-[12px] text-white/42">
                   <Check size={13} strokeWidth={2} /> valid handle format
                 </p>
+              ) : (
+                handle.length > 0 && (
+                  <p className="fade-in text-[12px] text-white/44">
+                    3–30 letters, numbers, dots, or underscores — starting and ending
+                    with a letter or number
+                  </p>
+                )
               )}
-              {handleError && <p className="fade-in text-[12px] text-fof">{handleError}</p>}
             </div>
             <div className="onboarding-actions">
               <PrimaryButton onClick={() => void claimHandle()} disabled={!claimed || handleBusy}>
@@ -302,7 +305,7 @@ export default function Onboarding() {
           <OnboardingStep key={5}>
             <div className="onboarding-art onboarding-art-small">
               <div className="onboarding-stamp-print">
-                <Stamp slot="onboardInvite" tilt={-1.6} className="w-[132px] aspect-square" />
+                <Stamp slot="onboardInvite" tilt={-1.6} className="w-[160px]" />
               </div>
             </div>
             <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">

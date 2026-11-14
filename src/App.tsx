@@ -5,11 +5,11 @@
  * no URLs to speak of and every screen is reached from the map or the profile,
  * so a stack models it honestly and skips the dependency.
  */
+import { lazy, Suspense } from 'react'
 import { Map as MapIcon, User, X } from 'lucide-react'
 import AppProvider from './context/AppProvider'
 import { useApp } from './context/appState'
 import Onboarding from './screens/Onboarding'
-import MapScreen from './screens/MapScreen'
 import HauntDetail from './screens/HauntDetail'
 import DropHaunt from './screens/DropHaunt'
 import Lineage from './screens/Lineage'
@@ -17,9 +17,23 @@ import PassHaunt from './screens/PassHaunt'
 import Profile from './screens/Profile'
 import Notifications from './screens/Notifications'
 import PhoneFrame from './components/PhoneFrame'
-import SaveRecoveryCode from './screens/SaveRecoveryCode'
-import DesignPreview from './screens/DesignPreview'
 import SignIn from './screens/SignIn'
+import AccountCredentials from './screens/AccountCredentials'
+
+/*
+ * Two screens are split out of the main bundle because of what they drag in,
+ * not because of their own size. The map carries MapLibre — the largest single
+ * dependency here, and dead weight for anyone who only ever sees onboarding or
+ * the sign-in screen. The design tour is a development aid that was shipping
+ * to everyone.
+ */
+const MapScreen = lazy(() => import('./screens/MapScreen'))
+const DesignPreview = lazy(() => import('./screens/DesignPreview'))
+
+/** What a split screen shows while it arrives: the ground it will land on. */
+function ScreenFallback() {
+  return <div className="h-full w-full bg-black" aria-hidden="true" />
+}
 
 function TabBar() {
   const { tab, setTab, screen } = useApp()
@@ -85,32 +99,42 @@ function ErrorToast() {
   )
 }
 
-/** The profile's route into replacing a code. */
-function RecoveryCodeScreen() {
-  const { createRecoveryCode, goBack } = useApp()
+/** The profile's route into changing its sign-in details. */
+function CredentialsScreen({ preview = false }: { preview?: boolean }) {
+  const { setAccountCredentials, accountUsername, user, onboarded, goBack } = useApp()
+  const initialUsername = accountUsername ?? (onboarded ? user.handle.replace(/^@/, '') : '')
   return (
-    <SaveRecoveryCode
-      variant="replace"
-      createCode={createRecoveryCode}
-      onDone={goBack}
+    <AccountCredentials
+      variant="change"
+      initialUsername={initialUsername}
+      onSave={preview ? async () => goBack() : setAccountCredentials}
       onBack={goBack}
     />
   )
 }
 
-function RecoveryPreviewScreen() {
-  const { goBack } = useApp()
+function CredentialsSetupScreen() {
+  const { setAccountCredentials, accountUsername, user, onboarded } = useApp()
+  const initialUsername = accountUsername ?? (onboarded ? user.handle.replace(/^@/, '') : '')
   return (
-    <SaveRecoveryCode
-      createCode={async () => 'HAUN-TDES-IGN0-0001'}
-      onDone={goBack}
+    <AccountCredentials
+      variant="required"
+      initialUsername={initialUsername}
+      onSave={setAccountCredentials}
     />
   )
 }
 
 function SignInPreviewScreen() {
   const { goBack } = useApp()
-  return <SignIn onStartFresh={async () => goBack()} onRecoverWithCode={async () => goBack()} />
+  return (
+    <SignIn
+      onCreateAccount={async () => goBack()}
+      onSignIn={async () => goBack()}
+      onRecoverWithCode={async () => goBack()}
+      onBack={goBack}
+    />
+  )
 }
 
 function Router() {
@@ -132,40 +156,31 @@ function Router() {
       return <DropHaunt />
     case 'notifications':
       return <Notifications />
-    case 'recovery':
-      return <RecoveryCodeScreen />
+    case 'credentials':
+      return <CredentialsScreen />
     case 'design':
       return <DesignPreview />
-    case 'recovery-preview':
-      return <RecoveryPreviewScreen />
+    case 'credentials-preview':
+      return <CredentialsScreen preview />
     case 'sign-in-preview':
       return <SignInPreviewScreen />
   }
 }
 
 function Shell() {
-  const { onboarded, needsRecoveryCode, createRecoveryCode, confirmRecoveryCodeSaved } =
-    useApp()
+  const { onboarded, needsCredentials } = useApp()
   return (
     <PhoneFrame>
-        {/*
-          Three gates, in order. Onboarding claims a handle; the recovery code
-          makes the account portable; only then does the map open. The middle one
-          comes after onboarding rather than before, because a code is worth
-          saving once there is something behind it — and it is skipped entirely
-          on a backend without accounts.
-        */}
-        {!onboarded ? (
+        {needsCredentials ? (
+          <CredentialsSetupScreen />
+        ) : !onboarded ? (
           <Onboarding />
-        ) : needsRecoveryCode ? (
-          <SaveRecoveryCode
-            createCode={createRecoveryCode}
-            onDone={confirmRecoveryCodeSaved}
-          />
         ) : (
           <>
             <div className="relative flex-1 overflow-hidden">
-              <Router />
+              <Suspense fallback={<ScreenFallback />}>
+                <Router />
+              </Suspense>
             </div>
             <TabBar />
             <span className="pointer-events-none absolute bottom-1.5 left-1/2 z-50 h-1 w-28 -translate-x-1/2 rounded-full bg-white/75" />

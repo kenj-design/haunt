@@ -8,7 +8,6 @@
 
 import { config } from '../config'
 import type { HauntDataSource } from './dataSource'
-import { createMockDataSource } from './mockDataSource'
 
 export type {
   AppSnapshot,
@@ -21,14 +20,14 @@ export type {
   VisitResult,
 } from './dataSource'
 export { DataError, toDataError } from './dataSource'
-export { createMockDataSource, resetMockDataSource } from './mockDataSource'
 
 /**
  * Builds the configured backend.
  *
- * Async because the Supabase adapter is imported on demand: it pulls in the
- * client library, which is a couple of hundred kilobytes the default mock
- * backend has no use for. Nothing else waits on this — the app is already
+ * Both branches are imported on demand, and neither is cheap: the Supabase
+ * adapter pulls in the client library, and the mock one pulls in the fixture
+ * photographs. A static import of either put it in every build, including the
+ * builds that never touch it. Nothing waits on this — the app is already
  * loading asynchronously at the point it is called.
  */
 export async function createDataSource(): Promise<HauntDataSource> {
@@ -36,5 +35,6 @@ export async function createDataSource(): Promise<HauntDataSource> {
     const { createSupabaseDataSource } = await import('./supabase/supabaseDataSource')
     return createSupabaseDataSource()
   }
+  const { createMockDataSource } = await import('./mockDataSource')
   return createMockDataSource()
 }

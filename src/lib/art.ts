@@ -11,12 +11,12 @@
  */
 export const ART = {
   signIn: 'in-signin.png',
-  onboardOpen: 'in-onboard-1.png',
-  onboardPassed: 'in-onboard-2.png',
-  onboardName: 'in-onboard-3.png',
+  onboardOpen: 'onboard-open-mono.png',
+  onboardPassed: 'onboard-privacy-mono.png',
+  onboardName: 'onboard-name-mono.png',
   onboardEdge: 'in-onboard-4.png',
-  onboardInvite: 'in-onboard-5.png',
-  onboardWaiting: 'in-onboard-6.png',
+  onboardInvite: 'onboard-invite-mono.png',
+  onboardWaiting: 'onboard-entry-mono.png',
   recovery: 'in-recovery.png',
   arrived: 'moment-arrived.png',
   dark: 'state-dark.png',

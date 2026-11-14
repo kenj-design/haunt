@@ -18,12 +18,13 @@ project has to exist first.
 
 ## 1. Supabase
 
-Follow [supabase.md](supabase.md) — create the project, flip the two auth
-settings, and apply every migration in `supabase/migrations/` in filename order.
+Follow [supabase.md](supabase.md) — create the project, check the auth settings,
+and apply every migration in `supabase/migrations/` in filename order.
 Come back with the **Project URL** and the **anon key** from Project Settings → API.
 
-Do not skip the auth settings. Anonymous sign-in off means nobody can get in at
-all; email confirmation on means nobody can save a recovery code.
+Email confirmation must be off: username accounts use private `.invalid` aliases
+that cannot receive confirmation mail. Manual linking is needed only when
+migrating an existing anonymous account.
 
 ## 2. GitHub
 
@@ -80,12 +81,11 @@ In order — each one depends on the last:
 
 1. **The sign-in screen appears.** If you get "the map stayed dark" instead, the
    env vars are missing or wrong and the app fell through to a data error.
-2. **"start here" works.** Failure here is anonymous sign-ins being off.
-3. **A recovery code appears** after onboarding. Failure here is email
-   confirmation being on.
-4. **The code round-trips.** Note it, open the site in a private window, choose
-   "I have a recovery code", and confirm you land on the same account.
-5. **The map loads.** Empty is correct — a new account has no haunts and no
+2. **Create a username/password account.** If sign-up returns no session, email
+   confirmation may still be on.
+3. **The credentials round-trip.** Open the site in a private window, sign in
+   with the same username and password, and confirm you reach the same account.
+4. **The map loads.** Empty is correct — a new account has no haunts and no
    friends. Drop one and it should appear.
 
 ## When it breaks
@@ -120,6 +120,6 @@ check their licensing before this is anything other than a prototype.
 ## Going back to the mock backend
 
 Set `VITE_DATA_SOURCE=mock` and redeploy, or just leave it unset locally. The
-mock backend has no accounts, so the sign-in and recovery-code screens are
+mock backend has no accounts, so the sign-in and credential screens are
 skipped entirely and the app opens straight onto the fixtures. Useful for
 demoing without a network, and for telling an app bug apart from a schema one.

@@ -21,6 +21,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useApp } from '../context/appState'
 import { hauntArtworkStyle } from '../components/ui'
 import HauntShader from '../components/HauntShader'
+import Stamp from '../components/Stamp'
 import { isHauntActive } from '../domain'
 import type { Haunt } from '../domain'
 import {
@@ -1064,11 +1065,9 @@ export default function MapScreen() {
         return haunt && position ? (
             <div
               className="fade-in pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-visited/60"
-              style={{
-                ...position,
-                width: 110,
-                height: 110,
-              }}
+              /* Only the anchor: spreading the whole position would push
+                 `labelShift` into the style object as an unknown CSS property. */
+              style={{ left: position.left, top: position.top, width: 110, height: 110 }}
             />
         ) : null
       })()}
@@ -1196,10 +1195,13 @@ export default function MapScreen() {
         className={`map-sheet absolute inset-x-0 bottom-0 rounded-t-[32px] border-t shadow-[0_-26px_70px_rgba(0,0,0,.5)] ${
           selectedHaunt ? 'pointer-events-none opacity-0' : 'opacity-100'
         } ${
-          // The expanded sheet should own the foreground layer, covering the
-          // floating map actions as it rises. Keep the selected place card
-          // above it, though, so an already-open preview is not interrupted.
-          sheetOpen || dragY !== null ? 'z-[58]' : 'z-20'
+          // The expanded sheet covers the floating map actions as it rises —
+          // but not the tab bar (z-55) above it, which is navigation rather
+          // than a map control and was unreachable while the sheet was open.
+          // The sheet's own list already reserves room for it with pb-36.
+          // The selected place card (z-60) still sits above both, so an
+          // already-open preview is not interrupted.
+          sheetOpen || dragY !== null ? 'z-[50]' : 'z-20'
         } ${
           dragY === null
               ? `transition-[transform,opacity] duration-450 [transition-timing-function:var(--ease-drawer)] ${
@@ -1234,8 +1236,27 @@ export default function MapScreen() {
         </button>
         <div
           id="nearby-haunts"
-          className={`no-scrollbar h-full overflow-y-auto px-3 pt-1 pb-36 transition-opacity duration-200 [transition-timing-function:var(--ease-out)] ${sheetOpen || dragY !== null ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          /* Invisible is not the same as gone: without this the collapsed list
+             is still tabbable and still read out. */
+          inert={!sheetOpen && dragY === null}
+          className={`no-scrollbar h-full overflow-y-auto px-3 pt-1 pb-[184px] transition-opacity duration-200 [transition-timing-function:var(--ease-out)] ${sheetOpen || dragY !== null ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
+          {visible.length === 0 && (
+            <div className="mt-2 flex flex-col items-center rounded-[22px] border border-white/[0.07] bg-white/[0.03] px-5 py-8">
+              <Stamp slot="mapEmpty" className="w-[150px]" />
+              <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
+                nothing close by yet. leave one where you are, or wait for a friend
+                to pass you theirs.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'drop' })}
+                className="pressable mt-4 cursor-pointer rounded-full border border-white/[0.16] bg-white/[0.08] px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.13]"
+              >
+                leave a haunt
+              </button>
+            </div>
+          )}
           {visible.map((h) => (
             <button
               key={h.id}

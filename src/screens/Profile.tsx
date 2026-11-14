@@ -7,7 +7,7 @@
  * haunts reach you by being passed, never by being browsed.
  */
 import { useMemo, useState } from 'react'
-import { Check, Clock, KeyRound, LayoutGrid, RefreshCw, Share, UserRoundPlus, X } from 'lucide-react'
+import { Check, Clock, KeyRound, LayoutGrid, LogOut, RefreshCw, Share, UserRoundPlus, X } from 'lucide-react'
 import { useApp } from '../context/appState'
 import { Avatar, ScreenHeader, VibePill } from '../components/ui'
 import Stamp from '../components/Stamp'
@@ -43,10 +43,15 @@ export default function Profile({
     goBack,
     navigate,
     hasAccounts,
+    accountUsername,
     sendFriendRequest,
+    signOut,
     isBusy,
   } = useApp()
   const [askHandle, setAskHandle] = useState('')
+  // Signing out throws away every place cached on this device, so it asks once
+  // rather than firing on a mis-tap at the bottom of a long screen.
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   // Nothing can trigger the install, so this row can only point at the button.
   const suggestHomeScreen = useMemo(shouldSuggestHomeScreen, [])
   const incoming = friendRequests.filter((request) => request.direction === 'incoming')
@@ -65,9 +70,34 @@ export default function Profile({
     window.location.assign(`${window.location.pathname}?${params.toString()}${window.location.hash}`)
   }
   const friend = variant === 'friend' ? friends.find((f) => f.handle === handle) : null
+
+  /*
+   * A friend who is no longer on the list — removed, or a stale screen left on
+   * the stack. Without this the fallback below quietly renders *your* vibes and
+   * join date under their handle, which reads as their profile and is not.
+   */
+  if (variant === 'friend' && !friend) {
+    return (
+      <div className="screen-in h-full overflow-y-auto no-scrollbar">
+        <ScreenHeader title="" onBack={goBack} />
+        <div className="flex flex-col items-center px-10 pt-24 text-center">
+          <Avatar handle={handle ?? '?'} role="anon" size={72} />
+          <h1 className="mt-5 text-[20px] font-semibold tracking-[-0.03em] text-ink">
+            {handle ?? 'this person'}
+          </h1>
+          <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
+            you don't know each other any more, so there is nothing here to show.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // A friend's join date isn't on the friend list, so a friend's profile simply
+  // doesn't claim one. It used to show a hardcoded "March 2025" for everybody,
+  // which is worse than saying nothing: it reads as a fact about that person.
   const shown = friend
-    ? // A friend's join date isn't on the friend list yet; a profile endpoint will carry it.
-      { handle: friend.handle, vibes: friend.vibes, memberSince: 'March 2025' }
+    ? { handle: friend.handle, vibes: friend.vibes, memberSince: null }
     : { handle: user.handle, vibes: user.vibes, memberSince: user.memberSince }
 
   return (
@@ -82,7 +112,9 @@ export default function Profile({
           <Avatar handle={shown.handle} role={variant === 'own' ? 'you' : 'passer'} size={72} />
         </div>
         <h1 className="mt-5 text-[24px] font-semibold tracking-[-0.04em] text-ink">{shown.handle}</h1>
-        <p className="mt-1 text-[12px] text-ink-3">haunting since {shown.memberSince}</p>
+        {shown.memberSince && (
+          <p className="mt-1 text-[12px] text-ink-3">haunting since {shown.memberSince}</p>
+        )}
       </div>
 
       {variant === 'own' ? (
@@ -232,29 +264,25 @@ export default function Profile({
             )}
           </div>
 
-          {/*
-            Only shown on a backend that has accounts. The existing code cannot
-            be displayed — it is not stored — so the only thing on offer is
-            replacing it, which is exactly what someone whose code got out needs.
-          */}
+          {/* Only shown on a backend that has user accounts. */}
           {hasAccounts && (
             <div className="mt-8 px-5">
               <p className="text-[14px] font-medium tracking-[-0.015em] text-ink-2">Account</p>
               <button
                 type="button"
-                onClick={() => navigate({ name: 'recovery' })}
+                onClick={() => navigate({ name: 'credentials' })}
                 className="premium-card mt-3 flex w-full pressable cursor-pointer items-center gap-3 rounded-[22px] px-4 py-3.5 text-left transition-colors duration-200 hover:bg-white/[0.09]"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.055] text-white/68">
                   <KeyRound size={14} strokeWidth={1.5} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-ink">Recovery code</span>
+                  <span className="block text-[13px] font-medium text-ink">Username and password</span>
                   <span className="mt-0.5 block text-[10px] text-ink-3">
-                    make a new one if yours got out
+                    change your sign-in details
                   </span>
                 </span>
-                <span className="shrink-0 text-[11px] text-ink-3">replace →</span>
+                <span className="shrink-0 text-[11px] text-ink-3">change →</span>
               </button>
 
               {suggestHomeScreen && (
@@ -270,6 +298,48 @@ export default function Profile({
                     </p>
                   </div>
                 </div>
+              )}
+
+              {confirmSignOut ? (
+                <div className="premium-card mt-2 rounded-[22px] px-4 py-3.5">
+                  <p className="text-[13px] font-medium text-ink">Sign out of this device?</p>
+                  <p className="mt-0.5 text-[10px] leading-[1.4] text-ink-3">
+                    Your places stay where they are. You'll need your username and
+                    password to come back — there is no email reset.
+                  </p>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void signOut()}
+                      className="pressable flex-1 cursor-pointer rounded-full border border-white/[0.16] bg-white/[0.08] px-3 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.13]"
+                    >
+                      sign out
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmSignOut(false)}
+                      className="pressable flex-1 cursor-pointer rounded-full px-3 py-2.5 text-[12px] font-semibold text-ink-3 transition-colors hover:text-ink"
+                    >
+                      stay signed in
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmSignOut(true)}
+                  className="premium-card mt-2 flex w-full pressable cursor-pointer items-center gap-3 rounded-[22px] px-4 py-3.5 text-left transition-colors duration-200 hover:bg-white/[0.09]"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.055] text-white/68">
+                    <LogOut size={14} strokeWidth={1.5} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium text-ink">Sign out</span>
+                    <span className="mt-0.5 block text-[10px] text-ink-3">
+                      {accountUsername ? `signed in as @${accountUsername}` : 'end the session on this device'}
+                    </span>
+                  </span>
+                </button>
               )}
             </div>
           )}
@@ -356,7 +426,9 @@ export default function Profile({
           </div>
           <div className="premium-card mx-5 mt-8 rounded-[22px] px-4 py-3.5">
             <p className="text-[12px] text-ink-2">
-              {friend?.mutualCount ?? 1} mutual friend{(friend?.mutualCount ?? 1) > 1 ? 's' : ''}
+              {(friend?.mutualCount ?? 0) === 1
+                ? '1 mutual friend'
+                : `${friend?.mutualCount ?? 0} mutual friends`}
             </p>
           </div>
           <p className="mt-10 px-10 text-center text-[12px] leading-relaxed text-ink-3">
