@@ -4,8 +4,9 @@
  * The last beats are the lamp coming on (ends at 2720ms) and the third fog
  * streak sliding in (1800ms delay + 1000ms slide = 2800ms). A short beat after
  * that so the last stroke is seen to land, not just reached. Changing the
- * delays in scripts/gen-splash.py or the durations in splash.css means
+ * delays in scripts/gen-art.py or the durations in splash.css means
  * changing this too — `AppProvider` holds the app back until this moment.
+ * gen-art.py prints when the splash drawing lands; keep it at or under this.
  */
 export const SPLASH_DRAWN_MS = 2850
 

@@ -206,7 +206,7 @@ export default function Onboarding() {
           <OnboardingStep key={3}>
             <div className="onboarding-art onboarding-art-small">
               <div className="onboarding-stamp-print">
-                <StampedZoneMark />
+                <Stamp slot="zone" eager tilt={-1.4} className="w-[92px]" />
               </div>
             </div>
             <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
@@ -432,109 +432,6 @@ export default function Onboarding() {
       </main>
 
     </div>
-  )
-}
-
-/**
- * The location step's mark, pressed rather than iconified.
- *
- * It used to be a Lucide glyph in a rounded-square glass tile — an app icon
- * sitting in the middle of a screen whose every other mark is stamped ink on
- * paper. This is drawn the way `Stamp`'s recovery lock is: broken dashed
- * outlines for the carved edge, flecks of bare paper where the pad ran dry.
- *
- * It also says what the step says. A pin standing inside two rings of ground
- * is the promise in the copy — the area is shared, the exact spot is not.
- */
-function StampedZoneMark() {
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      aria-hidden="true"
-      className="stamp-mark-svg h-[92px] w-[92px]"
-      style={{ transform: 'rotate(-1.4deg)' }}
-    >
-      <defs>
-        <clipPath id="zone-mark-pin">
-          <path d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z" />
-        </clipPath>
-        {/* The hand that draws it. Each stroke here walks its own path from
-            nothing to whole, and reveals the textured edge beneath it. */}
-        <mask id="zone-mark-trace" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-          <ellipse
-            className="ink-trace"
-            style={{ animationDelay: '120ms' }}
-            pathLength={1}
-            cx="50" cy="78" rx="33" ry="11.5"
-            fill="none" stroke="#fff" strokeWidth="7"
-          />
-          <ellipse
-            className="ink-trace"
-            style={{ animationDelay: '320ms' }}
-            pathLength={1}
-            cx="50" cy="78" rx="18" ry="6"
-            fill="none" stroke="#fff" strokeWidth="6"
-          />
-          <path
-            className="ink-trace"
-            style={{ animationDelay: '520ms', animationDuration: '900ms' }}
-            pathLength={1}
-            d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z"
-            fill="none" stroke="#fff" strokeWidth="7" strokeLinejoin="round"
-          />
-        </mask>
-      </defs>
-
-      <g mask="url(#zone-mark-trace)">
-        {/* the ground a haunt is shown as: an area, never a point */}
-        <ellipse
-          cx="50" cy="78" rx="33" ry="11.5"
-          fill="none" stroke="#f2f2f4" strokeWidth="2"
-          strokeDasharray="5 2 1.5 2.5" opacity=".62"
-        />
-        <ellipse
-          cx="50" cy="78" rx="18" ry="6"
-          fill="none" stroke="#f2f2f4" strokeWidth="1.6"
-          strokeDasharray="3.5 2 1 2" opacity=".4"
-        />
-        {/* and the spot inside it, which is the part that stays yours */}
-        <path
-          d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z"
-          fill="none" stroke="#f2f2f4" strokeWidth="2.2"
-          strokeDasharray="4 1.5 1 2" strokeLinejoin="round"
-        />
-      </g>
-
-      {/* Inked once the outline is down: fill, dry flecks, bare paper. */}
-      <g className="ink-soak" style={{ animationDelay: '1180ms' }}>
-        <path d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z" fill="#c8c9cc" />
-        <g clipPath="url(#zone-mark-pin)" fill="#000">
-          <circle cx="38" cy="30" r="1.3" opacity=".5" />
-          <circle cx="45" cy="24" r=".9" opacity=".36" />
-          <circle cx="58" cy="27" r="1.2" opacity=".46" />
-          <circle cx="63" cy="36" r="1" opacity=".52" />
-          <circle cx="36" cy="42" r="1.1" opacity=".42" />
-          <circle cx="44" cy="55" r="1.3" opacity=".48" />
-          <circle cx="56" cy="52" r=".9" opacity=".38" />
-          <circle cx="50" cy="64" r="1.1" opacity=".55" />
-          <path
-            d="m40 34 2.5-1m16 3 2-.8m-20 11 2-.7m12 2 2.5-1"
-            stroke="#000" strokeWidth="1.3" strokeLinecap="round" opacity=".45"
-          />
-        </g>
-        {/* bare paper through the middle, the way a keyhole is cut */}
-        <circle cx="50" cy="38.5" r="6.4" fill="#000" />
-      </g>
-      {/* The outline again, over the fill, so the edge stays crisp once the
-          ink has soaked in rather than disappearing under it. */}
-      <path
-        className="ink-soak"
-        style={{ animationDelay: '1180ms' }}
-        d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z"
-        fill="none" stroke="#f2f2f4" strokeWidth="2.2"
-        strokeDasharray="4 1.5 1 2" strokeLinejoin="round"
-      />
-    </svg>
   )
 }
 

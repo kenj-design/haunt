@@ -2646,24 +2646,39 @@ audio {
   }
 }
 
-/* A drawn mark sits in the same pale grey as the stamps around it. */
-.stamp-mark-svg {
+/*
+ * The engraved illustrations (src/art/drawn/, made by scripts/gen-art.py).
+ *
+ * They draw themselves in on the same beats as the splash: every contour is a
+ * path with pathLength="1", so a single dash walks it from nothing to whole;
+ * then the masses flood in; then the hatching is cut, line after line, and the
+ * stipple and wear are pressed in; fog slides in last and keeps drifting. Each
+ * piece carries its own --d (when) and --dur (how long).
+ *
+ * Nothing moves until Stamp marks the drawing [data-drawn] — loaded and on
+ * screen — so an empty state further down a page is drawn when it is reached,
+ * not before. Until then everything sits paused on its first frame, which is
+ * an empty sheet.
+ */
+.drawn-stamp {
   display: block;
-  filter: grayscale(1) brightness(1.08);
 }
 
-/*
- * Traced, for the marks drawn as SVG rather than shipped as art.
- *
- * An outline carries `pathLength="1"` inside a mask, so a dash of length one
- * walks the whole path however long it really is: the textured edge underneath
- * appears along the line in the order a hand would draw it. The fill soaks in
- * once the outline is down.
- */
+.drawn-stamp svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.drawn-stamp:not([data-drawn]) * {
+  animation-play-state: paused;
+}
+
 .ink-trace {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: ink-trace 760ms cubic-bezier(0.55, 0.06, 0.28, 1) both;
+  animation: ink-trace var(--dur, 640ms) cubic-bezier(0.5, 0.05, 0.3, 1) var(--d, 0ms) both;
 }
 
 @keyframes ink-trace {
@@ -2673,17 +2688,45 @@ audio {
 }
 
 .ink-soak {
-  animation: ink-soak 620ms var(--ease-out) both;
+  animation: ink-soak 600ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
 }
 
 @keyframes ink-soak {
   from {
     opacity: 0;
-    filter: blur(1.6px);
+    filter: blur(1.4px);
   }
   to {
     opacity: 1;
     filter: blur(0px);
+  }
+}
+
+.ink-fog-in {
+  animation: ink-fog-in 1000ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ink-fog-drift {
+  animation: ink-fog-drift 9s cubic-bezier(0.45, 0, 0.55, 1) calc(var(--d, 0ms) + 1000ms) infinite alternate;
+}
+
+@keyframes ink-fog-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ink-fog-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(5px);
   }
 }
 
@@ -2692,13 +2735,16 @@ audio {
     animation: fade-in 200ms var(--ease-out) both;
   }
 
+  /* The engraving, whole, from its first frame. */
   .ink-trace {
     animation: none;
     stroke-dashoffset: 0;
   }
 
-  .ink-soak {
-    animation: fade-in 200ms var(--ease-out) both;
+  .ink-soak,
+  .ink-fog-in,
+  .ink-fog-drift {
+    animation: none;
   }
 }
 
