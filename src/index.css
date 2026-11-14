@@ -1028,6 +1028,55 @@ audio {
 }
 
 
+/*
+ * The mark the app boots behind, shared with the inline splash in
+ * `index.html`. The two sets of rules are separate on purpose — the splash has
+ * to work before this stylesheet exists — so any change here is a change there.
+ */
+.boot-orb {
+  position: relative;
+  display: flex;
+  width: 96px;
+  height: 96px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The fog itself: no edge anywhere, because a haunt on the map has none. */
+.boot-orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  filter: blur(14px);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(232, 234, 238, 0.3),
+    rgba(154, 158, 166, 0.16) 42%,
+    rgba(84, 88, 96, 0.07) 66%,
+    transparent 78%
+  );
+}
+
+/* And the one lit point inside it — the place the fog is keeping. */
+.boot-orb::after {
+  content: "";
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 34% 28%,
+    #fff,
+    rgba(214, 216, 220, 0.82) 38%,
+    rgba(150, 152, 158, 0.3) 72%,
+    transparent 82%
+  );
+  box-shadow:
+    0 0 12px rgba(236, 238, 242, 0.62),
+    0 0 30px rgba(190, 193, 200, 0.3);
+}
+
 .app-title {
   font-family: var(--font-serif);
   font-size: 26px;

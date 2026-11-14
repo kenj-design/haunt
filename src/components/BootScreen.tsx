@@ -9,6 +9,11 @@ import Stamp from './Stamp'
  * arrives, so no screen ever has to cope with half-loaded data. It carries the
  * same phone frame as the app shell, so nothing jumps when it swaps out.
  *
+ * It also carries the same mark and the same drifting fog as the inline splash
+ * in `index.html`, which is what the browser paints before any of this exists.
+ * The two are deliberately the same picture: boot is one continuous image that
+ * gains a status line, rather than a handoff between two different screens.
+ *
  * With the mock backend answering instantly this is usually invisible. Set
  * `VITE_MOCK_LATENCY_MS` and `VITE_MOCK_FAILURE_RATE` to see both states.
  */
@@ -25,16 +30,22 @@ export default function BootScreen({
 
   return (
     <PhoneFrame>
-      <div className="flex flex-1 flex-col items-center justify-center px-10 text-center">
+      {/* The onboarding atmosphere, which the splash also borrows. Hidden on
+          the failure state: a screen reporting that nothing loaded should not
+          be the prettiest one in the app. */}
+      {!failed && (
+        <div className="onboarding-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
+          <span className="onboarding-fog onboarding-fog-one" />
+          <span className="onboarding-fog onboarding-fog-two" />
+          <span className="onboarding-grain" />
+        </div>
+      )}
+
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-10 text-center">
         {failed ? (
           <Stamp slot="dark" eager className="w-[216px]" />
         ) : (
-          <div
-            className="zone-breathe flex h-16 w-16 items-center justify-center rounded-full border border-white/[0.13] bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,.09)] backdrop-blur-xl"
-            aria-hidden="true"
-          >
-            <span className="h-5 w-5 rounded-full bg-white/22" />
-          </div>
+          <span className="boot-orb zone-breathe" aria-hidden="true" />
         )}
 
         {failed ? (
@@ -48,9 +59,12 @@ export default function BootScreen({
             </div>
           </>
         ) : (
-          <p className="mt-8 text-[13px] text-ink-3" role="status">
-            finding your places…
-          </p>
+          <>
+            <p className="app-title mt-[26px] text-[34px] text-ink">Haunt</p>
+            <p className="mt-3 text-[12px] text-ink-3" role="status">
+              finding your places…
+            </p>
+          </>
         )}
       </div>
     </PhoneFrame>
