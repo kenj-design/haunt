@@ -40,16 +40,16 @@ export default function AccountCredentials({
   const hint = (() => {
     if (ready || busy) return null
     if (username.length > 0 && !isValidUsername(username)) {
-      return 'usernames are 3–30 letters, numbers, dots, or underscores'
+      return 'letters, numbers, dots and underscores — three to thirty of them'
     }
     if (changingPassword && password.length > 0 && password.length < 8) {
-      return 'passwords need at least 8 characters'
+      return 'eight characters or more'
     }
     if (changingPassword && confirmation.length > 0 && password !== confirmation) {
-      return 'those passwords do not match'
+      return 'those two do not match'
     }
     if (!setup && currentPassword.length === 0) {
-      return 'enter your current password to confirm the change'
+      return 'your current password, to prove this is you'
     }
     return null
   })()
@@ -109,7 +109,8 @@ export default function AccountCredentials({
           {setup ? 'Set your username and password.' : 'Change your sign-in details.'}
         </h1>
         <p className="mt-3 text-[14px] leading-[1.5] text-white/50">
-          Your login username is separate from the handle friends see. No email address is needed.
+          The username you sign in with is not the handle friends see — it can be
+          something else entirely, and nobody is shown it.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">
@@ -157,7 +158,7 @@ export default function AccountCredentials({
                 setPassword(event.target.value)
                 setSaved(null)
               }}
-              placeholder={setup ? 'password · at least 8 characters' : 'new password · optional'}
+              placeholder={setup ? 'password · eight characters or more' : 'new password · leave empty to keep yours'}
               className="w-full bg-transparent text-[15px] text-white placeholder:text-white/24"
             />
           </label>
@@ -182,7 +183,8 @@ export default function AccountCredentials({
           {!error && hint && <p className="fade-in text-white/44">{hint}</p>}
         </div>
         <p className="mt-1 text-center text-[11px] leading-[1.45] text-white/34">
-          There is no email reset, so save your password somewhere safe.
+          There is no email address on this account, so there is no way to send you
+          a new password. Keep this one somewhere you will find it.
         </p>
 
         {saved && (
@@ -203,7 +205,8 @@ export default function AccountCredentials({
             </PrimaryButton>
           )}
           {setup && <p className="px-4 text-center text-[10px] leading-[1.45] text-white/30">
-            Older recovery-code accounts will use this username and password from now on.
+            This is how you get back in from now on. The recovery code you were
+            given before will stop working.
           </p>}
         </div>
       </form>

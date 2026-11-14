@@ -20,7 +20,6 @@ import {
   Check,
   Image as ImageIcon,
   Link2,
-  LocateFixed,
   UserRoundPlus,
   X,
 } from 'lucide-react'
@@ -131,7 +130,7 @@ export default function Onboarding() {
     if (allowed) {
       setStep(4)
     } else {
-      setLocationMessage('we could not use your location. you can enable it later in your browser settings.')
+      setLocationMessage('your browser said no. you can turn it on later in its settings — and you can still pick places by hand on the map.')
     }
   }
 
@@ -141,7 +140,7 @@ export default function Onboarding() {
 
       <header className="relative z-20 flex min-h-11 items-center justify-between">
         <div className="flex min-w-11 items-center">
-          {step > 1 ? (
+          {step > 1 && (
             <button
               type="button"
               onClick={() => setStep((current) => Math.max(1, current - 1))}
@@ -150,8 +149,6 @@ export default function Onboarding() {
             >
               <ArrowLeft size={17} strokeWidth={1.6} />
             </button>
-          ) : (
-            <span className="onboarding-mini-orb" aria-hidden="true" />
           )}
         </div>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">
@@ -208,17 +205,17 @@ export default function Onboarding() {
         {step === 3 && (
           <OnboardingStep key={3}>
             <div className="onboarding-art onboarding-art-small">
-              <div className="onboarding-location-mark">
-                <LocateFixed size={38} strokeWidth={1.2} />
+              <div className="onboarding-stamp-print">
+                <StampedZoneMark />
               </div>
             </div>
             <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
               Let Haunt find the places around you.
             </h1>
             <p className="mt-3 text-[15px] leading-[1.5] text-white/52">
-              We use your location to show nearby haunts and to know when you are
-              standing inside a fogged zone. Your exact position stays private —
-              friends only see the area around a haunt.
+              Haunt needs to know where you are to show what is near you, and to
+              notice when you have walked into a fogged zone. Your exact position
+              stays private — friends only ever see the area around a place.
             </p>
             {locationMessage && (
               <p className="mt-4 text-[11px] leading-[1.45] text-white/44">{locationMessage}</p>
@@ -287,8 +284,8 @@ export default function Onboarding() {
               ) : (
                 handle.length > 0 && (
                   <p className="fade-in text-[12px] text-white/44">
-                    3–30 letters, numbers, dots, or underscores — starting and ending
-                    with a letter or number
+                    three to thirty letters, numbers, dots or underscores — and it has to
+                    start and end on a letter or number
                   </p>
                 )
               )}
@@ -312,8 +309,9 @@ export default function Onboarding() {
               Start alone. Bring a friend when you’re ready.
             </h1>
             <p className="mt-3 text-[14px] leading-[1.5] text-white/50">
-              Haunt gets better when a place can travel to someone, but this part is
-              optional. Send your link, or add someone by handle if they are already here.
+              A place only travels if there is someone to hand it to. Send your link,
+              or add someone already here by their handle. Or skip this — nothing
+              waits on it.
             </p>
 
             <div className="mt-6 flex flex-col gap-2.5">
@@ -437,6 +435,117 @@ export default function Onboarding() {
   )
 }
 
+/**
+ * The location step's mark, pressed rather than iconified.
+ *
+ * It used to be a Lucide glyph in a rounded-square glass tile — an app icon
+ * sitting in the middle of a screen whose every other mark is stamped ink on
+ * paper. This is drawn the way `Stamp`'s recovery lock is: broken dashed
+ * outlines for the carved edge, flecks of bare paper where the pad ran dry.
+ *
+ * It also says what the step says. A pin standing inside two rings of ground
+ * is the promise in the copy — the area is shared, the exact spot is not.
+ */
+function StampedZoneMark() {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      aria-hidden="true"
+      className="stamp-mark-svg h-[92px] w-[92px]"
+      style={{ transform: 'rotate(-1.4deg)' }}
+    >
+      <defs>
+        <clipPath id="zone-mark-pin">
+          <path d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z" />
+        </clipPath>
+        {/* The hand that draws it. Each stroke here walks its own path from
+            nothing to whole, and reveals the textured edge beneath it. */}
+        <mask id="zone-mark-trace" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <ellipse
+            className="ink-trace"
+            style={{ animationDelay: '120ms' }}
+            pathLength={1}
+            cx="50" cy="78" rx="33" ry="11.5"
+            fill="none" stroke="#fff" strokeWidth="7"
+          />
+          <ellipse
+            className="ink-trace"
+            style={{ animationDelay: '320ms' }}
+            pathLength={1}
+            cx="50" cy="78" rx="18" ry="6"
+            fill="none" stroke="#fff" strokeWidth="6"
+          />
+          <path
+            className="ink-trace"
+            style={{ animationDelay: '520ms', animationDuration: '900ms' }}
+            pathLength={1}
+            d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z"
+            fill="none" stroke="#fff" strokeWidth="7" strokeLinejoin="round"
+          />
+        </mask>
+      </defs>
+
+      <g mask="url(#zone-mark-trace)">
+        {/* the ground a haunt is shown as: an area, never a point */}
+        <ellipse
+          cx="50" cy="78" rx="33" ry="11.5"
+          fill="none" stroke="#f2f2f4" strokeWidth="2"
+          strokeDasharray="5 2 1.5 2.5" opacity=".62"
+        />
+        <ellipse
+          cx="50" cy="78" rx="18" ry="6"
+          fill="none" stroke="#f2f2f4" strokeWidth="1.6"
+          strokeDasharray="3.5 2 1 2" opacity=".4"
+        />
+        {/* and the spot inside it, which is the part that stays yours */}
+        <path
+          d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z"
+          fill="none" stroke="#f2f2f4" strokeWidth="2.2"
+          strokeDasharray="4 1.5 1 2" strokeLinejoin="round"
+        />
+      </g>
+
+      {/* Inked once the outline is down: fill, dry flecks, bare paper. */}
+      <g className="ink-soak" style={{ animationDelay: '1180ms' }}>
+        <path d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z" fill="#c8c9cc" />
+        <g clipPath="url(#zone-mark-pin)" fill="#000">
+          <circle cx="38" cy="30" r="1.3" opacity=".5" />
+          <circle cx="45" cy="24" r=".9" opacity=".36" />
+          <circle cx="58" cy="27" r="1.2" opacity=".46" />
+          <circle cx="63" cy="36" r="1" opacity=".52" />
+          <circle cx="36" cy="42" r="1.1" opacity=".42" />
+          <circle cx="44" cy="55" r="1.3" opacity=".48" />
+          <circle cx="56" cy="52" r=".9" opacity=".38" />
+          <circle cx="50" cy="64" r="1.1" opacity=".55" />
+          <path
+            d="m40 34 2.5-1m16 3 2-.8m-20 11 2-.7m12 2 2.5-1"
+            stroke="#000" strokeWidth="1.3" strokeLinecap="round" opacity=".45"
+          />
+        </g>
+        {/* bare paper through the middle, the way a keyhole is cut */}
+        <circle cx="50" cy="38.5" r="6.4" fill="#000" />
+      </g>
+      {/* The outline again, over the fill, so the edge stays crisp once the
+          ink has soaked in rather than disappearing under it. */}
+      <path
+        className="ink-soak"
+        style={{ animationDelay: '1180ms' }}
+        d="M50 20a19 19 0 0 1 19 19c0 13.5-19 33-19 33S31 52.5 31 39a19 19 0 0 1 19-19Z"
+        fill="none" stroke="#f2f2f4" strokeWidth="2.2"
+        strokeDasharray="4 1.5 1 2" strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Fog, and nothing else.
+ *
+ * Drifting banks and two slow wisps over the grain. There were also a pair of
+ * small bright orbs parked in the corners of every step; they read as stray
+ * bubbles sitting on top of the artwork rather than as weather, so they are
+ * gone. Anything added here has to look like the air in the illustrations.
+ */
 function MysticAtmosphere() {
   return (
     <div className="onboarding-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
@@ -444,8 +553,6 @@ function MysticAtmosphere() {
       <span className="onboarding-fog onboarding-fog-two" />
       <span className="onboarding-wisp onboarding-wisp-one" />
       <span className="onboarding-wisp onboarding-wisp-two" />
-      <span className="onboarding-ambient-orb onboarding-ambient-orb-one" />
-      <span className="onboarding-ambient-orb onboarding-ambient-orb-two" />
       <span className="onboarding-grain" />
     </div>
   )

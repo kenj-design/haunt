@@ -148,7 +148,7 @@ export default function DropHaunt() {
         return
       }
       if (!file.type.startsWith('image/')) {
-        error = 'choose image files only'
+        error = 'only photos can go on a haunt'
         return
       }
       nextUrls.push(URL.createObjectURL(file))
@@ -393,7 +393,7 @@ export default function DropHaunt() {
             {!location && (
               <>
                 <p className="mt-3 text-[11px] leading-[1.45] text-white/42">
-                  location access is off — drag anywhere in the world and tap the map to place this haunt.
+                  location is off, so put the pin down yourself — move the map, then tap where this place is.
                 </p>
                 <Suspense
                   fallback={

@@ -128,8 +128,8 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
           </div>
           {eligibleFriends.length > 0 && excludedCount > 0 && (
             <p className="mt-3 px-1 text-[11px] leading-[1.45] text-ink-3">
-              {excludedCount === 1 ? 'one friend is' : `${excludedCount} friends are`} already on
-              this haunt’s chain, so they aren’t listed.
+              {excludedCount === 1 ? 'one friend has' : `${excludedCount} friends have`} already
+              been here, so they’re not on this list.
             </p>
           )}
           <div className="mt-8">

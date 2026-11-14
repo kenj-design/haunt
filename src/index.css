@@ -2602,14 +2602,153 @@ audio {
 
 /* An impression on the dark. The paper is keyed out of the asset itself, so
    there is nothing to round off, nothing to cast a shadow, and no rectangle to
-   hide — only pale monochrome ink. */
+   hide — only pale monochrome ink.
+
+   `screen` is the guard on that, not the mechanism: one asset shipped with its
+   black ground still baked in and drew a hard rectangle across the step, and
+   nothing in the layout could have told us. Blending makes black read as the
+   ground it sits on, so the next one that slips through is merely flat rather
+   than framed. Keyed assets composite identically either way. */
 .stamp-mark {
+  --stamp-brightness: 1.65;
   display: block;
-  filter: grayscale(1) brightness(1.65);
+  filter: grayscale(1) brightness(var(--stamp-brightness));
+  mix-blend-mode: screen;
+  /* The brush that draws it in. At rest it sits fully past the image, so the
+     stamp is whole whenever it is not animating. */
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='260' y2='0'%3E%3Cstop offset='0.4423' stop-color='%23fff'/%3E%3Cstop offset='0.5577' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='f' filterUnits='userSpaceOnUse' x='-40' y='-40' width='340' height='180'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Crect x='-30' y='-30' width='320' height='160' fill='url%28%23g%29' filter='url%28%23f%29'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='260' y2='0'%3E%3Cstop offset='0.4423' stop-color='%23fff'/%3E%3Cstop offset='0.5577' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='f' filterUnits='userSpaceOnUse' x='-40' y='-40' width='340' height='180'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Crect x='-30' y='-30' width='320' height='160' fill='url%28%23g%29' filter='url%28%23f%29'/%3E%3C/svg%3E");
+  -webkit-mask-size: 260% 100%;
+  mask-size: 260% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0% 0;
+  mask-position: 0% 0;
 }
 
 .stamp-mark-engraved {
+  --stamp-brightness: 1.08;
+}
+
+/* Nothing until `Stamp` says the file has decoded and is on screen. */
+.stamp-mark:not([data-drawn]) {
+  opacity: 0;
+}
+
+/*
+ * Drawn in, the way ink goes down.
+ *
+ * The mask is 2.6 times the image's width: an opaque run, a 30-unit band
+ * where the ink thins out, then clear. Sliding it from 100% to 0% carries that
+ * band across the picture from left to right. Fractal noise pushes the band's
+ * edge around by up to 13 units, so the leading edge drags in streaks like
+ * bristles instead of moving as a straight line; the opaque run ends at 115
+ * and the clear run starts at 145, which keeps the roughened edge outside the
+ * visible window at both ends of the pass.
+ *
+ * Under it, the ink lands a little soft and sharpens as it dries, and the
+ * sheet settles a fraction as the pass lifts off. It starts slow, the way a
+ * pen touches down, crosses quickly, and eases out on the last stroke.
+ */
+.stamp-mark[data-drawn] {
+  /* Timing lives in the keyframes; see the note on them. */
+  animation: stamp-draw 1700ms linear 90ms both;
+}
+
+/*
+ * Only the middle of the mask's travel is visible — the band enters the
+ * image's left edge at 84% and leaves its right edge at 17% — so the curve is
+ * set per segment instead of once across the whole run. One curve over the
+ * whole thing put all the drawing into a few hundred milliseconds in the
+ * middle: a speck at a third of the way, finished by halfway.
+ *
+ * So: a short accelerating touch-down while the band reaches the paper, a
+ * steady hand across it, and an ease off the far edge. The ink sharpens over
+ * the first two thirds and the sheet settles over the whole pass.
+ */
+@keyframes stamp-draw {
+  0% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    filter: grayscale(1) brightness(var(--stamp-brightness)) blur(1.4px);
+    scale: 1.025;
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 1);
+  }
+  14% {
+    -webkit-mask-position: 84% 0;
+    mask-position: 84% 0;
+    animation-timing-function: cubic-bezier(0.35, 0.15, 0.65, 0.85);
+  }
+  64% {
+    filter: grayscale(1) brightness(var(--stamp-brightness)) blur(0.3px);
+  }
+  82% {
+    -webkit-mask-position: 17% 0;
+    mask-position: 17% 0;
+    animation-timing-function: cubic-bezier(0, 0, 0.3, 1);
+  }
+  100% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+    filter: grayscale(1) brightness(var(--stamp-brightness)) blur(0px);
+    scale: 1;
+  }
+}
+
+/* A drawn mark sits in the same pale grey as the stamps around it. */
+.stamp-mark-svg {
+  display: block;
   filter: grayscale(1) brightness(1.08);
+}
+
+/*
+ * Traced, for the marks drawn as SVG rather than shipped as art.
+ *
+ * An outline carries `pathLength="1"` inside a mask, so a dash of length one
+ * walks the whole path however long it really is: the textured edge underneath
+ * appears along the line in the order a hand would draw it. The fill soaks in
+ * once the outline is down.
+ */
+.ink-trace {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ink-trace 760ms cubic-bezier(0.55, 0.06, 0.28, 1) both;
+}
+
+@keyframes ink-trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ink-soak {
+  animation: ink-soak 620ms var(--ease-out) both;
+}
+
+@keyframes ink-soak {
+  from {
+    opacity: 0;
+    filter: blur(1.6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-mark[data-drawn] {
+    animation: fade-in 200ms var(--ease-out) both;
+  }
+
+  .ink-trace {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .ink-soak {
+    animation: fade-in 200ms var(--ease-out) both;
+  }
 }
 
 /* Photos, full size, on their own ground. */
@@ -2837,9 +2976,6 @@ audio {
   .map-grain {
     animation: none;
   }
-  .onboarding-stamp-print {
-    animation: fade-in 160ms var(--ease-out) both;
-  }
   .pressable:active,
   .pressable-subtle:active {
     transform: none;
@@ -2911,8 +3047,7 @@ input[type="range"] {
 }
 
 .onboarding-fog,
-.onboarding-wisp,
-.onboarding-ambient-orb {
+.onboarding-wisp {
   position: absolute;
   display: block;
   will-change: transform, opacity;
@@ -2966,32 +3101,6 @@ input[type="range"] {
   animation-delay: -6.5s;
 }
 
-.onboarding-ambient-orb {
-  width: 10px;
-  height: 10px;
-  border: 1px solid rgba(238, 239, 241, 0.5);
-  border-radius: 999px;
-  background: radial-gradient(circle at 32% 26%, #fff, rgba(190, 192, 196, 0.6) 22%, rgba(96, 98, 103, 0.28) 58%, transparent 72%);
-  box-shadow: 0 0 18px rgba(220, 222, 226, 0.32), 0 0 42px rgba(150, 152, 158, 0.14);
-  opacity: 0.68;
-  animation: onboarding-orb-wander 8s var(--ease-in-out) infinite alternate;
-}
-
-.onboarding-ambient-orb-one {
-  top: 18%;
-  right: 12%;
-}
-
-.onboarding-ambient-orb-two {
-  bottom: 18%;
-  left: 8%;
-  width: 6px;
-  height: 6px;
-  opacity: 0.42;
-  animation-delay: -4s;
-  animation-direction: alternate-reverse;
-}
-
 @keyframes onboarding-fog-drift {
   from {
     opacity: 0.26;
@@ -3011,17 +3120,6 @@ input[type="range"] {
   to {
     opacity: 0.24;
     transform: translate3d(16%, 8%, 0) rotate(-4deg) scale(1.06);
-  }
-}
-
-@keyframes onboarding-orb-wander {
-  from {
-    opacity: 0.4;
-    transform: translate3d(-4px, 5px, 0) scale(0.92);
-  }
-  to {
-    opacity: 0.82;
-    transform: translate3d(7px, -8px, 0) scale(1.08);
   }
 }
 
@@ -3068,148 +3166,11 @@ input[type="range"] {
   margin-bottom: 18px;
 }
 
-.onboarding-location-mark {
-  display: flex;
-  width: 92px;
-  height: 92px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(222, 224, 228, 0.2);
-  border-radius: 30px;
-  color: rgba(238, 239, 241, 0.82);
-  background:
-    radial-gradient(circle at 35% 28%, rgba(221, 223, 227, 0.15), transparent 48%),
-    linear-gradient(145deg, rgba(109, 111, 116, 0.18), rgba(18, 19, 22, 0.72));
-  box-shadow: 0 0 38px rgba(218, 220, 224, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* The onboarding marks are brushed into view across the canvas, then hold
-   completely still while the user reads. The uneven edge keeps the reveal from
-   looking like a mechanical wipe. */
+/* The wrapper the onboarding stamps sit in. It used to run its own clip-path
+   wipe on a timer; the stamp draws itself now, once it has actually loaded,
+   so this only holds the box. */
 .onboarding-stamp-print {
   display: inline-flex;
-  animation: onboarding-stamp-print 1350ms var(--ease-in-out) 70ms both;
-  will-change: clip-path, opacity;
-}
-
-@keyframes onboarding-stamp-print {
-  from {
-    opacity: 0;
-    clip-path: polygon(
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0
-    );
-  }
-  8% {
-    opacity: 0.04;
-    clip-path: polygon(
-      0 0,
-      11% 0,
-      8% 18%,
-      15% 37%,
-      10% 54%,
-      18% 72%,
-      12% 89%,
-      0 100%
-    );
-  }
-  18% {
-    opacity: 0.11;
-    clip-path: polygon(
-      0 0,
-      24% 0,
-      19% 17%,
-      29% 34%,
-      23% 52%,
-      34% 70%,
-      27% 88%,
-      0 100%
-    );
-  }
-  32% {
-    opacity: 0.25;
-    clip-path: polygon(
-      0 0,
-      43% 0,
-      37% 18%,
-      48% 35%,
-      40% 53%,
-      52% 71%,
-      44% 89%,
-      0 100%
-    );
-  }
-  46% {
-    opacity: 0.43;
-    clip-path: polygon(
-      0 0,
-      60% 0,
-      54% 18%,
-      66% 36%,
-      57% 54%,
-      70% 72%,
-      62% 90%,
-      0 100%
-    );
-  }
-  60% {
-    opacity: 0.63;
-    clip-path: polygon(
-      0 0,
-      75% 0,
-      69% 18%,
-      81% 36%,
-      72% 54%,
-      85% 72%,
-      77% 90%,
-      0 100%
-    );
-  }
-  74% {
-    opacity: 0.8;
-    clip-path: polygon(
-      0 0,
-      88% 0,
-      82% 18%,
-      94% 36%,
-      86% 54%,
-      97% 72%,
-      90% 90%,
-      0 100%
-    );
-  }
-  88% {
-    opacity: 0.94;
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      96% 17%,
-      100% 34%,
-      95% 52%,
-      100% 70%,
-      97% 90%,
-      0 100%
-    );
-  }
-  to {
-    opacity: 1;
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% 17%,
-      100% 33%,
-      100% 51%,
-      100% 68%,
-      100% 100%,
-      0 100%
-    );
-  }
 }
 
 /* A quiet neutral halo lets the pale stamp read against the black ground. */
@@ -3242,15 +3203,6 @@ input[type="range"] {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: rgba(213, 220, 241, 0.48);
-}
-
-.onboarding-mini-orb {
-  width: 9px;
-  height: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.52);
-  border-radius: 999px;
-  background: radial-gradient(circle at 32% 28%, #fff, #b8b9bc 26%, #55565a 72%);
-  box-shadow: 0 0 15px rgba(215, 217, 221, 0.28);
 }
 
 .onboarding-icon-button,
@@ -3392,46 +3344,6 @@ input[type="range"] {
   to { transform: rotate(340deg); }
 }
 
-.onboarding-orb-cluster {
-  position: relative;
-  display: flex;
-  height: 100px;
-  align-items: center;
-  justify-content: center;
-}
-
-.onboarding-orb-cluster .orb-large,
-.onboarding-orb-cluster .orb-small {
-  border: 1px solid rgba(230, 231, 234, 0.35);
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.82) 0 5%, transparent 23%),
-    radial-gradient(circle at 70% 68%, rgba(166, 168, 172, 0.5), transparent 52%),
-    radial-gradient(circle at 34% 78%, rgba(82, 84, 88, 0.42), transparent 58%),
-    #0d1018;
-  box-shadow:
-    inset 2px 2px 4px rgba(255, 255, 255, 0.18),
-    inset -7px -9px 14px rgba(0, 0, 0, 0.48),
-    0 0 28px rgba(194, 196, 200, 0.16);
-}
-
-.onboarding-orb-cluster .orb-large {
-  width: 72px;
-  height: 72px;
-  animation: onboarding-core-breathe 5.5s var(--ease-in-out) infinite alternate;
-}
-
-.onboarding-orb-cluster .orb-small {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  opacity: 0.68;
-  animation: onboarding-orb-wander 7s var(--ease-in-out) infinite alternate;
-}
-
-.onboarding-orb-cluster .orb-a { left: 24%; top: 9px; }
-.onboarding-orb-cluster .orb-b { right: 21%; bottom: 2px; animation-delay: -3.5s; }
-
 .onboarding-stagger > * {
   animation: onboarding-step-in 280ms var(--ease-out) both;
 }
@@ -3458,12 +3370,9 @@ input[type="range"] {
 
   .onboarding-fog,
   .onboarding-wisp,
-  .onboarding-ambient-orb,
   .onboarding-sigil::before,
   .onboarding-sigil-ring,
-  .onboarding-sigil-core,
-  .onboarding-orb-cluster .orb-large,
-  .onboarding-orb-cluster .orb-small {
+  .onboarding-sigil-core {
     animation: none;
   }
 }

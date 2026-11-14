@@ -304,8 +304,8 @@ export default function Profile({
                 <div className="premium-card mt-2 rounded-[22px] px-4 py-3.5">
                   <p className="text-[13px] font-medium text-ink">Sign out of this device?</p>
                   <p className="mt-0.5 text-[10px] leading-[1.4] text-ink-3">
-                    Your places stay where they are. You'll need your username and
-                    password to come back — there is no email reset.
+                    Your places stay where they are. Coming back takes your username
+                    and password — there is no other way in.
                   </p>
                   <div className="mt-3 flex items-center gap-2">
                     <button
@@ -391,7 +391,7 @@ export default function Profile({
               <div className="mt-3 flex flex-col items-center rounded-[22px] border border-line bg-surface px-4 py-7">
                 <Stamp slot="keepsakesEmpty" className="w-[168px]" />
                 <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
-                  nothing kept yet. logging a visit is what mints one.
+                  nothing kept yet. each place you log a visit to leaves one here.
                 </p>
               </div>
             )}

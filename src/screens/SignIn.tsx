@@ -41,14 +41,14 @@ export default function SignIn({
   const hint = (() => {
     if (ready || busy) return null
     if (mode === 'recovery') {
-      return code.length > 0 ? 'a recovery code is 16 characters' : null
+      return code.length > 0 ? 'a recovery code is sixteen characters long' : null
     }
     if (username.length > 0 && !isValidUsername(username)) {
-      return 'usernames are 3–30 letters, numbers, dots, or underscores'
+      return 'letters, numbers, dots and underscores — three to thirty of them'
     }
     if (mode === 'sign-up') {
-      if (password.length > 0 && password.length < 8) return 'passwords need at least 8 characters'
-      if (confirmation.length > 0 && password !== confirmation) return 'those passwords do not match'
+      if (password.length > 0 && password.length < 8) return 'eight characters or more'
+      if (confirmation.length > 0 && password !== confirmation) return 'those two do not match'
     }
     return null
   })()
@@ -112,7 +112,8 @@ export default function SignIn({
               Bring an older account across.
             </h1>
             <p className="mt-3 text-[14px] leading-[1.5] text-white/50">
-              Enter the recovery code you saved. You can add a username and password after signing in.
+              Enter the code you saved when you made that account. You can choose a username
+              and password once you are back in.
             </p>
             <div className="onboarding-field mt-7 flex items-center rounded-[24px] px-5 py-4">
               <input
@@ -147,7 +148,7 @@ export default function SignIn({
               {mode === 'sign-up' ? (
                 <Stamp slot="onboardName" eager tilt={1.5} className="w-[132px]" />
               ) : (
-                <Stamp slot="signIn" eager className="w-[200px] note-reveal" />
+                <Stamp slot="signIn" eager className="w-[200px]" />
               )}
             </div>
             <h1 className="text-[32px] font-semibold leading-[1.06] tracking-[-0.05em] text-white">
@@ -155,8 +156,8 @@ export default function SignIn({
             </h1>
             <p className="mt-3 text-[14px] leading-[1.5] text-white/50">
               {mode === 'sign-up'
-                ? 'Choose a username and password. No email address needed. Keep the password safe; there is no email reset.'
-                : 'Sign in with your username and password. No email address needed.'}
+                ? 'A username and a password, and nothing else. Keep the password somewhere safe — with no email address on the account, nobody can send you a new one.'
+                : 'Your username and password. No email address, no phone number.'}
             </p>
 
             <div className="mt-6 flex flex-col gap-2.5">

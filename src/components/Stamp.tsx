@@ -10,11 +10,19 @@
  * Still hand-pressed, so it keeps a degree or two of tilt. Nothing under it: ink
  * on a black ground casts no shadow.
  *
+ * It is drawn in rather than shown: a brush pass crosses the image with a
+ * ragged, ink-bled edge, softly at first and then sharp (`.stamp-mark` in
+ * index.css). The pass waits for two things — the file has decoded, and the
+ * stamp is actually on screen. Before, a timer started the reveal at mount, so
+ * a large image still downloading played its whole entrance over nothing and
+ * then popped in; and an empty state further down a page finished drawing
+ * before anyone had scrolled to it.
+ *
  * Decoration only. Every screen that shows one already says in words what it
  * means, so these carry no alt text and are hidden from assistive tech, and a
  * missing file simply doesn't appear.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { artUrl } from '../lib/art'
 import type { ArtSlot } from '../lib/art'
 
@@ -39,20 +47,50 @@ export default function Stamp({
   tilt?: number
   eager?: boolean
 }) {
+  const ref = useRef<HTMLImageElement>(null)
   const [missing, setMissing] = useState(false)
-  if (missing) return null
+  const [loaded, setLoaded] = useState(false)
+  const [inView, setInView] = useState(false)
 
-  const style = { transform: `rotate(${tilt}deg)` }
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    // A cached image can finish before React attaches `onLoad`, and then the
+    // event never comes. `complete` with a real width is the same news.
+    if (node.complete && node.naturalWidth > 0) setLoaded(true)
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setInView(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setInView(true)
+        observer.disconnect()
+      },
+      // Most of it on screen: a stamp drawn while only its corner shows is a
+      // stamp whose drawing nobody saw.
+      { threshold: 0.35 },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  if (missing) return null
 
   return (
     <img
+      ref={ref}
       src={artUrl(slot)}
       alt=""
       aria-hidden="true"
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
+      onLoad={() => setLoaded(true)}
       onError={() => setMissing(true)}
-      style={style}
+      data-drawn={loaded && inView ? 'true' : undefined}
+      style={{ transform: `rotate(${tilt}deg)` }}
       className={`stamp-mark ${ENGRAVED_ART.has(slot) ? 'stamp-mark-engraved' : ''} ${className}`}
     />
   )

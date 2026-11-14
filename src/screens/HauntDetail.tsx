@@ -136,7 +136,7 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
             className="notes-story-editor notes-post-share-editor"
           />
           <div className="notes-story-counter" aria-live="polite">
-            {story.length} / 280 · min 20
+            {story.length < 20 ? `${20 - story.length} more to go` : `${story.length} / 280`}
           </div>
           <button
             type="button"
@@ -159,17 +159,17 @@ function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
   const [isOpen, setIsOpen] = useState(false)
 
   const rows = [
-    { label: 'visitor velocity', value: haunt.health.velocity, weight: '50%', note: 'quiet time restores fog clarity' },
-    { label: 'network distance', value: haunt.health.networkDistance, weight: '30%', note: 'closeness within friend circle' },
-    { label: 'pass-to-visit', value: haunt.health.conversion, weight: '20%', note: 'visit rate from passed invites' },
+    { label: 'how often people come', value: haunt.health.velocity, weight: '50%', note: 'a quiet spell lets the fog clear again' },
+    { label: 'how close they are to you', value: haunt.health.networkDistance, weight: '30%', note: 'friends count for more than friends of friends' },
+    { label: 'how many who were given it went', value: haunt.health.conversion, weight: '20%', note: 'passes that turned into visits' },
   ]
 
   const healthStatus =
     haunt.health.score >= 80
-      ? 'Fully Intact & Vibrant'
+      ? 'clear, and well kept'
       : haunt.health.score >= 50
-        ? 'Resting (Light Shroud)'
-        : 'Deeply Shrouded (Fading)'
+        ? 'resting under a light fog'
+        : 'fading into the fog'
 
   return (
     <div className="mt-4 overflow-hidden rounded-[26px] border border-white/[0.15] bg-[#0f1013] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_18px_40px_rgba(0,0,0,0.42)]">
@@ -187,14 +187,14 @@ function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[13px] font-semibold tracking-[-0.01em] text-white">
-                Place health & stats
+                How this place is doing
               </span>
               <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-medium tracking-wide text-emerald-400">
                 PRIVATE
               </span>
             </div>
             <p className="mt-0.5 text-[11px] text-ink-3">
-              Only visible to you as the creator
+              only you see this, because you found it
             </p>
           </div>
         </div>
@@ -247,8 +247,9 @@ function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
             <div className="flex items-start gap-2.5">
               <Activity size={14} strokeWidth={1.6} className="mt-0.5 shrink-0 text-ink-3" />
               <p className="text-[11px] leading-relaxed text-ink-3">
-                Busy spells fade your zone on friends' maps; quiet time brings it back.
-                Visitors only see smoke cloud density — metrics and scores are private to you.
+                A busy spell thickens the fog over this place on friends’ maps; a quiet
+                one clears it again. Everyone else only ever sees the fog — never these
+                numbers.
               </p>
             </div>
           </div>
@@ -582,7 +583,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                 >
                   log this visit
                 </PrimaryButton>
-                <p className="text-center text-[10px] text-ink-3">a small keepsake will be saved to your profile</p>
+                <p className="text-center text-[10px] text-ink-3">logging it leaves a keepsake on your profile</p>
                 <PrimaryButton variant="ghost" onClick={goBack}>
                   maybe later
                 </PrimaryButton>
