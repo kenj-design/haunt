@@ -1,18 +1,40 @@
+import { useEffect, useState } from 'react'
+import type { AnimationEvent, CSSProperties } from 'react'
 import PhoneFrame from './PhoneFrame'
 import { PrimaryButton } from './ui'
 import Stamp from './Stamp'
+import splashScene from '../splash/splash.html?raw'
+import '../splash/splash.css'
+import { SPLASH_EXIT_MS } from '../splash/timing'
+
+/**
+ * The splash's scene, with the status line this step can honestly report.
+ * The only change from what index.html painted is that one sentence, in a
+ * slot sized so that swapping it moves nothing above.
+ */
+const LOADING_SCENE = splashScene
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(
+    /(<p[^>]*\bdata-splash-status\b[^>]*)>[^<]*<\/p>/,
+    '$1 role="status">finding your places…</p>',
+  )
 
 /**
  * What the app shows before there is anything to show.
  *
  * `AppProvider` renders this in place of the app until the first snapshot
- * arrives, so no screen ever has to cope with half-loaded data. It carries the
- * same phone frame as the app shell, so nothing jumps when it swaps out.
+ * arrives, so no screen ever has to cope with half-loaded data.
  *
- * It also carries the same mark and the same drifting fog as the inline splash
- * in `index.html`, which is what the browser paints before any of this exists.
- * The two are deliberately the same picture: boot is one continuous image that
- * gains a status line, rather than a handoff between two different screens.
+ * While loading it is not a screen of its own: it is the splash from
+ * index.html, drawn from the same file (`src/splash/`), carried on from the
+ * same moment. `--splash-t` shifts every animation back by however long the
+ * page has been open, so if the lamp was halfway drawn when React replaced the
+ * inline copy, it is halfway drawn here too. Nothing restarts, nothing jumps;
+ * the line under the name simply changes to say what is happening.
+ *
+ * And it is not cut away when the data lands. `AppProvider` keeps it up until
+ * the drawing has finished, then puts the next screen beneath it and passes
+ * `leaving`; this fades off and reports back through `onLeft`.
  *
  * With the mock backend answering instantly this is usually invisible. Set
  * `VITE_MOCK_LATENCY_MS` and `VITE_MOCK_FAILURE_RATE` to see both states.
@@ -21,51 +43,60 @@ export default function BootScreen({
   status,
   error,
   onRetry,
+  leaving = false,
+  onLeft,
 }: {
   status: 'loading' | 'error'
   error: string | null
   onRetry: () => void
+  /** The next screen is underneath; fade off it rather than vanish. */
+  leaving?: boolean
+  /** Called once the fade is over and this can be unmounted. */
+  onLeft?: () => void
 }) {
-  const failed = status === 'error'
+  // Read once: the offset is where the drawing was when this took over.
+  const [elapsed] = useState(() => Math.round(performance.now()))
+
+  // The fade's own end event is the signal, but not the only one: if it never
+  // fires — a hidden tab, a stylesheet that failed — the splash must not sit
+  // over the app forever. A beat past the fade's length, it goes regardless.
+  useEffect(() => {
+    if (!leaving || !onLeft) return
+    const fallback = window.setTimeout(onLeft, SPLASH_EXIT_MS + 240)
+    return () => window.clearTimeout(fallback)
+  }, [leaving, onLeft])
+
+  if (status === 'loading') {
+    return (
+      <div
+        id="boot-splash"
+        data-leaving={leaving || undefined}
+        aria-hidden={leaving || undefined}
+        style={{ '--splash-t': `-${elapsed}ms` } as CSSProperties}
+        onAnimationEnd={(event: AnimationEvent<HTMLDivElement>) => {
+          // Every stroke inside bubbles its own end event up to here; only
+          // the splash's own exit counts.
+          if (event.target === event.currentTarget && event.animationName === 'boot-splash-out') {
+            onLeft?.()
+          }
+        }}
+        // Our own static file, not user content.
+        dangerouslySetInnerHTML={{ __html: LOADING_SCENE }}
+      />
+    )
+  }
 
   return (
     <PhoneFrame>
-      {/* The onboarding atmosphere, which the splash also borrows. Hidden on
-          the failure state: a screen reporting that nothing loaded should not
-          be the prettiest one in the app. */}
-      {!failed && (
-        <div className="onboarding-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">
-          <span className="onboarding-fog onboarding-fog-one" />
-          <span className="onboarding-fog onboarding-fog-two" />
-          <span className="onboarding-grain" />
+      <div className="flex flex-1 flex-col items-center justify-center px-10 text-center">
+        <Stamp slot="dark" eager className="w-[216px]" />
+        <h1 className="mt-8 text-[22px] font-semibold tracking-[-0.035em] text-ink">
+          the map stayed dark
+        </h1>
+        <p className="mt-3 text-[13px] leading-relaxed text-ink-2">{error}</p>
+        <div className="mt-9 w-full">
+          <PrimaryButton onClick={onRetry}>try again</PrimaryButton>
         </div>
-      )}
-
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-10 text-center">
-        {failed ? (
-          <Stamp slot="dark" eager className="w-[216px]" />
-        ) : (
-          <span className="boot-orb zone-breathe" aria-hidden="true" />
-        )}
-
-        {failed ? (
-          <>
-            <h1 className="mt-8 text-[22px] font-semibold tracking-[-0.035em] text-ink">
-              the map stayed dark
-            </h1>
-            <p className="mt-3 text-[13px] leading-relaxed text-ink-2">{error}</p>
-            <div className="mt-9 w-full">
-              <PrimaryButton onClick={onRetry}>try again</PrimaryButton>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="app-title mt-[26px] text-[34px] text-ink">Haunt</p>
-            <p className="mt-3 text-[12px] text-ink-3" role="status">
-              finding your places…
-            </p>
-          </>
-        )}
       </div>
     </PhoneFrame>
   )

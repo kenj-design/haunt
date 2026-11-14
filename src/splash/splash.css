@@ -1,0 +1,302 @@
+/*
+ * The splash, shared by index.html (inlined at build time, before anything
+ * else can paint) and BootScreen (imported, once React is up). See
+ * splash.html for the scene and vite.config.ts for the inlining.
+ *
+ * Every animation's delay is offset by --splash-t. index.html leaves it unset,
+ * so the drawing starts from zero as the document paints; BootScreen sets it
+ * to minus the time since the page began, so when it takes the splash's place
+ * the drawing carries on from the same stroke instead of starting over.
+ *
+ * No external requests from anything in here: an image or a font would be the
+ * very thing this is shown while waiting for.
+ */
+
+html,
+body {
+  margin: 0;
+  background: #0b0b0d;
+  color-scheme: dark;
+}
+
+#boot-splash {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #0b0b0d;
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+    ui-sans-serif, system-ui, sans-serif;
+  /* Held back so an instant load never shows a flash of this. */
+  opacity: 0;
+  animation: boot-splash-in 0.5s cubic-bezier(0.23, 1, 0.32, 1)
+    calc(var(--splash-t, 0ms) + 180ms) forwards;
+}
+
+/* Leaving: the splash fades off whatever has arrived beneath it, instead of
+   being cut away the instant the data lands. Clicks go straight through to
+   the screen underneath for the whole fade. Keep the duration in step with
+   SPLASH_EXIT_MS in timing.ts. */
+#boot-splash[data-leaving] {
+  pointer-events: none;
+  animation: boot-splash-out 460ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* The same device the app sits in, so nothing moves when it takes over. */
+#boot-splash .boot-splash-frame {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 393px;
+  height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #000;
+}
+
+@media (min-width: 640px) {
+  #boot-splash .boot-splash-frame {
+    height: 852px;
+    max-height: 92dvh;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 48px;
+    box-shadow: 0 38px 120px rgba(0, 0, 0, 0.72);
+  }
+}
+
+/* The fog the onboarding screens drift, cut down to two banks. */
+#boot-splash .boot-splash-fog {
+  position: absolute;
+  display: block;
+  width: 150%;
+  height: 38%;
+  border-radius: 50%;
+  opacity: 0.42;
+  filter: blur(42px);
+  background:
+    radial-gradient(ellipse at 34% 52%, rgba(220, 222, 226, 0.13), transparent 42%),
+    radial-gradient(ellipse at 68% 46%, rgba(142, 145, 151, 0.1), transparent 44%);
+  animation: boot-splash-drift 16s cubic-bezier(0.77, 0, 0.175, 1)
+    var(--splash-t, 0ms) infinite alternate;
+}
+
+#boot-splash .boot-splash-fog-one {
+  top: 10%;
+  left: -42%;
+}
+
+#boot-splash .boot-splash-fog-two {
+  right: -44%;
+  bottom: 5%;
+  opacity: 0.3;
+  animation-delay: calc(var(--splash-t, 0ms) - 8s);
+  animation-direction: alternate-reverse;
+}
+
+/* The grain that keeps every other surface from reading as flat black. */
+#boot-splash .boot-splash-grain {
+  position: absolute;
+  inset: -20%;
+  opacity: 0.14;
+  mix-blend-mode: soft-light;
+  background-image:
+    radial-gradient(circle at 22% 34%, rgba(255, 255, 255, 0.22) 0 0.45px, transparent 0.75px),
+    radial-gradient(circle at 74% 68%, rgba(255, 255, 255, 0.15) 0 0.4px, transparent 0.7px);
+  background-size: 5px 5px, 7px 7px;
+}
+
+/* ---- the scene ---------------------------------------------------------- */
+
+#boot-splash .boot-splash-scene {
+  position: relative;
+  display: block;
+  width: 176px;
+  height: 165px;
+  overflow: visible;
+  /* the same pale grey every stamp is pressed in */
+  filter: grayscale(1);
+  transform: rotate(-1.2deg);
+}
+
+#boot-splash .splash-trace {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: splash-trace 680ms cubic-bezier(0.5, 0.05, 0.3, 1)
+    calc(var(--splash-t, 0ms) + var(--d, 0ms)) both;
+}
+
+#boot-splash .splash-soak {
+  animation: splash-soak 640ms cubic-bezier(0.23, 1, 0.32, 1)
+    calc(var(--splash-t, 0ms) + var(--d, 0ms)) both;
+}
+
+/* The lamp comes on once the ink is down, then keeps breathing at the rate the
+   map's own zones do. Two wrappers, because both of these scale. */
+#boot-splash .splash-light-on {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: splash-light-on 900ms cubic-bezier(0.23, 1, 0.32, 1)
+    calc(var(--splash-t, 0ms) + var(--d, 0ms)) both;
+}
+
+#boot-splash .splash-light-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: splash-light-breathe 5.5s ease-in-out
+    calc(var(--splash-t, 0ms) + 2700ms) infinite;
+}
+
+/* Fog slides in low, then keeps drifting. Again two elements, two motions. */
+#boot-splash .splash-fog-in {
+  animation: splash-fog-in 1000ms cubic-bezier(0.23, 1, 0.32, 1)
+    calc(var(--splash-t, 0ms) + var(--d, 0ms)) both;
+}
+
+#boot-splash .splash-fog-drift {
+  animation: splash-fog-drift 9s cubic-bezier(0.45, 0, 0.55, 1)
+    calc(var(--splash-t, 0ms) + var(--d, 0ms) + 1000ms) infinite alternate;
+}
+
+#boot-splash .boot-splash-mark {
+  position: relative;
+  margin: 18px 0 0;
+  font-size: 34px;
+  font-weight: 660;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: #f7f7f8;
+}
+
+/* One line, deliberately: BootScreen swaps its own status into this slot, and
+   matching the height means nothing above it moves when it does. */
+#boot-splash .boot-splash-tagline {
+  position: relative;
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: #85858c;
+}
+
+@keyframes boot-splash-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes boot-splash-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes boot-splash-drift {
+  from {
+    opacity: 0.26;
+    transform: translate3d(-4%, -3%, 0) scale(0.98);
+  }
+  to {
+    opacity: 0.46;
+    transform: translate3d(8%, 5%, 0) scale(1.07);
+  }
+}
+
+@keyframes splash-trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes splash-soak {
+  from {
+    opacity: 0;
+    filter: blur(1.4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes splash-light-on {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-light-breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes splash-fog-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes splash-fog-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boot-splash,
+  #boot-splash .boot-splash-fog,
+  #boot-splash .splash-light-breathe,
+  #boot-splash .splash-fog-drift {
+    animation: none;
+  }
+
+  #boot-splash {
+    opacity: 1;
+  }
+
+  /* Still leaves — briefly, and only by fading — so the screen beneath is
+     never stuck under it. */
+  #boot-splash[data-leaving] {
+    animation: boot-splash-out 200ms linear forwards;
+  }
+
+  /* The picture, whole, from the first frame. */
+  #boot-splash .splash-trace {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  #boot-splash .splash-soak,
+  #boot-splash .splash-light-on,
+  #boot-splash .splash-fog-in {
+    animation: none;
+  }
+}

@@ -10,6 +10,7 @@ import type { AppSnapshot, HauntDataSource } from '../data'
 import type { Haunt, HauntDraft } from '../domain'
 import type { UserLocation } from '../lib/geo'
 import { AppContext } from './appState'
+import { SPLASH_DRAWN_MS, splashAnimates } from '../splash/timing'
 import type { AppState, Screen, Tab } from './appState'
 
 /**
@@ -88,6 +89,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [hasAccounts, setHasAccounts] = useState(false)
   const [location, setLocation] = useState<UserLocation | null>(null)
 
+  /*
+   * The splash's own clock. On a cold start the drawing runs from the first
+   * paint and the app waits for it, so the splash never stops mid-stroke. The
+   * clock is page time, so a later boot — signing in or out — finds the
+   * drawing long since done and waits for nothing.
+   */
+  const [splashDrawn, setSplashDrawn] = useState(
+    () => !splashAnimates() || performance.now() >= SPLASH_DRAWN_MS,
+  )
+  // Whether the splash has finished fading off the screen beneath it.
+  const [splashLeft, setSplashLeft] = useState(false)
+  const markSplashLeft = useCallback(() => setSplashLeft(true), [])
+
   const [tab, setTabState] = useState<Tab>('map')
   const [stack, setStack] = useState<Screen[]>([{ name: 'map' }])
   const [focusHauntId, setFocusHauntId] = useState<string | null>(null)
@@ -129,6 +143,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void boot()
   }, [boot])
+
+  useEffect(() => {
+    if (splashDrawn) return
+    const timer = window.setTimeout(
+      () => setSplashDrawn(true),
+      Math.max(0, SPLASH_DRAWN_MS - performance.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [splashDrawn])
+
+  // Any later boot puts the splash back over the screen, so the next time
+  // there is something to show, it fades off again rather than being cut.
+  useEffect(() => {
+    if (status === 'loading') setSplashLeft(false)
+  }, [status])
 
   /**
    * Runs a mutation, folding its response into the cached snapshot.
@@ -580,8 +609,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearFocusHaunt,
   ])
 
-  if (status === 'signed-out' && authGatewayRef.current) {
-    return (
+  // --- what is on screen ---------------------------------------------------
+
+  // The next real screen, once there is one: the way in, or the app itself.
+  // Screens only mount once there is data, so nothing downstream has to handle
+  // a half-loaded app or null-check every field.
+  const content =
+    status === 'signed-out' && authGatewayRef.current ? (
       <PhoneFrame>
         <SignIn
           onCreateAccount={createAccount}
@@ -589,24 +623,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
           onRecoverWithCode={recoverWithCode}
         />
       </PhoneFrame>
-    )
-  }
+    ) : status === 'ready' && value ? (
+      <AppContext.Provider value={value}>{children}</AppContext.Provider>
+    ) : null
 
-  // Screens only mount once there is data, so nothing downstream has to handle
-  // a half-loaded app or null-check every field.
-  if (status !== 'ready' || !value) {
-    // 'signed-out' only reaches here if a gateway vanished between checks,
-    // which would be a bug — show it as a failure rather than a blank wait.
-    return (
-      <BootScreen
-        status={status === 'ready' ? 'loading' : status === 'signed-out' ? 'error' : status}
-        error={bootError}
-        onRetry={boot}
-      />
-    )
-  }
+  // 'signed-out' without a gateway would be a bug — show it as a failure
+  // rather than a blank wait.
+  const failed = status === 'error' || (status === 'signed-out' && !authGatewayRef.current)
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+  /*
+   * The splash stays over everything until both are true: there is a screen to
+   * show, and its drawing has finished. A failure is the exception — it shows
+   * at once, because making someone watch a lamp light up before telling them
+   * nothing loaded would be a strange kindness.
+   */
+  const covering = !failed && (content === null || !splashDrawn)
+  const leaving = !failed && !covering && !splashLeft
+
+  return (
+    <>
+      {!covering && !failed && content}
+      {(covering || leaving || failed) && (
+        <BootScreen
+          // One instance throughout, so the drawing it is showing carries
+          // straight on into its own exit.
+          key="boot"
+          status={failed ? 'error' : 'loading'}
+          error={bootError}
+          onRetry={boot}
+          leaving={leaving}
+          onLeft={markSplashLeft}
+        />
+      )}
+    </>
+  )
 }
 
 export default AppProvider
