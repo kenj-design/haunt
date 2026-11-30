@@ -173,7 +173,13 @@ button:focus-visible {
   cursor: pointer;
   text-align: left;
   transform-origin: center 70%;
-  transition: transform 240ms var(--ease-in-out), opacity 180ms var(--ease-out);
+  transition: transform 240ms var(--ease-in-out), opacity 180ms var(--ease-out), scale 160ms var(--ease-out);
+}
+
+/* Pressed: the front card gives a little. On `scale`, not `transform`, so it
+   composes with the card's place in the fan instead of knocking it out. */
+.memory-stack-card[data-depth='0']:active {
+  scale: 0.985;
 }
 
 .memory-stack-card[data-depth='0'] {
@@ -389,11 +395,14 @@ button:focus-visible {
 }
 
 .memory-paper.is-expanded.is-unfolding {
-  animation: memory-unfold 560ms cubic-bezier(.2,.78,.2,1) both;
+  animation: memory-unfold 460ms cubic-bezier(.2,.78,.2,1) both;
 }
 
+/* An exit, so faster than the unfold and eased out: an ease-in curve here
+   held the paper still for the first stretch of the close, which read as the
+   tap not landing. */
 .memory-paper.is-expanded.is-folding {
-  animation: memory-fold 400ms cubic-bezier(.65,0,.8,.25) both;
+  animation: memory-fold 240ms var(--ease-out) both;
 }
 
 @keyframes memory-unfold {
@@ -456,11 +465,32 @@ button:focus-visible {
   }
 
   .memory-paper.is-expanded.is-unfolding {
-    animation-duration: 260ms;
+    animation-duration: 200ms;
   }
 
   .memory-paper.is-expanded.is-folding {
-    animation-duration: 220ms;
+    animation-duration: 160ms;
+  }
+
+  /* Opacity only. Redefined under the same names, so the scrapbook still
+     hears animationend and closes — turning the animation off would leave it
+     unable to fold shut. */
+  @keyframes memory-unfold {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes memory-fold {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
 }
 
@@ -2471,6 +2501,9 @@ audio {
   pointer-events: none;
 }
 
+/* The idle pulse animates box-shadow. Pausing it is not enough — a paused
+   animation still applies its value and outranks these state styles — so it
+   stops outright, and the glow below is what the press actually shows. */
 .mystic-ritual-talisman[data-holding="true"] .mystic-orb-sphere {
   transform: scale(0.93);
   border-color: rgba(255, 255, 255, 0.85);
@@ -2478,10 +2511,11 @@ audio {
     inset 0 2px 6px rgba(255, 255, 255, 0.7),
     0 0 45px rgba(140, 190, 255, 0.45),
     0 8px 24px rgba(0, 0, 0, 0.7);
-  animation-play-state: paused;
+  animation: none;
 }
 
 .mystic-ritual-talisman[data-released="true"] .mystic-orb-sphere {
+  animation: none;
   transform: scale(1.08);
   border-color: rgba(52, 211, 153, 0.95);
   box-shadow:
@@ -2753,6 +2787,44 @@ audio {
   animation: toast-in 280ms var(--ease-out) both;
 }
 
+/* A centred notice that lives for a fixed time: in, held, out. One keyframe
+   set for the whole life, so it never just blinks out when it's removed. */
+@keyframes toast-life {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.96);
+    animation-timing-function: var(--ease-out);
+  }
+  11% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  91% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.98);
+  }
+}
+.toast-life {
+  animation: toast-life 2600ms linear both;
+}
+
+/* A banner leaving: back the way it came, and quicker than it arrived. */
+@keyframes banner-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.banner-out {
+  animation: banner-out 200ms var(--ease-out) both;
+  pointer-events: none;
+}
+
 /* the same entrance for a full-width banner — `toast-in` bakes translate(-50%)
    into its keyframes, so it only ever suits an element centred with left: 50% */
 @keyframes banner-in {
@@ -2784,7 +2856,7 @@ audio {
   }
 }
 .note-reveal {
-  animation: note-reveal 600ms var(--ease-gentle) 350ms both;
+  animation: note-reveal 420ms var(--ease-gentle) 120ms both;
 }
 
 /* Immediate press feedback. Transform composes with Tailwind's individual
@@ -2855,6 +2927,15 @@ audio {
   }
   .zone-breathe {
     animation: none;
+  }
+  /* Notices keep their whole life — in, held, out — but only fade. */
+  @keyframes toast-life {
+    0% { opacity: 0; transform: translate(-50%, 0); }
+    11%, 91% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, 0); }
+  }
+  @keyframes banner-out {
+    to { opacity: 0; }
   }
   .haunt-discovered-ring,
   .haunt-memory-marker,

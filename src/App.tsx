@@ -5,7 +5,7 @@
  * no URLs to speak of and every screen is reached from the map or the profile,
  * so a stack models it honestly and skips the dependency.
  */
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Map as MapIcon, User, X } from 'lucide-react'
 import AppProvider from './context/AppProvider'
 import { useApp } from './context/appState'
@@ -69,27 +69,94 @@ function TabBar() {
   )
 }
 
+/** How long a failure stays up if nobody touches it. */
+const TOAST_MS = 6000
+
 /**
  * Surfaces a failed action without interrupting what the person was doing.
  *
  * Mutations don't roll the UI back on failure — the cached snapshot simply
  * never took the change, so the screen still shows the truth and this explains
  * why nothing moved.
+ *
+ * It behaves the way a good toast does. It leaves on its own after a few
+ * seconds, but the clock only runs while someone could be reading it — paused
+ * while the tab is hidden, while the pointer rests on it, while it has focus.
+ * It leaves the way it came, quicker than it arrived, whether it timed out,
+ * was dismissed, or was cleared by the next action going through. A newer
+ * failure replaces it with a fresh clock.
  */
 function ErrorToast() {
   const { error, dismissError } = useApp()
-  if (!error) return null
+  const [message, setMessage] = useState<string | null>(null)
+  const [leaving, setLeaving] = useState(false)
+  const [held, setHeld] = useState(false)
+  const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden')
+  const remaining = useRef(TOAST_MS)
+  const messageRef = useRef<string | null>(null)
+  messageRef.current = message
+
+  useEffect(() => {
+    if (error) {
+      setMessage(error)
+      setLeaving(false)
+      remaining.current = TOAST_MS
+    } else if (messageRef.current) {
+      setLeaving(true)
+    }
+  }, [error])
+
+  useEffect(() => {
+    const onVisibility = () => setHidden(document.visibilityState === 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  // The clock, which only runs while someone could be reading the message.
+  useEffect(() => {
+    if (!message || leaving || held || hidden) return
+    const started = performance.now()
+    const timer = window.setTimeout(() => setLeaving(true), remaining.current)
+    return () => {
+      window.clearTimeout(timer)
+      remaining.current = Math.max(0, remaining.current - (performance.now() - started))
+    }
+  }, [message, leaving, held, hidden])
+
+  const finish = useCallback(() => {
+    setMessage(null)
+    setLeaving(false)
+    setHeld(false)
+    if (error) dismissError()
+  }, [error, dismissError])
+
+  // The exit's own end event finishes it; this makes sure a background tab,
+  // which never runs animation events, can't leave it stuck on screen.
+  useEffect(() => {
+    if (!leaving) return
+    const fallback = window.setTimeout(finish, 320)
+    return () => window.clearTimeout(fallback)
+  }, [leaving, finish])
+
+  if (!message) return null
   return (
     <div
       role="alert"
       /* Sits at the bottom, above the home indicator: the top of the frame is
          already busy with the map's controls and the missed-visit prompt. */
-      className="glass-panel banner-in absolute inset-x-4 bottom-6 z-[60] flex items-center gap-3 rounded-[22px] px-4 py-3"
+      className={`glass-panel ${leaving ? 'banner-out' : 'banner-in'} absolute inset-x-4 bottom-6 z-[60] flex items-center gap-3 rounded-[22px] px-4 py-3`}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && event.animationName === 'banner-out') finish()
+      }}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
     >
-      <p className="flex-1 text-[12px] leading-snug text-ink">{error}</p>
+      <p className="flex-1 text-[12px] leading-snug text-ink">{message}</p>
       <button
         type="button"
-        onClick={dismissError}
+        onClick={() => setLeaving(true)}
         aria-label="dismiss"
         className="pressable shrink-0 cursor-pointer text-ink-3 transition-colors duration-200 hover:text-ink"
       >

@@ -342,7 +342,7 @@ export function HoldToRelease({
 
           {/* Center Ritual Text with graceful fade-out when fog expands */}
           <div
-            className={`relative z-10 flex flex-col items-center justify-center px-3 text-center transition-all duration-200 ${
+            className={`relative z-10 flex flex-col items-center justify-center px-3 text-center transition-[transform,opacity] duration-200 ease-[var(--ease-out)] ${
               holding
                 ? 'translate-y-1 scale-90 opacity-0'
                 : 'translate-y-0 scale-100 opacity-100'

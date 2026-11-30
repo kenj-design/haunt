@@ -42,7 +42,18 @@ export default function MemoryCollage({
     requestAnimationFrame(() => closeButton.current?.focus())
   }
 
-  const closePage = () => {
+  /**
+   * Fold the page shut. From a tap it folds; from the keyboard it is simply
+   * gone — keyboard actions are repeated fast and never wait on an animation.
+   */
+  const closePage = (instant = false) => {
+    if (instant) {
+      setUnfolding(false)
+      setFolding(false)
+      setExpanded(false)
+      requestAnimationFrame(() => frontCard.current?.focus())
+      return
+    }
     if (folding) return
     setUnfolding(false)
     setFolding(true)
@@ -51,7 +62,7 @@ export default function MemoryCollage({
   useEffect(() => {
     if (!expanded) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closePage()
+      if (event.key === 'Escape') closePage(true)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -92,7 +103,7 @@ export default function MemoryCollage({
           </div>
           <h2>Your first page is waiting.</h2>
           <p>Leave a haunt with a photo and a note. It will find its way back here.</p>
-          <button type="button" className="memory-open" onClick={onCreate}>
+          <button type="button" className="memory-open pressable" onClick={onCreate}>
             leave a haunt <ArrowRight size={15} strokeWidth={1.5} />
           </button>
         </div>
@@ -149,9 +160,9 @@ export default function MemoryCollage({
             <span>swipe for another · tap to unfold</span>
             {haunts.length > 1 && (
               <div className="memory-stack-arrows" aria-label="Browse your haunts">
-                <button type="button" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
+                <button type="button" className="pressable" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
                 <span>{Math.min(index, haunts.length - 1) + 1} / {haunts.length}</span>
-                <button type="button" onClick={() => move(1)} aria-label="next haunt"><ArrowRight size={15} strokeWidth={1.5} /></button>
+                <button type="button" className="pressable" onClick={() => move(1)} aria-label="next haunt"><ArrowRight size={15} strokeWidth={1.5} /></button>
               </div>
             )}
           </div>
@@ -173,7 +184,7 @@ export default function MemoryCollage({
             <span className="memory-kicker">YOUR FIELD NOTES</span>
             <span className="memory-masthead-actions">
               <span className="memory-page-number">{String(Math.min(index, haunts.length - 1) + 1).padStart(2, '0')} / {String(haunts.length).padStart(2, '0')}</span>
-              <button ref={closeButton} type="button" className="memory-collapse" onClick={closePage} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
+              <button ref={closeButton} type="button" className="memory-collapse pressable" onClick={() => closePage()} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
             </span>
           </div>
 
@@ -223,14 +234,14 @@ export default function MemoryCollage({
 
           <div className="memory-footer">
             <div className="memory-pager" aria-label="Scrapbook pages">
-              <button type="button" onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0} aria-label="previous haunt">
+              <button type="button" className="pressable" onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0} aria-label="previous haunt">
                 <ArrowLeft size={16} strokeWidth={1.5} />
               </button>
-              <button type="button" onClick={() => setIndex((value) => Math.min(haunts.length - 1, value + 1))} disabled={index >= haunts.length - 1} aria-label="next haunt">
+              <button type="button" className="pressable" onClick={() => setIndex((value) => Math.min(haunts.length - 1, value + 1))} disabled={index >= haunts.length - 1} aria-label="next haunt">
                 <ArrowRight size={16} strokeWidth={1.5} />
               </button>
             </div>
-            <button type="button" className="memory-open" onClick={() => onOpen(current.id)}>
+            <button type="button" className="memory-open pressable" onClick={() => onOpen(current.id)}>
               open haunt <ArrowRight size={15} strokeWidth={1.5} />
             </button>
           </div>

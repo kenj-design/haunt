@@ -15,7 +15,7 @@
  * commits before the sheet crosses its midpoint.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bell, Expand, LocateFixed, MapPin, Minus, MoreHorizontal, Plus, X } from 'lucide-react'
+import { Bell, Expand, LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react'
 import { Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useApp } from '../context/appState'
@@ -377,6 +377,7 @@ function SelectedPlaceCard({
   isClosing,
   sourcePoint,
   onClose,
+  onDismiss,
   onOpen,
 }: {
   haunt: Haunt
@@ -384,6 +385,8 @@ function SelectedPlaceCard({
   isClosing: boolean
   sourcePoint: { x: number; y: number } | null
   onClose: () => void
+  /** Closing from the keyboard: no animation, the card is simply gone. */
+  onDismiss: () => void
   onOpen: () => void
 }) {
   const isFof = haunt.visibility === 'fof' && !isOwn
@@ -464,9 +467,9 @@ function SelectedPlaceCard({
       role="dialog"
       aria-label={isFof ? 'selected nearby place' : `selected place ${haunt.name}`}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !isClosing) {
+        if (event.key === 'Escape') {
           event.stopPropagation()
-          onClose()
+          onDismiss()
         }
       }}
     >
@@ -489,17 +492,9 @@ function SelectedPlaceCard({
           >
             <Expand size={14} strokeWidth={1.55} />
           </button>
-          <button
-            type="button"
-            onClick={onOpen}
-            className="glass-control pressable flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-white/[0.1]"
-            aria-label="more place details"
-          >
-            <MoreHorizontal size={15} strokeWidth={1.55} />
-          </button>
         </div>
       </div>
-      <button type="button" onClick={onOpen} className="block w-full cursor-pointer p-3.5 pt-2.5 text-left">
+      <button type="button" onClick={onOpen} className="pressable-subtle block w-full cursor-pointer p-3.5 pt-2.5 text-left">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[9px] font-medium uppercase tracking-[0.15em] text-white/42">{statusLabel}</p>
@@ -574,6 +569,17 @@ export default function MapScreen() {
       setSelectedPlaceClosing(false)
       selectedPlaceCloseTimer.current = null
     }, 250)
+  }
+
+  /** From the keyboard: gone at once, no closing animation. */
+  const dismissSelectedPlace = () => {
+    if (selectedPlaceCloseTimer.current !== null) {
+      window.clearTimeout(selectedPlaceCloseTimer.current)
+      selectedPlaceCloseTimer.current = null
+    }
+    setSelectedHauntId(null)
+    setSelectedPlaceSource(null)
+    setSelectedPlaceClosing(false)
   }
 
   const openSelectedPlace = (haunt: Haunt) => {
@@ -1078,6 +1084,7 @@ export default function MapScreen() {
           isClosing={selectedPlaceClosing}
           sourcePoint={selectedPlaceSource}
           onClose={closeSelectedPlace}
+          onDismiss={dismissSelectedPlace}
           onOpen={() => navigate({ name: 'haunt', hauntId: selectedHaunt.id })}
         />
       )}
@@ -1104,7 +1111,10 @@ export default function MapScreen() {
 
       {showDropNotice && !missed && (
         <div
-          className="glass-panel toast-in absolute top-16 left-1/2 z-40 -translate-x-1/2 rounded-full px-4 py-2 text-[12px] font-medium text-white"
+          // Centred by its keyframes, which bake in translate(-50%). Tailwind's
+          // -translate-x-1/2 sets the separate "translate" property and the two
+          // add up, so it must not be here as well.
+          className="glass-panel toast-life absolute top-16 left-1/2 z-40 rounded-full px-4 py-2 text-[12px] font-medium text-white"
           role="status"
         >
           left in the fog
