@@ -164,7 +164,7 @@ export default function Onboarding() {
           <OnboardingStep key={1}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
-                <Stamp slot="onboardOpen" eager tilt={-1.9} className="h-[250px] w-[250px] object-contain" />
+                <Stamp slot="onboardOpen" eager tilt={-1.9} className="w-[250px]" />
               </div>
             </div>
             <h1 className="max-w-[335px] text-[40px] font-semibold leading-[1] tracking-[-0.055em] text-white">
@@ -185,7 +185,7 @@ export default function Onboarding() {
           <OnboardingStep key={2}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
-                <Stamp slot="onboardPassed" tilt={1.7} className="w-[244px] aspect-square" />
+                <Stamp slot="onboardPassed" tilt={1.7} className="w-[244px]" />
               </div>
             </div>
             <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
@@ -408,7 +408,7 @@ export default function Onboarding() {
           <OnboardingStep key={6}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
-                <Stamp slot="onboardWaiting" tilt={-1.2} className="w-[228px] aspect-square" />
+                <Stamp slot="onboardWaiting" tilt={-1.2} className="w-[200px]" />
               </div>
             </div>
             <div className="onboarding-handle-chip">@{handle || 'you'} · you are in</div>

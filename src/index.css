@@ -2551,101 +2551,6 @@ audio {
   transform: none;
 }
 
-/* An impression on the dark. The paper is keyed out of the asset itself, so
-   there is nothing to round off, nothing to cast a shadow, and no rectangle to
-   hide — only pale monochrome ink.
-
-   `screen` is the guard on that, not the mechanism: one asset shipped with its
-   black ground still baked in and drew a hard rectangle across the step, and
-   nothing in the layout could have told us. Blending makes black read as the
-   ground it sits on, so the next one that slips through is merely flat rather
-   than framed. Keyed assets composite identically either way. */
-.stamp-mark {
-  --stamp-brightness: 1.65;
-  display: block;
-  filter: grayscale(1) brightness(var(--stamp-brightness));
-  mix-blend-mode: screen;
-  /* The brush that draws it in. At rest it sits fully past the image, so the
-     stamp is whole whenever it is not animating. */
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='260' y2='0'%3E%3Cstop offset='0.4423' stop-color='%23fff'/%3E%3Cstop offset='0.5577' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='f' filterUnits='userSpaceOnUse' x='-40' y='-40' width='340' height='180'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Crect x='-30' y='-30' width='320' height='160' fill='url%28%23g%29' filter='url%28%23f%29'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='260' y2='0'%3E%3Cstop offset='0.4423' stop-color='%23fff'/%3E%3Cstop offset='0.5577' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='f' filterUnits='userSpaceOnUse' x='-40' y='-40' width='340' height='180'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='26' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3C/defs%3E%3Crect x='-30' y='-30' width='320' height='160' fill='url%28%23g%29' filter='url%28%23f%29'/%3E%3C/svg%3E");
-  -webkit-mask-size: 260% 100%;
-  mask-size: 260% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: 0% 0;
-  mask-position: 0% 0;
-}
-
-.stamp-mark-engraved {
-  --stamp-brightness: 1.08;
-}
-
-/* Nothing until `Stamp` says the file has decoded and is on screen. */
-.stamp-mark:not([data-drawn]) {
-  opacity: 0;
-}
-
-/*
- * Drawn in, the way ink goes down.
- *
- * The mask is 2.6 times the image's width: an opaque run, a 30-unit band
- * where the ink thins out, then clear. Sliding it from 100% to 0% carries that
- * band across the picture from left to right. Fractal noise pushes the band's
- * edge around by up to 13 units, so the leading edge drags in streaks like
- * bristles instead of moving as a straight line; the opaque run ends at 115
- * and the clear run starts at 145, which keeps the roughened edge outside the
- * visible window at both ends of the pass.
- *
- * Under it, the ink lands a little soft and sharpens as it dries, and the
- * sheet settles a fraction as the pass lifts off. It starts slow, the way a
- * pen touches down, crosses quickly, and eases out on the last stroke.
- */
-.stamp-mark[data-drawn] {
-  /* Timing lives in the keyframes; see the note on them. */
-  animation: stamp-draw 1700ms linear 90ms both;
-}
-
-/*
- * Only the middle of the mask's travel is visible — the band enters the
- * image's left edge at 84% and leaves its right edge at 17% — so the curve is
- * set per segment instead of once across the whole run. One curve over the
- * whole thing put all the drawing into a few hundred milliseconds in the
- * middle: a speck at a third of the way, finished by halfway.
- *
- * So: a short accelerating touch-down while the band reaches the paper, a
- * steady hand across it, and an ease off the far edge. The ink sharpens over
- * the first two thirds and the sheet settles over the whole pass.
- */
-@keyframes stamp-draw {
-  0% {
-    -webkit-mask-position: 100% 0;
-    mask-position: 100% 0;
-    filter: grayscale(1) brightness(var(--stamp-brightness)) blur(1.4px);
-    scale: 1.025;
-    animation-timing-function: cubic-bezier(0.5, 0, 1, 1);
-  }
-  14% {
-    -webkit-mask-position: 84% 0;
-    mask-position: 84% 0;
-    animation-timing-function: cubic-bezier(0.35, 0.15, 0.65, 0.85);
-  }
-  64% {
-    filter: grayscale(1) brightness(var(--stamp-brightness)) blur(0.3px);
-  }
-  82% {
-    -webkit-mask-position: 17% 0;
-    mask-position: 17% 0;
-    animation-timing-function: cubic-bezier(0, 0, 0.3, 1);
-  }
-  100% {
-    -webkit-mask-position: 0% 0;
-    mask-position: 0% 0;
-    filter: grayscale(1) brightness(var(--stamp-brightness)) blur(0px);
-    scale: 1;
-  }
-}
-
 /*
  * The engraved illustrations (src/art/drawn/, made by scripts/gen-art.py).
  *
@@ -2731,10 +2636,6 @@ audio {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stamp-mark[data-drawn] {
-    animation: fade-in 200ms var(--ease-out) both;
-  }
-
   /* The engraving, whole, from its first frame. */
   .ink-trace {
     animation: none;

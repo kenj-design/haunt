@@ -789,6 +789,389 @@ def drawing_zone():
     return D
 
 
+# ---- the onboarding plates ----------------------------------------------------
+#
+# Redrawn from the five raster plates now kept in reference/art/, so they can
+# draw themselves in like everything else. Same compositions, same light.
+
+def pits(rings, n, rng, light=SHADOW, floor=0.05, rmin=0.5, rmax=2.2, exclude=()):
+    """Weathering: small ragged black hollows, crowding into the shadow."""
+    out = []
+    for x, y, r, _ in stipple_lit(rings, n, rng, light, floor, 1.4, rmin, rmax, exclude):
+        out.append(blob(x, y, r, 5, rng, 10, 0.32))
+    return out
+
+
+def curls(rings, n, rng, light=(-0.6, -0.8), floor=0.15, exclude=()):
+    """Cloud as an engraver draws it: short hooked strokes, curling the way a
+    bank of fog rolls, crowding toward the lit edges."""
+    out = []
+    for x, y, _, _ in stipple_lit(rings, n, rng, light, floor, 1.1, exclude=exclude):
+        r = rng.uniform(3.0, 6.5)
+        a0 = rng.uniform(math.pi * 0.9, math.pi * 1.35)
+        sweep = rng.uniform(math.pi * 0.6, math.pi * 1.1)
+        out.append([(x + r * math.cos(a0 + sweep * k / 6), y + r * 0.7 * math.sin(a0 + sweep * k / 6)) for k in range(7)])
+    return out
+
+
+def draw_curls(D, polys, d, w=0.6, op=0.8, color=LINE):
+    if polys:
+        dd = "".join(d_of(p, False) for p in polys)
+        D.emit("shade" if color == BLACK else "line",
+               f'<path class="{D.p}-soak" style="--d:{int(d)}ms" d="{dd}" fill="none" stroke="{color}" '
+               f'stroke-width="{f(w)}" stroke-linecap="round" stroke-linejoin="round" opacity="{f(op)}"/>')
+
+
+def ripples(segs, rng, run=(2.5, 11.0), gap=(1.5, 7.0)):
+    """Break long lines into short dashes with open water between — how calm
+    sea is engraved, where a ruled line would read as a window blind."""
+    out = []
+    for (x0, y0), (x1, y1) in segs:
+        L = math.hypot(x1 - x0, y1 - y0)
+        t = rng.uniform(0, gap[1]) / max(L, 1e-6)
+        while t < 1:
+            t2 = min(1, t + rng.uniform(*run) / L)
+            yy = rng.uniform(-0.18, 0.18)
+            out.append(((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + yy), (x0 + (x1 - x0) * t2, y0 + (y1 - y0) * t2 + yy)))
+            t = t2 + rng.uniform(*gap) / L
+    return out
+
+
+def draw_pits(D, blobs, d, op=0.95):
+    if blobs:
+        D.emit("shade", f'<path class="{D.p}-soak" style="--d:{int(d)}ms" d="{ring_d(blobs)}" '
+                        f'fill="{BLACK}" opacity="{f(op)}"/>')
+
+
+def cottage(D, x, y, w, h, depth, roof, t, windows=2, chimney=True):
+    """A cottage in three-quarter view: the long wall facing us, the gable end
+    turned away into shadow, a pitched roof, dark windows and a door."""
+    rng = D.rng
+    eave = y
+    ridge_y = y - roof - depth * 0.175
+    front = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+    gable = [(x + w, y + h), (x + w, y), (x + w + depth / 2, ridge_y),
+             (x + w + depth, y - depth * 0.35), (x + w + depth, y + h - depth * 0.35)]
+    roof_p = [(x - 1.2, eave), (x + w, eave), (x + w + depth / 2, ridge_y), (x + depth / 2 - 1.2, ridge_y)]
+    D.contour(gable, t, dur=420, w=1.0)
+    D.contour(front, t + 60, dur=420, w=1.0)
+    D.contour(roof_p, t + 140, dur=380, w=1.0)
+    ink = t + 420
+    D.mass([front], ink, LIT)
+    D.mass([gable], ink + 40, SHADE)
+    D.mass([roof_p], ink + 80, 0.5)
+    c = ink + 220
+    D.cut(shadow_v([gable], rng, 0.55, 1.1), c, 160, w=0.45)
+    D.cut(hatch([roof_p], -28, 0.7, 1.1, rng), c + 60, 180, w=0.45)
+    # dark windows and a door on the long wall
+    holes = []
+    ww, wh = min(3.0, w / (windows * 2.6)), min(3.2, h * 0.3)
+    for i in range(windows):
+        wx = x + w * (i + 1) / (windows + 1) - ww / 2 - (w * 0.12 if i == windows - 1 else 0)
+        holes.append(rect(wx, y + h * 0.28, wx + ww, y + h * 0.28 + wh))
+    dx = x + w * 0.78
+    holes.append(rect(dx, y + h * 0.42, dx + ww * 0.9, y + h))
+    D.emit("shade", f'<path class="{D.p}-soak" style="--d:{int(c + 120)}ms" d="{ring_d(holes)}" fill="{BLACK}"/>')
+    if chimney:
+        cx = x + w * 0.72
+        ch = rect(cx, ridge_y - 4.2, cx + 2.6, ridge_y + 2.4)
+        D.contour(ch, t + 220, dur=260, w=0.9)
+        D.mass([ch], ink + 120, LIGHT)
+        D.cut(shadow_v([ch], rng, 0.6, 1.0), c + 100, 80, w=0.4)
+    D.wear([front], 3, c + 260)
+
+
+def drawing_jetty():
+    """Save a place, give it to one friend: a jetty running out into the fog,
+    and a note pinned to its last post — something waiting out there that you
+    would have to walk out to read."""
+    D = Drawing("ink", seed=149)
+    rng = D.rng
+    VP = (172.0, 62.0)                       # the jetty runs off toward here
+
+    def at(p, z):                            # a point on the near plane, pushed back to depth z
+        return (VP[0] + (p[0] - VP[0]) / z, VP[1] + (p[1] - VP[1]) / z)
+
+    NL, NR, FAR = (16.0, 146.0), (72.0, 146.0), 2.25
+    deck = [NL, NR, at(NR, FAR), at(NL, FAR)]
+    thick = 5.0
+    fascia = [NR, at(NR, FAR), (at(NR, FAR)[0], at(NR, FAR)[1] + thick / FAR), (NR[0], NR[1] + thick)]
+    piles = []
+    for z in (1.15, 1.45, 1.8, 2.12):
+        x, y = at(NR, z)
+        w, top, h = 4.2 / z, y + thick / z, 15.0 / z
+        piles.append(rect(x - w * 0.8, top, x + w * 0.2, top + h))
+    # the last post, and the note pinned to it
+    ex, ey = at(NR, FAR)
+    post = rect(ex - 1.6, ey - 13.5, ex + 1.1, ey + 0.4)
+    cap = rect(ex - 2.2, ey - 14.6, ex + 1.7, ey - 13.2)
+    note = [(ex - 4.6, ey - 11.6), (ex + 0.6, ey - 12.3), (ex + 1.2, ey - 6.0), (ex - 4.0, ey - 5.3)]
+    shore = D.rough([(0, 132), (8, 128), (18, 134), (26, 142), (30, 148), (34, 154), (0, 154)], 0.8)
+
+    # light first: the note is the brightest thing out there
+    D.raw('<defs><radialGradient id="jetty-glow" cx="50%" cy="50%" r="50%">'
+          '<stop offset="0" stop-color="#f4f5f7" stop-opacity=".55"/>'
+          '<stop offset=".4" stop-color="#d2d5da" stop-opacity=".16"/>'
+          '<stop offset="1" stop-color="#9a9ea6" stop-opacity="0"/></radialGradient></defs>', "under")
+    D.raw(f'<g class="ink-soak" style="--d:1500ms"><circle cx="{f(ex - 1.8)}" cy="{f(ey - 9)}" r="17" '
+          f'fill="url(#jetty-glow)"/></g>', "under")
+
+    # the horizon, and the sea: engraved line-work, tight at the horizon and
+    # opening out toward us, breaking into ripples
+    D.cut([((6, 62.2), (58, 62)), ((63, 62.1), (118, 62.3)), ((124, 62), (196, 62.2))], 0, 300, w=0.7, op=0.5, color=LINE)
+    ridge = D.rough([(0, 55.5), (10, 52.5), (22, 51.5), (34, 53.5), (46, 57), (58, 61.6)], 0.35, closed=False)
+    headland = ridge + [(58, 62), (0, 62)]
+    D.contour(ridge, 80, dur=500, w=0.8, op=0.65, closed=False)
+    D.dots(stipple_lit([headland], 160, rng, light=(0, -1), floor=0.1, rmin=0.2, rmax=0.45), 600, op=0.6, color=LINE)
+    sea = [[(x, max(y, 63.4)) for x, y in ellipse(100, 106, 118, 46, 72)]]
+    keep_out = [deck, fascia, shore] + piles
+    D.cut(ripples(hatch(sea, 0, 1.25, 5.2, rng, exclude=keep_out, breaks=0.0, wobble=0.3, inset=2.2), rng),
+          300, 900, w=0.6, op=0.6, color=LINE)
+    # light on the water under the note
+    D.cut([((ex - 7 + rng.uniform(-2, 2), ey + 6 + k * 2.3), (ex + 3 + rng.uniform(-2, 2), ey + 6 + k * 2.3))
+           for k in range(6)], 1450, 220, w=0.7, op=0.75, color=LINE)
+    # reflections of the piles, broken by the swell
+    refl = []
+    for p in piles:
+        x0, y0, x1, y1 = p[0][0], p[0][1], p[1][0], p[2][1]
+        for k in range(3):
+            yy = y1 + 1.2 + k * (y1 - y0) * 0.34
+            refl.append(((x0 + rng.uniform(-0.6, 0.6), yy), (x1 + rng.uniform(-0.6, 0.6), yy)))
+    D.cut(refl, 1400, 200, w=0.8, op=0.5, color=LINE)
+
+    # the shore the jetty starts from
+    D.contour(shore, 120, dur=520)
+    D.mass([shore], 700, LIGHT)
+    draw_pits(D, pits([shore], 26, rng, rmin=0.5, rmax=1.4), 1250)
+    D.dots(stipple_lit([shore], 260, rng, light=SHADOW, floor=0.05), 1280)
+
+    # the jetty: deck, its side, the piles beneath, planks laid across
+    D.contour(deck, 220, dur=900)
+    D.contour(fascia, 520, dur=520, w=1.1)
+    for i, p in enumerate(piles):
+        D.contour(p, 620 + i * 70, dur=300, w=0.9)
+    D.mass([deck], 820, LIT)
+    D.mass([fascia], 880, SHADE)
+    D.mass(piles, 920, MID)
+    planks = []
+    z = 1.0
+    while z < FAR - 0.02:
+        z += 0.075 + (z - 1) * 0.05
+        a, b = at(NL, z), at(NR, z)
+        planks.append(((a[0] + 0.4, a[1]), (b[0] - 0.3, b[1])))
+    D.cut(planks, 1000, 520, w=0.7)
+    D.cut(shadow_v(piles, rng, 0.5, 1.2), 1180, 200, w=0.45)
+    D.cut(hatch([fascia], 0, 0.9, rng=rng), 1200, 160, w=0.45, op=0.6)
+    D.dots(stipple_lit([deck], 160, rng, light=SHADOW, floor=0.05), 1320)
+
+    # the last post, and the note
+    D.contour(post, 900, dur=360, w=0.9)
+    D.contour(cap, 1000, dur=200, w=0.8)
+    D.mass([post], 1060, LIGHT)
+    D.mass([cap], 1080, MID)
+    D.cut(shadow_v([post], rng, 0.5, 1.0), 1240, 120, w=0.4)
+    D.contour(note, 1120, dur=300, w=0.8)
+    D.mass([note], 1260, 1.0)
+    D.cut([((ex - 4.3, ey - 9.2), (ex + 0.9, ey - 9.8))], 1420, 100, w=0.45, op=0.8)     # its fold
+    D.dots([(ex - 1.9, ey - 11.0, 0.42, 1)], 1440)                                         # the pin
+
+    # fog lying over the far end, where the spot is
+    band = [ellipse(150, 73, 64, 14, 48)]
+    D.dots(stipple_lit(band, 520, rng, light=(0, -1), floor=0.15, rmin=0.2, rmax=0.5), 1350, op=0.6, color=LINE)
+    for i, (y, x0, x1, op) in enumerate([(71, 92, 196, 0.5), (77.5, 100, 198, 0.42), (84, 108, 194, 0.34), (65.5, 120, 198, 0.3)]):
+        D.fog(wave(x0, x1, y, 0.8, 32 + i * 4, i * 0.8), 1500 + i * 90, w=0.95 if i % 2 == 0 else 0.7, op=op)
+    vignette_bars(D, 100, 151.5, 92, 3, 0)
+    return D
+
+
+def drawing_fogmap():
+    """Nobody gets the exact spot: a fogged zone with a wandering border."""
+    D = Drawing("ink", seed=113)
+    rng = D.rng
+    cx, cy = 100, 96
+    cloud = D.rough(blob(cx, cy, 84, 9, rng, 120, 0.16), 1.1)
+    clearing = blob(cx - 4, cy + 18, 40, 5, rng, 60, 0.12)
+    ph = [rng.uniform(0, math.tau) for _ in range(3)]
+    border = D.rough([(cx + (60 + 11 * math.sin(3 * t + ph[0]) + 6 * math.sin(7 * t + ph[1]) + 3 * math.sin(13 * t + ph[2])) * math.cos(t),
+                       cy + (58 + 11 * math.sin(3 * t + ph[0]) + 6 * math.sin(7 * t + ph[1]) + 3 * math.sin(13 * t + ph[2])) * math.sin(t))
+                      for t in (math.tau * i / 150 for i in range(150))], 0.9)
+    hill = D.rough([(52, 124), (62, 112), (74, 103), (84, 100), (96, 106), (110, 118), (118, 126)], 0.6)
+    # the cloud bank: big overlapping billows, each lit on its upper left and
+    # gathering black grain on its underside, feathered at the edges with loose
+    # white grain — thinning over the lower middle where the land shows through
+    billows = []
+    for i in range(11):
+        t = math.radians(150 + i * 240 / 10) + rng.uniform(-0.08, 0.08)
+        R = rng.uniform(56, 68)
+        billows.append((cx + R * math.cos(t), cy + R * math.sin(t) * 0.95, rng.uniform(17, 25)))
+    billows += [(cx - 24, cy - 30, 19), (cx + 18, cy - 34, 21), (cx + 44, cy + 2, 16), (cx - 46, cy + 4, 15),
+                (cx + 62, cy + 46, 14), (cx - 52, cy + 52, 13)]
+    shapes = [D.rough(blob(x, y, r, 6, rng, 48, 0.16), 0.9) for x, y, r in billows]
+    for i, b in enumerate(shapes):
+        D.mass([b], 380 + i * 30, 0.88, op=0.93)
+    for i, b in enumerate(shapes):
+        D.dots(stipple_lit([b], 170, rng, light=SHADOW, floor=0.02, power=1.7, rmin=0.2, rmax=0.55), 1120 + i * 15)
+    halo = [ellipse(cx, cy, 98, 94, 64), ellipse(cx, cy, 70, 66, 64)]
+    D.dots(stipple(halo, 900, rng, 0.2, 0.55), 640, op=0.8, color=LINE)
+    D.dots(stipple_lit([clearing], 220, rng, light=(-0.6, -0.8), floor=0.2, rmin=0.2, rmax=0.42), 700, op=0.55, color=DOT)
+    draw_curls(D, curls(shapes, 40, rng), 1180, w=0.6, op=0.7, color=BLACK)
+    # the sea, inside the zone, low on the right
+    sea_region = [[(94, 124), (170, 116), (174, 150), (96, 152)]]
+    D.cut(hatch(sea_region, 0, 1.4, 2.6, rng, exclude=[hill], breaks=0.35), 900, 420, w=0.6, op=0.8, color=LINE)
+    # a hill with a house on it
+    D.contour(hill, 520, dur=520)
+    D.mass([hill], 860, LIGHT)
+    D.dots(stipple_lit([hill], 220, rng, light=SHADOW, floor=0.05), 1180)
+    D.cut(shadow_h([hill], rng, 0.7, 2.2, upto=0.45), 1120, 200, w=0.5)
+    cottage(D, 76, 92, 11, 7, 4, 3.4, 760, windows=1, chimney=True)
+    # the border itself, wandering round the whole zone: the last line laid down
+    D.contour(border, 1000, dur=1300, w=2.8)
+    D.contour(roughen([(x * 0.93 + cx * 0.07, y * 0.93 + cy * 0.07) for x, y in border], rng, 0.5), 1300, dur=1100, w=0.7, op=0.55)
+    # fog moving through it
+    for i, (y, x0, x1) in enumerate([(78, 50, 150), (90, 40, 130), (138, 60, 160), (66, 80, 156)]):
+        D.fog(wave(x0, x1, y, 1.1, 34 + i * 5, i * 0.9), 1500 + i * 90, w=1.0 if i % 2 == 0 else 0.75, op=0.5)
+    return D
+
+
+def _plate_outline(x0, y0, x1, y1, notch, tab):
+    """A nameplate's edge: concave notches at the corners, round tabs at each
+    end where it screws to the wall."""
+    my = (y0 + y1) / 2
+    pts = []
+    pts += arc(x0, y0, notch, 0, 90, 8)[::-1][:-1] and arc(x0, y0, notch, 90, 0, 8)
+    pts += [(x1 - notch, y0)]
+    pts += arc(x1, y0, notch, 180, 90, 8)
+    pts += arc(x1, my, tab, -90, 90, 16) if False else []
+    pts += [(x1, my - tab)] + arc(x1, my, tab, -90, 90, 16) + [(x1, my + tab)]
+    pts += arc(x1, y1, notch, 270, 180, 8)
+    pts += [(x0 + notch, y1)]
+    pts += arc(x0, y1, notch, 0, -90, 8)
+    pts += [(x0, my + tab)] + arc(x0, my, tab, 90, 270, 16) + [(x0, my - tab)]
+    return pts
+
+
+def drawing_nameplate():
+    """What should friends call you: a blank nameplate, waiting for a name."""
+    D = Drawing("ink", seed=127)
+    rng = D.rng
+    outer = D.rough(_plate_outline(18, 18, 182, 66, 7.5, 11), 0.35)
+    inner = D.rough(_plate_outline(31, 29, 169, 55, 4.5, 5), 0.2)
+    D.contour(outer, 0, dur=1000, w=1.5)
+    D.mass([outer, inner], 820, LIT)
+    D.contour(inner, 900, dur=700, w=0.9, color=BLACK)
+    # the border is a twisted rope: strokes laid on the bias all the way round
+    D.cut(hatch([outer, inner], 58, 2.1, rng=rng, inset=0.2, breaks=0.0, wobble=0.05), 1100, 600, w=0.9)
+    D.cut(shadow_d([outer, inner], rng, 0.7, 2.4, upto=0.5), 1250, 300, w=0.45, op=0.6)
+    D.dots(stipple_lit([outer, inner], 240, rng, light=SHADOW, floor=0.06), 1400)
+    # two screws in the tabs
+    for sx in (13.5, 186.5):
+        head = ellipse(sx, 42, 3.1, 3.1, 18)
+        D.contour(head, 1000, dur=260, w=0.8, color=BLACK)
+        D.mass([head], 1060, MID)
+        D.cut([((sx - 2.1, 43.2), (sx + 2.1, 40.8))], 1300, 80, w=0.8)
+    return D
+
+
+def drawing_cottages():
+    """Bring a friend: a cottage on each of two hills, the dip between them."""
+    D = Drawing("ink", seed=131)
+    rng = D.rng
+    hills = D.rough([(12, 106), (14, 92), (20, 78), (30, 63), (40, 55), (56, 52), (70, 57), (84, 68), (98, 80),
+                     (110, 86), (122, 82), (134, 74), (146, 69), (160, 70), (172, 76), (182, 88), (190, 100), (192, 106)], 0.8)
+    vignette_bars(D, 102, 110, 92, 3, 0)
+    D.contour(hills, 160, dur=1000)
+    D.mass([hills], 820, LIT)
+    draw_pits(D, pits([hills], 90, rng, floor=0.05, rmin=0.45, rmax=1.4), 1180)
+    D.dots(stipple_lit([hills], 1000, rng, light=SHADOW, floor=0.03, power=1.4), 1200)
+    D.scratch(marks([hills], 160, rng, light=SHADOW, floor=0.05), 1240, op=0.85)
+    # grass along the crests, dark against the lit rock
+    tufts = []
+    for i in range(0, len(hills) - 1):
+        x, y = hills[i]
+        if y < 90 and rng.random() < 0.55:
+            for k in range(rng.randint(2, 4)):
+                bx = x + rng.uniform(-1.5, 1.5)
+                tufts.append(((bx, y + 2.2), (bx + rng.uniform(-1.2, 1.2), y + 2.2 - rng.uniform(1.5, 3.4))))
+    D.scratch(tufts, 1300, w=0.7, op=0.9)
+    cottage(D, 38, 41, 18, 10, 7, 6, 520, windows=2, chimney=True)
+    cottage(D, 140, 60, 15, 9, 6, 5, 640, windows=1, chimney=True)
+    for x, y, r, t in [(28, 56, 4.5, 700), (168, 68, 5.2, 760)]:
+        bush = D.rough(blob(x, y, r, 5, rng, 28, 0.2), 0.3)
+        D.contour(bush, t, dur=300, w=0.9)
+        D.mass([bush], t + 400, LIGHT)
+        D.dots(stipple_lit([bush], 50, rng, light=SHADOW, floor=0.05), 1300)
+    return D
+
+
+def drawing_doorway():
+    """That is the whole app: a door in the rock, standing open."""
+    D = Drawing("ink", seed=137)
+    rng = D.rng
+    rock = D.rough([(30, 154), (24, 140), (27, 128), (20, 114), (24, 100), (21, 86), (28, 74), (26, 60), (34, 48),
+                    (32, 36), (42, 28), (44, 16), (54, 10), (60, 18), (68, 16), (72, 28), (82, 34), (86, 46),
+                    (96, 52), (100, 64), (110, 72), (112, 86), (124, 96), (126, 108), (136, 118), (138, 130),
+                    (148, 140), (146, 150), (154, 158), (128, 158), (104, 156), (60, 156)], 1.3)
+    cx, spring = 72, 104
+    arch_o = [(47, 150), (47, spring)] + arc(cx, spring, 25, 180, 360, 30) + [(97, spring), (97, 150)]
+    arch_i = [(55, 150), (55, spring)] + arc(cx, spring, 17, 180, 360, 26) + [(89, spring), (89, 150)]
+    # the door stands ajar: it fills the opening up to a dark gap on the right
+    th = 360 - math.degrees(math.acos((84 - cx) / 16))
+    door = [(56, 149), (56, spring)] + arc(cx, spring, 16, 180, th, 20) + [(84, 149)]
+    steps = [[(50, 150), (96, 150), (100, 156), (46, 156)],
+             [(42, 156), (104, 156), (110, 163), (38, 163)],
+             [(34, 163), (114, 163), (122, 171), (30, 171)]]
+    pebbles = [D.rough(blob(x, y, r, 5, rng, 16, 0.2), 0.2) for x, y, r in
+               [(128, 174, 3.4), (137, 178, 2.6), (146, 176, 2.2), (152, 181, 1.8), (120, 180, 2.2)]]
+
+    D.contour(rock, 0, dur=1100)
+    D.contour(arch_o, 380, dur=640)
+    D.contour(arch_i, 560, dur=560, w=1.0)
+    D.contour(door, 700, dur=520, w=0.9)
+    for i, s in enumerate(steps):
+        D.contour(s, 760 + i * 70, dur=380, w=1.1)
+    for i, p in enumerate(pebbles):
+        D.contour(p, 980 + i * 50, dur=220, w=0.8)
+
+    D.mass([rock, arch_o], 900, LIT)
+    D.mass([arch_o, arch_i], 960, LIGHT)
+    D.mass([door], 1000, 0.42)
+    for i, s in enumerate(steps):
+        D.mass([s], 1020 + i * 30, LIT if i == 0 else LIGHT)
+    D.mass(pebbles, 1100, LIT)
+
+    # the rock: grain, pits and cracks crowding into the shadow; the arch casts
+    # a band of shade down its right side
+    draw_pits(D, pits([rock], 200, rng, floor=0.08, rmin=0.5, rmax=1.9, exclude=[arch_o]), 1300)
+    D.dots(stipple_lit([rock], 1900, rng, light=SHADOW, floor=0.1, power=1.15, exclude=[arch_o]), 1320)
+    D.scratch(marks([rock], 300, rng, light=SHADOW, floor=0.08, exclude=[arch_o]), 1360, op=0.85)
+    D.cut(shadow_d([rock], rng, 0.9, 3.2, breaks=0.45, upto=0.4, exclude=[arch_o]), 1220, 300, w=0.45, op=0.55)
+    D.cut(hatch([[(97, 112), (112, 120), (118, 150), (97, 150)]], 70, 0.8, 1.6, rng, upto=1.0), 1240, 200, w=0.5, op=0.7)
+    # the stones round the door: voussoirs, then courses and staggered joints
+    joints = []
+    for k in range(1, 9):
+        t = math.radians(180 + k * 180 / 9)
+        joints.append(((cx + 17 * math.cos(t), spring + 17 * math.sin(t)), (cx + 25 * math.cos(t), spring + 25 * math.sin(t))))
+    for j, y in enumerate((114, 125, 137)):
+        for (a, b) in ((47, 55), (89, 97)):
+            joints.append(((a, y), (b, y)))
+            jx = a + (b - a) * (0.35 if j % 2 else 0.65)
+            joints.append(((jx, y), (jx, y + (11 if y < 137 else 13))))
+    D.cut(joints, 1180, 280, w=0.95, op=0.95)
+    D.dots(stipple_lit([arch_o, arch_i], 300, rng, light=SHADOW, floor=0.08), 1340)
+    # the door: planks, iron straps, a ring to knock with
+    planks = [((x, spring - 13 + abs(x - cx) * 0.6), (x, 148)) for x in (60, 64.5, 69, 73.5, 78)]
+    D.cut(planks, 1200, 200, w=0.75)
+    D.cut([((56.5, 116), (83.5, 116)), ((56.5, 140), (83.5, 140))], 1300, 120, w=0.9, color=LINE, op=0.75)
+    D.contour(ellipse(64, 127, 2.4, 2.4, 16), 1380, dur=240, w=0.8, op=0.9)
+    D.cut(hatch([door], 90, 2.6, rng=rng), 1260, 160, w=0.5, op=0.35, color=LINE)
+    # the steps: lit treads, shadowed risers
+    for i, s in enumerate(steps):
+        D.cut(shadow_h([s], rng, 0.55, 1.6, upto=0.6), 1260 + i * 60, 120, w=0.5)
+    D.dots(stipple_lit(steps, 160, rng, light=SHADOW, floor=0.05), 1400)
+    D.cut(shadow_d(pebbles, rng, 0.5, 1.4, upto=0.6), 1360, 100, w=0.45)
+    return D
+
+
 DRAWINGS = {
     "lamp-dark": (drawing_lamp_dark, "0 0 160 150", "The lamp gone out, fog right over it."),
     "key": (drawing_key, "0 0 160 92", "A skeleton key on a thread, with a paper tag."),
@@ -798,6 +1181,11 @@ DRAWINGS = {
     "bench-tree": (drawing_bench_tree, "0 0 160 130", "An empty bench beside a tree."),
     "archway": (drawing_archway, "0 0 160 106", "A stone archway, an unwalked trail out of it."),
     "zone": (drawing_zone, "0 0 100 100", "A pin standing in its zone."),
+    "jetty": (drawing_jetty, "0 40 200 120", "A jetty into the fog, a note pinned to its last post."),
+    "fogmap": (drawing_fogmap, "0 0 200 190", "A fogged zone with a wandering border, a house inside."),
+    "nameplate": (drawing_nameplate, "0 0 200 84", "A blank nameplate, waiting for a name."),
+    "cottages": (drawing_cottages, "0 0 200 120", "A cottage on each of two hills."),
+    "doorway": (drawing_doorway, "0 0 170 190", "A door in the rock, standing open."),
 }
 
 

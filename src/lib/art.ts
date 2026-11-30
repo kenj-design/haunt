@@ -1,37 +1,33 @@
 /**
  * Every illustration in the app, by the slot each one fills.
  *
- * Screens name a slot and never a file, so replacing a picture — or moving it
- * from one kind to the other — is a change here and nowhere else.
+ * Screens name a slot and never a file, so replacing a picture is a change
+ * here and nowhere else.
  *
- * Two kinds, one style: a postage-stamp or postcard engraving, in whites and
- * greys on a transparent ground. See `docs/illustrations.md`.
+ * The style is a postage-stamp or postcard engraving, in whites and greys on a
+ * transparent ground. Every picture is generated as SVG by
+ * `scripts/gen-art.py` into `src/art/drawn`, which is what lets each one draw
+ * itself in the way the splash does — contours traced, masses flooded, shadow
+ * cut line by line. See `docs/illustrations.md`.
  *
- * - `ART` are the engraved raster plates in `public/art`. They draw in with a
- *   brush pass (`.stamp-mark` in index.css).
- * - `DRAWN` are engravings generated as SVG by `scripts/gen-art.py` into
- *   `src/art/drawn`. Being vector, they draw in the way the splash does —
- *   contours traced, masses flooded, shadow cut in line by line.
+ * The raster plates the onboarding scenes were redrawn from are kept, unshipped,
+ * in `reference/art/`.
  */
-export const ART = {
-  // The sign-in hillside is the same plate as the first onboarding step. It
-  // used to be a lower-resolution, lavender-tinted copy of it.
-  signIn: 'onboard-open-mono.png',
-  onboardOpen: 'onboard-open-mono.png',
-  onboardPassed: 'onboard-privacy-mono.png',
-  onboardName: 'onboard-name-mono.png',
-  onboardEdge: 'in-onboard-4.png',
-  onboardInvite: 'onboard-invite-mono.png',
-  onboardWaiting: 'onboard-entry-mono.png',
-  // Not shown anywhere yet; the low-resolution placeholders they were cut as.
-  arrived: 'moment-arrived.png',
-  passed: 'moment-passed.png',
-  left: 'moment-left.png',
-  sealed: 'moment-sealed.png',
-  unknown: 'moment-unknown.png',
-} as const
-
 export const DRAWN = {
+  /** Onboarding 1 — save a place; and sign-in. A jetty into the fog, a note
+   *  pinned to its last post: somewhere real, something waiting out there. */
+  onboardOpen: 'jetty',
+  signIn: 'jetty',
+  /** Onboarding 2 — nobody gets the exact spot. */
+  onboardPassed: 'fogmap',
+  /** Onboarding 3 — location: a pin in its zone, the area shared. */
+  zone: 'zone',
+  /** Onboarding 4 and sign-up — what friends call you. */
+  onboardName: 'nameplate',
+  /** Onboarding 5 — bring a friend. */
+  onboardInvite: 'cottages',
+  /** Onboarding 6 — that is the whole app. */
+  onboardWaiting: 'doorway',
   /** Legacy recovery and setting sign-in details: a key on a thread, tagged. */
   recovery: 'key',
   /** Boot failure: the splash's lamp, gone out, fog right over it. */
@@ -46,18 +42,6 @@ export const DRAWN = {
   friendsEmpty: 'bench-tree',
   /** A chain not started: an archway, and a trail out nobody has walked. */
   chainEmpty: 'archway',
-  /** Onboarding's location step: a pin in its zone, the area shared. */
-  zone: 'zone',
 } as const
 
-export type RasterSlot = keyof typeof ART
-export type DrawnSlot = keyof typeof DRAWN
-export type ArtSlot = RasterSlot | DrawnSlot
-
-export function isDrawn(slot: ArtSlot): slot is DrawnSlot {
-  return slot in DRAWN
-}
-
-export function artUrl(slot: RasterSlot): string {
-  return `/art/${ART[slot]}`
-}
+export type ArtSlot = keyof typeof DRAWN
