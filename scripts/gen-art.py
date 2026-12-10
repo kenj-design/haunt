@@ -989,53 +989,97 @@ def drawing_jetty():
 
 
 def drawing_fogmap():
-    """Nobody gets the exact spot: a fogged zone with a wandering border."""
+    """Nobody gets the exact spot: a small town at night seen from above —
+    streets, a river, the roofs of the blocks — and over one part of it a bank
+    of fog inside a dashed ring. Somewhere in there is the place; that is all
+    anyone else gets to see of it."""
     D = Drawing("ink", seed=113)
     rng = D.rng
-    cx, cy = 100, 96
-    cloud = D.rough(blob(cx, cy, 84, 9, rng, 120, 0.16), 1.1)
-    clearing = blob(cx - 4, cy + 18, 40, 5, rng, 60, 0.12)
-    ph = [rng.uniform(0, math.tau) for _ in range(3)]
-    border = D.rough([(cx + (60 + 11 * math.sin(3 * t + ph[0]) + 6 * math.sin(7 * t + ph[1]) + 3 * math.sin(13 * t + ph[2])) * math.cos(t),
-                       cy + (58 + 11 * math.sin(3 * t + ph[0]) + 6 * math.sin(7 * t + ph[1]) + 3 * math.sin(13 * t + ph[2])) * math.sin(t))
-                      for t in (math.tau * i / 150 for i in range(150))], 0.9)
-    hill = D.rough([(52, 124), (62, 112), (74, 103), (84, 100), (96, 106), (110, 118), (118, 126)], 0.6)
-    # the cloud bank: big overlapping billows, each lit on its upper left and
-    # gathering black grain on its underside, feathered at the edges with loose
-    # white grain — thinning over the lower middle where the land shows through
-    billows = []
-    for i in range(11):
-        t = math.radians(150 + i * 240 / 10) + rng.uniform(-0.08, 0.08)
-        R = rng.uniform(56, 68)
-        billows.append((cx + R * math.cos(t), cy + R * math.sin(t) * 0.95, rng.uniform(17, 25)))
-    billows += [(cx - 24, cy - 30, 19), (cx + 18, cy - 34, 21), (cx + 44, cy + 2, 16), (cx - 46, cy + 4, 15),
-                (cx + 62, cy + 46, 14), (cx - 52, cy + 52, 13)]
-    shapes = [D.rough(blob(x, y, r, 6, rng, 48, 0.16), 0.9) for x, y, r in billows]
-    for i, b in enumerate(shapes):
-        D.mass([b], 380 + i * 30, 0.88, op=0.93)
-    for i, b in enumerate(shapes):
-        D.dots(stipple_lit([b], 170, rng, light=SHADOW, floor=0.02, power=1.7, rmin=0.2, rmax=0.55), 1120 + i * 15)
-    halo = [ellipse(cx, cy, 98, 94, 64), ellipse(cx, cy, 70, 66, 64)]
-    D.dots(stipple(halo, 900, rng, 0.2, 0.55), 640, op=0.8, color=LINE)
-    D.dots(stipple_lit([clearing], 220, rng, light=(-0.6, -0.8), floor=0.2, rmin=0.2, rmax=0.42), 700, op=0.55, color=DOT)
-    draw_curls(D, curls(shapes, 40, rng), 1180, w=0.6, op=0.7, color=BLACK)
-    # the sea, inside the zone, low on the right
-    sea_region = [[(94, 124), (170, 116), (174, 150), (96, 152)]]
-    D.cut(hatch(sea_region, 0, 1.4, 2.6, rng, exclude=[hill], breaks=0.35), 900, 420, w=0.6, op=0.8, color=LINE)
-    # a hill with a house on it
-    D.contour(hill, 520, dur=520)
-    D.mass([hill], 860, LIGHT)
-    D.dots(stipple_lit([hill], 220, rng, light=SHADOW, floor=0.05), 1180)
-    D.cut(shadow_h([hill], rng, 0.7, 2.2, upto=0.45), 1120, 200, w=0.5)
-    cottage(D, 76, 92, 11, 7, 4, 3.4, 760, windows=1, chimney=True)
-    # the border itself, wandering round the whole zone: the last line laid down
-    D.contour(border, 1000, dur=1300, w=2.8)
-    D.contour(roughen([(x * 0.93 + cx * 0.07, y * 0.93 + cy * 0.07) for x, y in border], rng, 0.5), 1300, dur=1100, w=0.7, op=0.55)
-    # fog moving through it
-    for i, (y, x0, x1) in enumerate([(78, 50, 150), (90, 40, 130), (138, 60, 160), (66, 80, 156)]):
-        D.fog(wave(x0, x1, y, 1.1, 34 + i * 5, i * 0.9), 1500 + i * 90, w=1.0 if i % 2 == 0 else 0.75, op=0.5)
-    return D
+    cx, cy = 100, 95
+    glow(D, "town", 64, 120, 34, 1600, strength=0.8)
+    def outside(pts, r=44):                           # split a road where it goes under the fog
+        dense = []
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            for k in range(12):
+                t = k / 12
+                dense.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
+        dense.append(pts[-1])
+        runs, cur = [], []
+        for q in dense:
+            if math.dist(q, (cx, cy)) > r and math.dist(q, (cx, cy * 1.0)) < 92:
+                cur.append(q)
+            elif cur:
+                runs.append(cur); cur = []
+        if cur:
+            runs.append(cur)
+        return [r_ for r_ in runs if len(r_) > 2]
 
+    # the river, wandering across the bottom, hatched
+    top = [(14, 128), (22, 125), (40, 120), (68, 128), (98, 118), (130, 124), (160, 112), (178, 115), (186, 116)]
+    bot = [(x + 1.5, y + 9) for x, y in top]
+    water = D.rough([q for q in top if 20 < q[0] < 180] + [q for q in bot if 20 < q[0] < 180][::-1], 0.3)
+    for i, edge in enumerate((top, bot)):
+        for run in outside([q for q in edge if 20 < q[0] < 180]):
+            D.contour(D.rough(run, 0.3, closed=False), 160 + i * 60, dur=700, w=1.1, closed=False)
+    D.cut(hatch([water], 0, 1.3, 1.3, rng, breaks=0.4, exclude=[ellipse(cx, cy, 45, 45, 48)]), 600, 300, w=0.5, op=0.7, color=LINE)
+    # the streets: a few main roads, bridging the river once
+    roads = [[(20, 58), (70, 64), (120, 52), (182, 60)], [(52, 28), (60, 80), (56, 120)],
+             [(118, 24), (112, 72), (120, 116), (124, 162)], [(14, 156), (80, 148), (186, 154)],
+             [(150, 30), (158, 90), (160, 112)]]
+    k = 0
+    for r in roads:
+        for run in outside(r):
+            D.contour(D.rough(run, 0.3, closed=False), 300 + k * 70, dur=480, w=1.2, closed=False)
+            k += 1
+    # the blocks along them: small roofs in rows, darker towards the edges
+    roofs = []
+    for r in roads:
+        for (x0, y0), (x1, y1) in zip(r, r[1:]):
+            L = math.dist((x0, y0), (x1, y1))
+            nx, ny = -(y1 - y0) / L, (x1 - x0) / L
+            for j in range(int(L / 6.5)):
+                t = (j + 0.5) * 6.5 / L
+                for side in (-1, 1):
+                    if rng.random() < 0.25:
+                        continue
+                    x = x0 + (x1 - x0) * t + side * nx * 5.5
+                    y = y0 + (y1 - y0) * t + side * ny * 5.5
+                    d = math.dist((x, y), (cx, cy))
+                    if d < 46 or d > 88 or any(math.dist((x, y), q[:2]) < 5 for q in roofs):
+                        continue
+                    if 114 < y + 0.15 * (x - 100) < 140:
+                        continue
+                    roofs.append((x, y, math.atan2(y1 - y0, x1 - x0), d))
+    shapes = []
+    for x, y, ang, d in roofs:
+        w_, h_ = rng.uniform(2.2, 3.2), rng.uniform(1.6, 2.4)
+        pts = [(x + dx * math.cos(ang) - dy * math.sin(ang), y + dx * math.sin(ang) + dy * math.cos(ang))
+               for dx, dy in [(-w_, -h_), (w_, -h_), (w_, h_), (-w_, h_)]]
+        sh = D.rough(pts, 0.12)
+        shapes.append(sh)
+        D.mass([sh], 700 + len(shapes) * 5, MID if d < 70 else SHADE, op=0.95 if d < 70 else 0.6)
+    D.dots(stipple_lit(shapes, 260, rng, light=SHADOW, floor=0.05, power=1.5, rmin=0.15, rmax=0.35), 1100)
+    D.dots([(x + rng.uniform(-0.8, 0.8), y + rng.uniform(-0.8, 0.8), 0.5, 1) for x, y, _, _ in rng.sample(roofs, min(16, len(roofs)))],
+           1200, color=LINE)
+    # the fog: a bank of billows over one part of the town, lit from above,
+    # grain gathering underneath, feathered off into loose specks
+    billows = [(cx, cy, 24), (cx - 20, cy + 6, 17), (cx + 21, cy + 4, 18), (cx - 9, cy - 16, 17),
+               (cx + 13, cy - 15, 16), (cx - 26, cy - 8, 12), (cx + 30, cy - 9, 12), (cx + 2, cy + 20, 15),
+               (cx - 16, cy + 21, 11), (cx + 20, cy + 20, 11)]
+    clouds = [D.rough(blob(x, y, r, 6, rng, 48, 0.16), 0.7) for x, y, r in billows]
+    for i, c in enumerate(clouds):
+        D.mass([c], 1300 + i * 40, 0.9, op=0.96)
+    for i, c in enumerate(clouds):
+        D.dots(stipple_lit([c], 110, rng, light=SHADOW, floor=0.02, power=1.8, rmin=0.2, rmax=0.5), 1800 + i * 15)
+    draw_curls(D, curls(clouds, 22, rng), 1850, w=0.6, op=0.65, color=BLACK)
+    D.dots(stipple([ellipse(cx, cy, 58, 52, 60), ellipse(cx, cy, 44, 40, 60)], 380, rng, 0.2, 0.5), 1500,
+           op=0.75, color=LINE)
+    # the ring: how far it reaches, drawn last
+    ring = D.rough(ellipse(cx, cy, 52, 47, 80), 0.4)
+    D.ghost(ring, 2000, w=1.1, op=0.8, dash="3 2.4")
+    for i, (y, x0, x1) in enumerate([(cy - 26, 56, 150), (cy + 2, 40, 162), (cy + 30, 60, 146)]):
+        D.fog(wave(x0, x1, y, 1.0, 30 + i * 4, i * 0.9), 2100 + i * 90, w=1.0, op=0.5)
+    return D
 
 def _plate_outline(x0, y0, x1, y1, notch, tab):
     """A nameplate's edge: concave notches at the corners, round tabs at each
@@ -1660,7 +1704,7 @@ DRAWINGS = {
     "archway": (drawing_archway, "0 0 160 106", "A stone archway, an unwalked trail out of it."),
     "zone": (drawing_zone, "0 0 100 100", "A pin standing in its zone."),
     "jetty": (drawing_jetty, "0 40 200 120", "A jetty into the fog, a note pinned to its last post."),
-    "fogmap": (drawing_fogmap, "0 0 200 190", "A fogged zone with a wandering border, a house inside."),
+    "fogmap": (drawing_fogmap, "0 0 200 190", "A town at night from above, one part of it lost in fog inside a dashed ring."),
     "nameplate": (drawing_nameplate, "0 0 200 84", "A blank nameplate, waiting for a name."),
     "cottages": (drawing_cottages, "0 0 200 120", "A cottage on each of two hills."),
     "doorway": (drawing_doorway, "0 0 170 190", "A door in the rock, standing open."),

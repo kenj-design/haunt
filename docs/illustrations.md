@@ -216,7 +216,7 @@ and the mapping lives in `src/lib/art.ts`.
 | `bus-stop.svg` | `ghostLeaving` | Prologue 5 — a suitcase at the bus stop, lights in the fog, a plane going the same way |
 | `carved-tree.svg` | `ghostMark` | Prologue 6 — an old tree; the view closes in on the trunk and a heart is carved while you watch |
 | `jetty.svg` | `onboardOpen`, `signIn` | Onboarding 1 — save a place; and sign-in: a jetty into the fog, a note on its last post |
-| `fogmap.svg` | `onboardPassed` | Onboarding 2 — nobody gets the exact spot |
+| `fogmap.svg` | `onboardPassed` | Onboarding 2 — nobody gets the exact spot: a town at night from above, its streets and river running into a bank of fog inside a dashed ring |
 | `zone.svg` | `zone` | Onboarding 3 — location: a pin in its zone |
 | `nameplate.svg` | `onboardName` | Onboarding 4 and sign-up — what friends call you |
 | `cottages.svg` | `onboardInvite` | Onboarding 5 — bring a friend |
