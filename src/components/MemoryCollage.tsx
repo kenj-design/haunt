@@ -187,7 +187,7 @@ export default function MemoryCollage({
             <span className="memory-kicker">YOUR FIELD NOTES</span>
             <span className="memory-masthead-actions">
               <span className="memory-page-number">{String(Math.min(index, haunts.length - 1) + 1).padStart(2, '0')} / {String(haunts.length).padStart(2, '0')}</span>
-              <button ref={closeButton} type="button" className="memory-collapse pressable" onClick={() => closePage()} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
+              <button ref={closeButton} type="button" className="memory-collapse pressable tap-slop" onClick={() => closePage()} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
             </span>
           </div>
 

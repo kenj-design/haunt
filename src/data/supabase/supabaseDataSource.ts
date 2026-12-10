@@ -554,6 +554,7 @@ async function optimizePhoto(source: Blob): Promise<Blob> {
   let bitmap: ImageBitmap | null = null
   let image: HTMLImageElement | null = null
   let objectUrl: string | null = null
+  let canvas: HTMLCanvasElement | null = null
 
   try {
     if (typeof createImageBitmap === 'function') {
@@ -579,8 +580,9 @@ async function optimizePhoto(source: Blob): Promise<Blob> {
     const edgeTargets = Array.from(
       new Set(PHOTO_EDGE_TARGETS.map((edge) => Math.min(edge, longestEdge))),
     )
-    const canvas = document.createElement('canvas')
-    const context = canvas.getContext('2d')
+    const surface = document.createElement('canvas')
+    canvas = surface
+    const context = surface.getContext('2d')
     if (!context) return source
 
     let lastCandidate: Blob | null = null
@@ -588,14 +590,14 @@ async function optimizePhoto(source: Blob): Promise<Blob> {
       const scale = Math.min(1, edge / longestEdge)
       const width = Math.max(1, Math.round(sourceWidth * scale))
       const height = Math.max(1, Math.round(sourceHeight * scale))
-      canvas.width = width
-      canvas.height = height
+      surface.width = width
+      surface.height = height
 
       for (const quality of PHOTO_QUALITIES) {
         context.clearRect(0, 0, width, height)
         context.drawImage(drawable, 0, 0, width, height)
         const candidate = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, 'image/jpeg', quality),
+          surface.toBlob(resolve, 'image/jpeg', quality),
         )
         if (!candidate) continue
         lastCandidate = candidate
@@ -614,6 +616,13 @@ async function optimizePhoto(source: Blob): Promise<Blob> {
   } finally {
     bitmap?.close()
     if (objectUrl) URL.revokeObjectURL(objectUrl)
+    // iOS Safari caps the memory all canvases may hold and frees a dropped one
+    // only when it gets round to it; three full-size photos in a row can hit
+    // the cap. A zero-size canvas gives its pixels back now.
+    if (canvas) {
+      canvas.width = 0
+      canvas.height = 0
+    }
   }
 }
 
