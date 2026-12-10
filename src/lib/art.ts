@@ -18,8 +18,8 @@ export const DRAWN = {
    *  ghosts a hometown keeps of you, one vignette each, drawn the way the splash is. */
   ghostWall: 'wall',
   ghostWindow: 'window-light',
-  ghostBeach: 'beach',
-  ghostShop: 'shopfront',
+  ghostBeach: 'boulevard',
+  ghostShop: 'welcome',
   ghostLeaving: 'bus-stop',
   ghostMark: 'carved-tree',
   /** Onboarding 1 — save a place; and sign-in. A jetty into the fog, a note
@@ -33,7 +33,7 @@ export const DRAWN = {
   /** Onboarding 4 and sign-up — what friends call you. */
   onboardName: 'nameplate',
   /** Onboarding 5 — bring a friend. */
-  onboardInvite: 'cottages',
+  onboardInvite: 'passed-note',
   /** Onboarding 6 — that is the whole app. */
   onboardWaiting: 'doorway',
   /** Legacy recovery and setting sign-in details: a key on a thread, tagged. */

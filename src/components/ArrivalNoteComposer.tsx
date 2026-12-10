@@ -222,7 +222,7 @@ export default function ArrivalNoteComposer({
     return (
       <div>
         <AudioNotePlayer src={audioUrl} duration={audioDuration} onClear={clearRecording} />
-        <p className="notes-arrival-audio-hint">tap x to clear and start over</p>
+        <p className="notes-arrival-audio-hint">clear to record again</p>
         {error && <p className="notes-arrival-error">{error}</p>}
       </div>
     )
@@ -238,7 +238,7 @@ export default function ArrivalNoteComposer({
           rows={3}
           maxLength={280}
           onChange={(event) => onTextChange(event.target.value.slice(0, 280))}
-          placeholder="say something, or tap the mic to record it instead"
+          placeholder="write a note…"
           className="notes-arrival-editor"
         />
         {!hasText && (

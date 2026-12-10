@@ -75,92 +75,25 @@ const FRAGMENT_SHADER = `
       return;
     }
 
-    float orbRadius = 66.0 * u_dpr;
-    float maxRadius = length(u_resolution) * 1.35;
-    float currentRadius;
-    if (u_progress < 0.35) {
-      float subP = u_progress / 0.35;
-      currentRadius = (6.0 * u_dpr) + pow(subP, 1.4) * (orbRadius - 6.0 * u_dpr);
-    } else {
-      float subP = (u_progress - 0.35) / 0.65;
-      currentRadius = orbRadius + pow(subP, 1.8) * (maxRadius - orbRadius);
-    }
+    // Broad, slowly drifting layers create a veil rather than a bright cloud.
+    float time = u_time * 0.16;
+    vec2 point = diff / (240.0 * u_dpr);
+    vec2 drift = vec2(time * 0.20, -time * 0.12);
+    float broad = fbm(point * 0.82 + drift);
+    float detail = fbm(point * 1.65 + vec2(broad * 0.7, -time * 0.11));
+    float mist = smoothstep(0.18, 0.72, broad * 0.7 + detail * 0.3);
 
-    // Live accelerating motion as the fog builds energy
-    float speedMultiplier = 1.2 + u_progress * 2.4;
-    float time = u_time * speedMultiplier;
+    // The veil grows from the hold control, with a broad feathered edge.
+    float spread = smoothstep(0.03, 0.95, u_progress);
+    float radius = mix(24.0 * u_dpr, length(u_resolution) * 1.15, spread);
+    float edge = (broad - 0.45) * 65.0 * u_dpr;
+    float feather = 95.0 * u_dpr + radius * 0.20;
+    float envelope = 1.0 - smoothstep(radius - feather, radius + feather, dist + edge);
+    float alpha = envelope * smoothstep(0.02, 0.25, u_progress) * (0.18 + mist * 0.30);
 
-    // Coordinate scaling in physical pixels
-    vec2 point = diff / (90.0 * u_dpr);
-
-    // Swirling active fluid wind & vortex
-    float angle = atan(diff.y, diff.x);
-    float vortex = sin(angle * 2.0 - time * 1.4) * (0.2 + u_progress * 0.25);
-    
-    vec2 wind = vec2(
-      time * 0.18 + vortex,
-      -time * 0.14 - vortex * 0.8
-    );
-
-    float broad = fbm(point * 1.6 + wind);
-    vec2 warp = vec2(
-      fbm(point * 2.4 + vec2(broad * 1.6, time * 0.22)),
-      fbm(point * 2.4 + vec2(-time * 0.18, broad * 1.5))
-    );
-    warp = (warp - 0.5) * 2.2;
-
-    float cloud = fbm(point * 3.0 + warp * 1.4 + wind * 0.9);
-    float veil = fbm(point * 5.5 - warp * 0.8 - wind * 1.2);
-    float vapor = fbm(point * 8.5 + warp * 0.6 + wind * 1.6);
-
-    // Wandering organic fog lobes
-    vec2 lobeA = vec2(sin(time * 0.8), cos(time * 0.6)) * 0.25;
-    vec2 lobeB = vec2(cos(time * 0.7), sin(time * 0.9)) * 0.22;
-    vec2 lobeC = vec2(-sin(time * 0.6), -cos(time * 0.8)) * 0.26;
-
-    float organic = max(
-      max(
-        1.0 - smoothstep(0.2, 0.75, length(point + warp * 0.15 - lobeA)),
-        1.0 - smoothstep(0.2, 0.75, length(point + warp * 0.15 - lobeB))
-      ),
-      1.0 - smoothstep(0.2, 0.75, length(point + warp * 0.15 - lobeC))
-    );
-
-    float density = clamp(
-      0.15 + organic * 0.45 + cloud * 0.4 + veil * 0.25 + vapor * 0.15,
-      0.0,
-      1.0
-    );
-
-    // Organic boundary edge: smoke dissolves with fractal noise
-    float edgeNoise = (density - 0.5) * (26.0 * u_dpr + u_progress * 42.0 * u_dpr);
-    float distWithNoise = dist + edgeNoise;
-
-    float feather = (20.0 * u_dpr) + currentRadius * 0.18;
-    float alpha = 1.0 - smoothstep(currentRadius - feather, currentRadius + feather, distWithNoise);
-
-    // Full screen darkening at the climax
-    if (u_progress > 0.72) {
-      float darkP = (u_progress - 0.72) / 0.28;
-      alpha = mix(alpha, 1.0, darkP * 0.98);
-    }
-
-    if (alpha <= 0.002) {
-      gl_FragColor = vec4(0.0);
-      return;
-    }
-
-    // Haunt's signature silver-blue luminous smoke tint with grain
-    float luminance = 0.08 + density * 0.55;
-    float grain = hash(gl_FragCoord.xy + floor(u_time * 24.0)) - 0.5;
-    luminance += grain * 0.045;
-
-    vec3 smokeTint = vec3(0.68, 0.79, 0.92); // App signature smoke color
-    vec3 smoke = smokeTint * luminance;
-
-    // Dark obsidian backdrop blending
-    vec3 darkBackdrop = vec3(0.03, 0.035, 0.045);
-    vec3 finalColor = mix(smoke, darkBackdrop, clamp(dist / max(currentRadius, 1.0), 0.0, 1.0));
+    // Pale silver, with a narrow tonal range and no sharp grain.
+    float luminance = 0.15 + mist * 0.12;
+    vec3 finalColor = vec3(luminance * 0.96, luminance * 0.98, luminance);
 
     gl_FragColor = vec4(finalColor * alpha, alpha);
   }
@@ -311,7 +244,7 @@ export function ShroudEngulfShader({
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 z-50 h-full w-full"
+      className="shroud-engulf pointer-events-none fixed inset-0 z-50 h-full w-full"
       aria-hidden="true"
     />
   )

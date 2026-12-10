@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { ArrowLeft, ArrowRight, Asterisk, MapPin, Volume2, X } from 'lucide-react'
 import type { Haunt } from '../domain'
-import duckSticker from '../assets/memories/duck-sticker.png'
 
 /** A small, private scrapbook of the places this person has left behind. */
 export default function MemoryCollage({
@@ -136,20 +135,24 @@ export default function MemoryCollage({
                   onClick={openPage}
                 >
                   <span className="memory-folded-cover">
+                    <svg className="memory-folded-ink" viewBox="0 0 274 184" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                      <path className="memory-folded-edge" d="M5 5 C36 3 59 6 88 4 S139 6 165 4 S224 6 268 4 Q271 4 270 10 C269 38 272 63 270 90 S272 144 270 177 Q270 181 265 180 C236 179 211 182 184 180 S132 182 104 180 S53 182 8 180 Q4 180 5 175 C6 146 3 120 5 94 S3 39 5 9 Z" />
+                      <path className="memory-folded-edge" d="M6 80 C39 91 74 109 104 123 S128 135 137 138 C170 124 221 99 269 81 M7 87 C35 97 57 108 76 117 M178 122 C208 109 235 97 264 86" />
+                      <path className="memory-folded-hatch" d="M9 92 l18 7 M12 98 l24 10 M15 104 l28 12 M17 110 l19 8 M26 119 l18 8 M202 111 l20 -9 M212 112 l28 -13 M227 111 l25 -12 M244 110 l16 -8 M181 131 l12 -5 M96 132 l15 6 M104 136 l16 7 M147 142 l15 -6 M151 146 l11 -5 M8 171 l13 1 M249 174 l13 -1" />
+                      <path className="memory-folded-flecks" d="M18 72 l2 -1 M35 78 l3 1 M70 83 l2 -1 M94 75 l3 1 M119 84 l3 -1 M159 80 l2 1 M185 74 l3 -1 M220 82 l2 1 M250 74 l2 -1 M16 154 l3 1 M55 158 l2 -1 M174 162 l3 1 M235 155 l2 -1" />
+                    </svg>
                     <span className="memory-folded-heading">
                       <span className="memory-folded-kicker">A PLACE YOU LEFT BEHIND</span>
                       <span className="memory-folded-title">{haunt.name}</span>
                       <span className="memory-folded-copy">{previewNote}</span>
                     </span>
-                    <img className="memory-folded-duck" src={duckSticker} alt="" draggable={false} />
+                    <svg className="memory-folded-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                      <path d="M24 5 C34 5 42 13 42 23 C42 34 34 42 24 42 C13 42 6 34 6 24 C6 13 13 5 24 5 Z M24 12 C19 12 16 16 16 21 C16 26 21 31 24 35 C27 31 32 26 32 21 C32 16 29 12 24 12 Z M24 18 a3 3 0 1 0 0 6 a3 3 0 1 0 0 -6" />
+                    </svg>
                     <span className="memory-folded-photo" style={photo ? undefined : { background: haunt.photoGradient }}>
                       {photo ? <img src={photo} alt="" draggable={false} /> : <span>no photo left here</span>}
                     </span>
-                    <span className="memory-folded-flap" aria-hidden="true" />
-                    <span className="memory-folded-crease memory-folded-crease-left" aria-hidden="true" />
-                    <span className="memory-folded-crease memory-folded-crease-right" aria-hidden="true" />
                     <span className="memory-folded-open-hint">tap to unfold</span>
-                    <span className="memory-note-fold" aria-hidden="true" />
                   </span>
                 </button>
               )

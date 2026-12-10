@@ -48,7 +48,7 @@ export default function Notifications() {
   }
 
   return (
-    <div className="screen-in h-full overflow-y-auto no-scrollbar pb-10">
+    <div className="ink-surface screen-in h-full overflow-y-auto no-scrollbar pb-10">
       <ScreenHeader title="Quiet News" serif onBack={goBack} />
       {notifications.length === 0 && (
         <div className="mx-4 mt-6 flex flex-col items-center rounded-[22px] border border-line bg-surface px-5 py-9">

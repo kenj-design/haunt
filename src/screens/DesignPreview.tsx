@@ -68,7 +68,7 @@ export default function DesignPreview() {
   const friend = friends[0]
 
   return (
-    <div className="screen-in no-scrollbar h-full overflow-y-auto pb-10">
+    <div className="ink-surface screen-in no-scrollbar h-full overflow-y-auto pb-10">
       <ScreenHeader title="Screen tour" serif onBack={goBack} />
 
       <div className="px-5 pb-4 pt-2">
@@ -84,7 +84,7 @@ export default function DesignPreview() {
         </h2>
         <div className="mt-3 flex flex-col gap-2">
           {[
-            ['Welcome', 'Save a place. Give it to one friend.'],
+            ['Welcome', 'Save a place. Give it to a friend.'],
             ['How it works', 'Fog, privacy, and the exact spot.'],
             ['Location', 'Why Haunt needs your location before asking.'],
             ['Claim a name', 'The handle that becomes the account identity.'],

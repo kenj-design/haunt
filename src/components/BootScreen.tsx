@@ -7,17 +7,7 @@ import splashScene from '../splash/splash.html?raw'
 import '../splash/splash.css'
 import { SPLASH_EXIT_MS } from '../splash/timing'
 
-/**
- * The splash's scene, with the status line this step can honestly report.
- * The only change from what index.html painted is that one sentence, in a
- * slot sized so that swapping it moves nothing above.
- */
-const LOADING_SCENE = splashScene
-  .replace(/<!--[\s\S]*?-->/g, '')
-  .replace(
-    /(<p[^>]*\bdata-splash-status\b[^>]*)>[^<]*<\/p>/,
-    '$1 role="status">finding your places…</p>',
-  )
+const LOADING_SCENE = splashScene.replace(/<!--[\s\S]*?-->/g, '')
 
 /**
  * What the app shows before there is anything to show.
@@ -29,8 +19,7 @@ const LOADING_SCENE = splashScene
  * index.html, drawn from the same file (`src/splash/`), carried on from the
  * same moment. `--splash-t` shifts every animation back by however long the
  * page has been open, so if the lamp was halfway drawn when React replaced the
- * inline copy, it is halfway drawn here too. Nothing restarts, nothing jumps;
- * the line under the name simply changes to say what is happening.
+ * inline copy, it is halfway drawn here too. Nothing restarts or jumps.
  *
  * And it is not cut away when the data lands. `AppProvider` keeps it up until
  * the drawing has finished, then puts the next screen beneath it and passes
@@ -79,6 +68,8 @@ export default function BootScreen({
     return (
       <div
         id="boot-splash"
+        role="status"
+        aria-label="Loading"
         ref={sceneRef}
         data-leaving={leaving || undefined}
         aria-hidden={leaving || undefined}

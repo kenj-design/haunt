@@ -81,7 +81,7 @@ export default function SignIn({
   }
 
   return (
-    <div className="onboarding-shell relative flex h-full flex-col overflow-hidden bg-black px-5 pt-[max(28px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+    <div className="ink-surface onboarding-shell relative flex h-full flex-col overflow-hidden bg-black px-5 pt-[max(28px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <header className="relative z-20 flex min-h-11 items-center">
         {(mode !== 'sign-in' || onBack) && (
           <button

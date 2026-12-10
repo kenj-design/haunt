@@ -176,19 +176,6 @@ body {
   overflow: visible;
 }
 
-/* One line, deliberately: BootScreen swaps its own status into this slot, and
-   matching the height means nothing above it moves when it does. */
-#boot-splash .boot-splash-tagline {
-  position: relative;
-  margin: 12px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: center;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  color: #85858c;
-}
-
 @keyframes boot-splash-in {
   to {
     opacity: 1;

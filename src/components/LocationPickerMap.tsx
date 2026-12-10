@@ -17,8 +17,8 @@ export interface PickedLocation {
 }
 
 const PICKER_MIN_ZOOM = 2
-const PICKER_DEFAULT_ZOOM = 15
-const RADIUS_PX_BOUNDS = { min: 64, max: 190 }
+const PICKER_DEFAULT_ZOOM = 18
+const RADIUS_PX_BOUNDS = { min: 4, max: 2000 }
 
 /**
  * Manual fallback for people who decline browser location.
@@ -137,12 +137,13 @@ export default function LocationPickerMap({
 
   return (
     <div
-      className="relative mt-3 h-56 overflow-hidden rounded-[28px] border border-white/[0.12] bg-[#07080a] shadow-[0_20px_48px_rgba(0,0,0,.28)] outline-none"
+      className="zone-picker-map relative mt-3 h-56 overflow-hidden border border-white/[0.35] bg-[#07080a] outline-none"
       role="application"
       aria-label="Choose the haunt zone on the world map. Drag to explore, pinch or use the controls to zoom, and tap to place it."
     >
       <div ref={containerRef} className="haunt-leaflet-map absolute inset-0 z-0" />
       <div className="pointer-events-none absolute inset-0 z-[1] bg-black/20" />
+      {location && <>
       <span
         className="pointer-events-none absolute z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/28 bg-white/[0.035] shadow-[0_0_34px_rgba(255,255,255,.1)] backdrop-blur-[2px] transition-[width,height] duration-75"
         style={{ ...markerPoint, width: radiusPixels, height: radiusPixels }}
@@ -152,9 +153,9 @@ export default function LocationPickerMap({
         style={{ ...markerPoint, width: radiusPixels, height: radiusPixels }}
       >
         <HauntShader seed={8} />
-      </span>
+      </span></>}
       <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-black/55 px-2.5 py-1 text-[10px] text-white/76 backdrop-blur-md">
-        tap to place
+        {location ? 'tap to move' : 'tap to place'}
       </span>
       <div className="glass-control absolute right-2.5 top-2.5 z-10 flex flex-col overflow-hidden rounded-[15px]">
         <button

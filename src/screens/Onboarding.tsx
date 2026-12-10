@@ -30,8 +30,8 @@ import {
   X,
 } from 'lucide-react'
 import { useApp } from '../context/appState'
-import { PrimaryButton } from '../components/ui'
 import Stamp from '../components/Stamp'
+import DrawnButton from '../components/DrawnButton'
 import ShareStory from '../components/ShareStory'
 import { inviteLabel, inviteLink } from '../lib/invite'
 import { isValidUsername } from '../lib/username'
@@ -72,15 +72,8 @@ const PROLOGUE: {
     slot: 'ghostBeach',
     width: 236,
     tilt: -1.4,
-    title: 'The beach after school.',
-    body: 'Uniform still on, shoes in your hand, staying until it got dark. There’s sea everywhere you go now. It just isn’t that one.',
-  },
-  {
-    slot: 'ghostShop',
-    width: 236,
-    tilt: 1.3,
-    title: 'Someone who knew you small.',
-    body: 'An old friend’s mother in line at the shop, who hugs you before she says hello.',
+    title: 'The boulevard after school.',
+    body: 'Uniform still on, walking by the sea until the lamps came on. There’s sea everywhere you go now. It just isn’t that one.',
   },
   {
     slot: 'ghostLeaving',
@@ -335,14 +328,10 @@ export default function Onboarding() {
               <div className={`onboarding-actions ${page.slot ? '' : 'mt-14'}`}>
                 {last ? (
                   <div className="prologue-reveal" style={at(timing.hint)}>
-                    <PrimaryButton
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        setIntro(null)
-                      }}
-                    >
-                      keep yours
-                    </PrimaryButton>
+                    <DrawnButton onClick={(event) => {
+                      event.stopPropagation()
+                      setIntro(null)
+                    }}>keep yours</DrawnButton>
                   </div>
                 ) : (
                   <p
@@ -375,7 +364,7 @@ export default function Onboarding() {
               </div>
             </div>
             <h1 className="max-w-[335px] text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
-              Save a place.<br />Give it to one<br />friend.
+              Save a place.<br />Give it to a<br />friend.
             </h1>
             <p className="mt-4 max-w-[318px] text-[16px] leading-[1.6] text-white/86">
               A haunt is a place that stays with you — a bench, a rooftop, a stretch
@@ -383,7 +372,7 @@ export default function Onboarding() {
               you pass it to has to go there to read it.
             </p>
             <div className="onboarding-actions">
-              <PrimaryButton onClick={() => setStep(2)}>start haunting</PrimaryButton>
+              <DrawnButton onClick={() => setStep(2)}>start haunting</DrawnButton>
             </div>
           </OnboardingStep>
         )}
@@ -404,7 +393,7 @@ export default function Onboarding() {
               ratings, no strangers browsing your places.
             </p>
             <div className="onboarding-actions">
-              <PrimaryButton onClick={() => setStep(3)}>got it</PrimaryButton>
+              <DrawnButton onClick={() => setStep(3)}>got it</DrawnButton>
             </div>
           </OnboardingStep>
         )}
@@ -428,9 +417,9 @@ export default function Onboarding() {
               <p className="mt-4 text-[11px] leading-[1.45] text-white/44">{locationMessage}</p>
             )}
             <div className="onboarding-actions">
-              <PrimaryButton onClick={() => void allowLocation()} disabled={locationBusy}>
+              <DrawnButton onClick={() => void allowLocation()} disabled={locationBusy}>
                 {locationBusy ? 'finding you…' : location ? 'location is on' : 'use my location'}
-              </PrimaryButton>
+              </DrawnButton>
               <button
                 type="button"
                 onClick={() => setStep(4)}
@@ -498,9 +487,9 @@ export default function Onboarding() {
               )}
             </div>
             <div className="onboarding-actions">
-              <PrimaryButton onClick={() => void claimHandle()} disabled={!claimed || handleBusy}>
+              <DrawnButton onClick={() => void claimHandle()} disabled={!claimed || handleBusy}>
                 {handleBusy ? 'checking…' : 'claim this name'}
-              </PrimaryButton>
+              </DrawnButton>
             </div>
           </OnboardingStep>
         )}
@@ -569,7 +558,7 @@ export default function Onboarding() {
                 type="submit"
                 disabled={!canInvite}
                 aria-label="add this handle"
-                className={`pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 ${
+                className={`ink-person-action pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 ${
                   canInvite
                     ? 'cursor-pointer border-white/16 bg-white/[0.1] text-white'
                     : 'cursor-not-allowed border-white/[0.07] bg-white/[0.03] text-white/26'
@@ -595,11 +584,11 @@ export default function Onboarding() {
               ))}
             </div>
             <div className="onboarding-actions">
-              <PrimaryButton onClick={() => setStep(6)}>
+              <DrawnButton onClick={() => setStep(6)}>
                 {invites.length > 0
                   ? `ask ${invites.length} ${invites.length === 1 ? 'person' : 'people'}`
                   : 'continue'}
-              </PrimaryButton>
+              </DrawnButton>
               <button
                 type="button"
                 onClick={() => setStep(6)}
@@ -627,12 +616,12 @@ export default function Onboarding() {
               that somebody else kept.
             </p>
             <div className="onboarding-actions">
-              <PrimaryButton onClick={() => void finish(true)}>
+              <DrawnButton onClick={() => void finish(true)}>
                 drop my first haunt
-              </PrimaryButton>
-              <PrimaryButton variant="ghost" onClick={() => void finish(false)}>
+              </DrawnButton>
+              <button type="button" className="pressable min-h-10 w-full cursor-pointer text-[12px] text-white/38 transition-colors duration-200 hover:text-white/64" onClick={() => void finish(false)}>
                 explore the map first
-              </PrimaryButton>
+              </button>
             </div>
           </OnboardingStep>
         )}
@@ -650,6 +639,7 @@ export default function Onboarding() {
  * bubbles sitting on top of the artwork rather than as weather, so they are
  * gone. Anything added here has to look like the air in the illustrations.
  */
+
 function MysticAtmosphere() {
   return (
     <div className="onboarding-atmosphere pointer-events-none absolute inset-0" aria-hidden="true">

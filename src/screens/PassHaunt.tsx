@@ -45,7 +45,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
 
   if (step === 3) {
     return (
-      <div className="screen-in flex h-full flex-col items-center justify-center px-10 text-center">
+      <div className="ink-surface screen-in flex h-full flex-col items-center justify-center px-10 text-center">
         <div className="glass-panel note-reveal flex h-16 w-16 items-center justify-center rounded-full">
           <Send size={22} strokeWidth={1.5} className="text-white" />
         </div>
@@ -65,7 +65,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
   }
 
   return (
-    <div className="screen-in no-scrollbar h-full overflow-y-auto pb-10">
+    <div className="ink-surface screen-in no-scrollbar h-full overflow-y-auto pb-10">
       <ScreenHeader
         title="Pass this Haunt"
         onBack={step === 1 ? goBack : () => setStep(1)}
@@ -101,7 +101,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
                   type="button"
                   onClick={() => setTo(f.handle)}
                   aria-pressed={on}
-                  className={`flex pressable cursor-pointer items-center gap-3 rounded-[22px] border px-4 py-3.5 text-left transition-colors duration-200 ${
+                  className={`ink-choice flex pressable cursor-pointer items-center gap-3 rounded-[22px] border px-4 py-3.5 text-left transition-colors duration-200 ${
                     on ? 'border-white bg-white/[0.12]' : 'border-white/[0.09] bg-white/[0.055]'
                   }`}
                 >
@@ -159,7 +159,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
           <p className="mt-6 text-[14px] font-medium tracking-[-0.015em] text-ink-2">What they’ll receive</p>
           <div className="mt-3 overflow-hidden rounded-[26px] border border-white/[0.11] shadow-[0_18px_44px_rgba(0,0,0,.28)]">
             <div className="h-20" style={hauntArtworkStyle(haunt)} />
-            <div className="bg-white/[0.06] p-4 backdrop-blur-xl">
+            <div className="ink-pass-preview p-4">
               <p className="text-[14px] font-medium text-ink">{haunt.name}</p>
               <p className="mt-0.5 text-[11px] text-ink-3">
                 passed by <span className="font-mono">{user.handle}</span> · zone only, no exact

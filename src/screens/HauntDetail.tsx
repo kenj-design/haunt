@@ -16,20 +16,18 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import {
-  Activity,
   ArrowRight,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronUp,
   Expand,
-  EyeOff,
   Footprints,
   Images,
   Infinity as InfinityIcon,
   Lock,
   LockKeyhole,
-  Share2,
+  MessageSquare,
   UserRound,
   Users,
   Volume2,
@@ -97,7 +95,7 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
   const canShare = story.trim().length >= 20
 
   return (
-    <section className="notes-share-section notes-detail-share-section" aria-labelledby="share-haunt-heading">
+    <section className="notes-share-section notes-detail-share-section premium-card" aria-labelledby="share-haunt-heading">
       <button
         type="button"
         className="notes-share-row pressable"
@@ -105,16 +103,14 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
         onClick={() => setOpen((isOpen) => !isOpen)}
       >
         <span className="notes-share-icon" aria-hidden="true">
-          <Share2 size={15} strokeWidth={1.45} />
+          <MessageSquare size={15} strokeWidth={1.45} />
         </span>
         <span className="notes-share-copy">
           <span id="share-haunt-heading" className="notes-share-title">
-            add a few words for friends
+            add a story
           </span>
           <span className="notes-share-subtext">
-            {open
-              ? 'they read this when the haunt reaches them'
-              : 'optional · what would you tell someone before they go?'}
+            optional · visible before arrival
           </span>
         </span>
         <ChevronDown
@@ -126,10 +122,10 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
       </button>
       {open && (
         <div className="notes-post-share-panel">
-          <p className="notes-story-hint">what would you tell a friend before they go?</p>
+          <p className="notes-story-hint">what makes this place special?</p>
           <textarea
             value={story}
-            aria-label="message for friends"
+            aria-label="story about this place"
             maxLength={280}
             rows={5}
             onChange={(event) => setStory(event.target.value.slice(0, 280))}
@@ -144,7 +140,7 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
             className="notes-post-share-action pressable"
             onClick={() => void shareHaunt(haunt.id, story)}
           >
-            <span>{isBusy ? 'saving…' : 'save it'}</span>
+            <span>{isBusy ? 'saving…' : 'save story'}</span>
             <ArrowRight size={15} strokeWidth={1.7} aria-hidden="true" />
           </button>
         </div>
@@ -159,103 +155,53 @@ function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
   const [isOpen, setIsOpen] = useState(false)
 
   const rows = [
-    { label: 'how often people come', value: haunt.health.velocity, weight: '50%', note: 'a quiet spell lets the fog clear again' },
-    { label: 'how close they are to you', value: haunt.health.networkDistance, weight: '30%', note: 'friends count for more than friends of friends' },
-    { label: 'how many who were given it went', value: haunt.health.conversion, weight: '20%', note: 'passes that turned into visits' },
+    { label: 'visits', value: haunt.health.velocity, weight: '50%' },
+    { label: 'closeness', value: haunt.health.networkDistance, weight: '30%' },
+    { label: 'passes that led to visits', value: haunt.health.conversion, weight: '20%' },
   ]
 
-  const healthStatus =
-    haunt.health.score >= 80
-      ? 'clear, and well kept'
-      : haunt.health.score >= 50
-        ? 'resting under a light fog'
-        : 'fading into the fog'
+  const healthStatus = haunt.health.score >= 80
+    ? 'clear and well kept'
+    : haunt.health.score >= 50
+      ? 'resting under a light fog'
+      : 'fading into the fog'
 
   return (
-    <div className="mt-4 overflow-hidden rounded-[26px] border border-white/[0.15] bg-[#0f1013] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_18px_40px_rgba(0,0,0,0.42)]">
-      {/* Interactive Trigger / Header */}
+    <section className="ink-score premium-card mt-4">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
-        className="pressable flex w-full cursor-pointer items-center justify-between gap-3 p-4.5 text-left transition-colors duration-200 hover:bg-white/[0.03]"
+        className="score-trigger pressable"
       >
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.06] text-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
-            <LockKeyhole size={15} strokeWidth={1.6} />
-          </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[13px] font-semibold tracking-[-0.01em] text-white">
-                How this place is doing
-              </span>
-              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-medium tracking-wide text-emerald-400">
-                PRIVATE
-              </span>
-            </div>
-            <p className="mt-0.5 text-[11px] text-ink-3">
-              only you see this, because you found it
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <span className="flex items-baseline gap-0.5 rounded-full border border-white/[0.1] bg-white/[0.05] px-2.5 py-1 font-mono text-[12px] font-semibold text-white/90">
-            {haunt.health.score}
-            <span className="text-[9px] text-ink-3">/100</span>
-          </span>
-          <span className="text-ink-3">
-            {isOpen ? <ChevronUp size={16} strokeWidth={1.75} /> : <ChevronDown size={16} strokeWidth={1.75} />}
-          </span>
-        </div>
+        <span className="score-icon" aria-hidden="true"><LockKeyhole size={15} strokeWidth={1.5} /></span>
+        <span className="score-heading">
+          <span className="score-title">place health</span>
+          <span className="score-subtitle">only you can see this</span>
+        </span>
+        <span className="score-value">{haunt.health.score}<span> / 100</span></span>
+        <span className="score-chevron" aria-hidden="true">
+          {isOpen ? <ChevronUp size={16} strokeWidth={1.5} /> : <ChevronDown size={16} strokeWidth={1.5} />}
+        </span>
       </button>
-
-      {/* Expanded Secret Telemetry Vault */}
       {isOpen && (
-        <div className="border-t border-white/[0.08] bg-black/35 p-5 pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-ink-3">
-              <EyeOff size={11} strokeWidth={1.6} />
-              Hidden from visitors
-            </span>
-            <span className="text-[11px] font-medium text-emerald-400/90">
-              {healthStatus}
-            </span>
-          </div>
-
-          <div className="mt-4 flex flex-col gap-3.5">
-            {rows.map((r) => (
-              <div key={r.label}>
-                <div className="flex items-baseline justify-between text-[11px]">
-                  <span className="text-ink-2">
-                    {r.label} <span className="text-ink-3">· {r.weight}</span>
-                  </span>
-                  <span className="font-mono text-[11px] font-medium text-white/90">{r.value}</span>
+        <div className="score-details">
+          <p className="score-status">{healthStatus}</p>
+          <div className="score-rows">
+            {rows.map((row) => (
+              <div key={row.label}>
+                <div className="score-row-label">
+                  <span>{row.label} <span className="score-weight">· {row.weight}</span></span>
+                  <span>{row.value}</span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                  <div
-                    className="h-full w-full origin-left rounded-full bg-visited transition-transform duration-300 [transition-timing-function:var(--ease-out)]"
-                    style={{ transform: `scaleX(${r.value / 100})` }}
-                  />
-                </div>
-                <p className="mt-1 text-[9px] text-ink-3">{r.note}</p>
+                <div className="score-track"><div style={{ transform: `scaleX(${row.value / 100})` }} /></div>
               </div>
             ))}
           </div>
-
-          <div className="mt-5 rounded-[18px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-            <div className="flex items-start gap-2.5">
-              <Activity size={14} strokeWidth={1.6} className="mt-0.5 shrink-0 text-ink-3" />
-              <p className="text-[11px] leading-relaxed text-ink-3">
-                A busy spell thickens the fog over this place on friends’ maps; a quiet
-                one clears it again. Everyone else only ever sees the fog — never these
-                numbers.
-              </p>
-            </div>
-          </div>
+          <p className="score-explanation">More activity thickens the fog on friends’ maps; quiet clears it.</p>
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -320,7 +266,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
   // even if some other backend hands them over.
 
   return (
-    <div className="relative h-full">
+    <div className="ink-surface haunt-detail-ink relative h-full">
       <div
         className="screen-in no-scrollbar h-full overflow-y-auto pb-10"
         /* Nothing behind a fullscreen photo should be reachable through it. */
@@ -329,7 +275,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
         <ScreenHeader title="" onBack={goBack} />
 
         {/* hero */}
-        <div className="mx-4 overflow-hidden rounded-[30px] border border-white/[0.12] shadow-[0_24px_58px_rgba(0,0,0,.34)]">
+        <div className="haunt-ink-hero mx-4 overflow-hidden rounded-[30px] border border-white/[0.12] shadow-[0_24px_58px_rgba(0,0,0,.34)]">
           <div
             className="relative flex flex-col justify-end p-5 transition-[aspect-ratio] duration-300 [transition-timing-function:var(--ease-out)]"
             style={{ ...hauntArtworkStyle(haunt), aspectRatio: heroAspectRatio }}
@@ -434,7 +380,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
               {(haunt.status === 'visited' || haunt.status === 'arrived') && (
                 <div className="mt-4 flex items-center">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-medium tracking-[-0.01em] backdrop-blur-xl ${
+                    className={`haunt-ink-status inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-medium tracking-[-0.01em] backdrop-blur-xl ${
                       haunt.status === 'visited'
                         ? 'border-visited/25 bg-visited/[0.09] text-visited'
                         : 'note-reveal border-unvisited/25 bg-unvisited/[0.09] text-unvisited'
@@ -466,15 +412,13 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                     <p className="text-[11px] font-semibold text-ink">{audience.label}</p>
                     <p className="mt-0.5 text-[9px] text-ink-3">{audience.note}</p>
                   </div>
-                  {haunt.audience !== 'self' && (
-                    <button
+                  <button
                       type="button"
                       onClick={() => navigate({ name: 'pass', hauntId: haunt.id })}
                       className="pressable ml-auto shrink-0 rounded-full border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[9px] font-semibold text-white/72 transition-colors hover:bg-white/[0.1] hover:text-white"
                     >
                       pass it →
-                    </button>
-                  )}
+                  </button>
                 </div>
               )}
               {/* Until there are words for it. A haunt is shared from the moment
@@ -610,14 +554,12 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                 </div>
               )}
               <div className="mt-6 flex flex-col gap-3">
-                {(!isOwn || haunt.audience !== 'self') && (
-                  <PrimaryButton
+                <PrimaryButton
                     variant="green-outline"
                     onClick={() => navigate({ name: 'pass', hauntId: haunt.id })}
                   >
                     pass this haunt
-                  </PrimaryButton>
-                )}
+                </PrimaryButton>
                 {isOwn && (
                   /* Only your own places. A story is public, and someone else's
                      haunt is not yours to post. */

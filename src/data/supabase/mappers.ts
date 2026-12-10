@@ -170,6 +170,7 @@ export function toDropPayload(
 ): Record<string, unknown> {
   return {
     name: draft.name,
+    sigil_path: draft.sigilPath ?? null,
     story: '',
     arrival_note: draft.arrivalNote,
     arrival_note_kind: draft.arrivalNoteKind,

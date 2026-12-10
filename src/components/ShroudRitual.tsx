@@ -13,8 +13,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RotateCcw, Sparkles } from 'lucide-react'
 import type { NormalizedPoint, ShroudTemperament } from '../domain'
 import HauntShader from './HauntShader'
-
 import { ShroudEngulfShader } from './ShroudEngulfShader'
+
 
 const MAX_SHROUD_POINTS = 56
 const RELEASE_DURATION = 2200
@@ -212,14 +212,13 @@ export function ShroudSculptor({
 export function HoldToRelease({
   disabled,
   onRelease,
-  shroudPath,
-  temperament = 0,
   actionLabel = 'hold to seal',
   releasedLabel = 'sealed',
   disabledLabel = 'not ready',
-  disabledSubtext = 'complete above',
   actionAriaLabel,
   disabledAriaLabel,
+  buttonRef,
+  onProgress,
 }: {
   disabled?: boolean
   /**
@@ -238,8 +237,12 @@ export function HoldToRelease({
   disabledSubtext?: string
   actionAriaLabel?: string
   disabledAriaLabel?: string
+  buttonRef?: React.Ref<HTMLButtonElement>
+  onProgress?: (progress: number) => void
 }) {
   const [holding, setHolding] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const frameRef = useRef<number | null>(null)
   const [released, setReleased] = useState(false)
   const holdTimerRef = useRef<number | null>(null)
   const releaseTimerRef = useRef<number | null>(null)
@@ -250,6 +253,10 @@ export function HoldToRelease({
     if (releasedRef.current) return
     if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current)
     holdTimerRef.current = null
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
+    setProgress(0)
+    onProgress?.(0)
     setHolding(false)
   }
 
@@ -258,14 +265,20 @@ export function HoldToRelease({
     releasedRef.current = true
     if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current)
     holdTimerRef.current = null
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
+    setProgress(1)
+    onProgress?.(1)
     setHolding(false)
     setReleased(true)
     if ('vibrate' in navigator) navigator.vibrate([24, 50, 40])
     releaseTimerRef.current = window.setTimeout(() => {
-      void Promise.resolve(onRelease()).then((landed) => {
+      void Promise.resolve().then(async () => await onRelease()).catch(() => false).then((landed) => {
         if (landed === false) {
           releasedRef.current = false
           setReleased(false)
+          setProgress(0)
+          onProgress?.(0)
         }
       })
     }, ENGULFED_PAUSE)
@@ -274,12 +287,21 @@ export function HoldToRelease({
   const begin = () => {
     if (disabled || releasedRef.current || holdTimerRef.current !== null) return
     setHolding(true)
+    const started = performance.now()
+    const tick = (now: number) => {
+      const next = Math.min((now - started) / RELEASE_DURATION, 0.999)
+      setProgress(next)
+      onProgress?.(next)
+      frameRef.current = requestAnimationFrame(tick)
+    }
+    frameRef.current = requestAnimationFrame(tick)
     holdTimerRef.current = window.setTimeout(finish, RELEASE_DURATION)
   }
 
   useEffect(
     () => () => {
       if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current)
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
       if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current)
     },
     [],
@@ -289,6 +311,7 @@ export function HoldToRelease({
     <div className="my-6 flex flex-col items-center justify-center select-none">
       <button
         type="button"
+        ref={buttonRef}
         disabled={disabled}
         aria-label={
           disabled
@@ -329,48 +352,21 @@ export function HoldToRelease({
         onClick={(event) => event.preventDefault()}
         data-holding={holding}
         data-released={released}
-        className={`mystic-ritual-talisman group relative h-[140px] w-[140px] cursor-pointer touch-none rounded-full outline-none transition-opacity duration-300 focus-visible:ring-2 focus-visible:ring-white/40 ${
-          disabled ? 'cursor-not-allowed opacity-45' : 'opacity-100'
+        className={`mystic-ritual-talisman group relative touch-none outline-none transition-opacity duration-300 focus-visible:ring-2 focus-visible:ring-white/40 ${
+          disabled ? 'ritual-disabled' : 'h-[140px] w-[140px] cursor-pointer rounded-full'
         }`}
       >
-        {/* Sleek Crystal Orb Sphere with live app Shroud Shader */}
-        <div className="mystic-orb-sphere h-[132px] w-[132px]">
-          {/* Live Shroud Fog inside the orb */}
-          <div className="pointer-events-none absolute inset-0 z-0 scale-125 opacity-90">
-            <HauntShader seed={29} temperament={temperament} shape={shroudPath} />
-          </div>
-
-          {/* Center Ritual Text with graceful fade-out when fog expands */}
-          <div
-            className={`relative z-10 flex flex-col items-center justify-center px-3 text-center transition-[transform,opacity] duration-200 ease-[var(--ease-out)] ${
-              holding
-                ? 'translate-y-1 scale-90 opacity-0'
-                : 'translate-y-0 scale-100 opacity-100'
-            }`}
-          >
-            <span className="text-[13px] font-semibold tracking-[-0.015em] text-white drop-shadow-[0_1px_5px_rgba(0,0,0,0.9)]">
-              {released ? releasedLabel : disabled ? disabledLabel : actionLabel}
-            </span>
-            <span className="mt-0.5 text-[9px] font-medium tracking-tight text-white/65 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-              {released ? 'resting in secret' : disabled ? disabledSubtext : 'press & hold'}
-            </span>
-          </div>
-        </div>
-
-        {/* Ambient soft glow aura */}
-        <div
-          className={`pointer-events-none absolute -inset-3 rounded-full transition-opacity duration-300 ${
-            holding ? 'opacity-100 bg-radial from-indigo-500/25 via-cyan-500/10 to-transparent blur-xl' : 'opacity-0'
-          }`}
-        />
-
-        {/* Real-Time Live Accelerated Shroud WebGL Shader */}
-        <ShroudEngulfShader
-          holding={holding}
-          released={released}
-          duration={RELEASE_DURATION}
-          onComplete={finish}
-        />
+        {!disabled && <svg className="ritual-ink" viewBox="0 0 140 140" aria-hidden="true">
+          <path className="ritual-ink-circle" d="M70 10 C104 9 129 36 130 69 C132 102 106 130 72 130 C38 132 11 106 10 72 C8 38 35 11 70 10 Z" />
+          <circle className="ritual-ink-progress" cx="70" cy="70" r="59" pathLength="1"
+            strokeDasharray="1" strokeDashoffset={1 - progress} />
+          <path className="ritual-ink-detail" d="M24 44 Q39 22 64 20 M83 21 Q111 27 119 52 M21 88 Q31 114 57 120 M84 119 Q108 113 118 92" />
+          <path className="ritual-ink-detail" d="M43 102 Q51 99 59 101 M80 102 Q90 99 98 102 M52 36 Q58 34 63 35 M78 35 Q85 34 90 37" />
+        </svg>}
+        <span className="ritual-label">
+          {released ? releasedLabel : disabled ? disabledLabel : actionLabel}
+        </span>
+        <ShroudEngulfShader holding={holding} released={released} duration={RELEASE_DURATION} />
       </button>
     </div>
   )

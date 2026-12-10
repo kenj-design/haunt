@@ -7,7 +7,7 @@
  * haunts reach you by being passed, never by being browsed.
  */
 import { useMemo, useState } from 'react'
-import { Check, Clock, KeyRound, LayoutGrid, LogOut, RefreshCw, Share, UserRoundPlus, X } from 'lucide-react'
+import { Bell, Check, Clock, KeyRound, LayoutGrid, LogOut, RefreshCw, Share, UserRoundPlus, X } from 'lucide-react'
 import { useApp } from '../context/appState'
 import { Avatar, ScreenHeader, VibePill } from '../components/ui'
 import Stamp from '../components/Stamp'
@@ -38,6 +38,7 @@ export default function Profile({
     friends,
     keepsakes,
     friendRequests,
+    notificationsUnread,
     acceptRequest,
     ignoreRequest,
     goBack,
@@ -78,7 +79,7 @@ export default function Profile({
    */
   if (variant === 'friend' && !friend) {
     return (
-      <div className="screen-in h-full overflow-y-auto no-scrollbar">
+      <div className="profile-ink screen-in h-full overflow-y-auto no-scrollbar">
         <ScreenHeader title="" onBack={goBack} />
         <div className="flex flex-col items-center px-10 pt-24 text-center">
           <Avatar handle={handle ?? '?'} role="anon" size={72} />
@@ -103,11 +104,25 @@ export default function Profile({
   return (
     // own profile is a tab switch (frequent — no entrance); friend profile is pushed
     <div
-      className={`${variant === 'friend' ? 'screen-in' : ''} no-scrollbar h-full overflow-y-auto pb-32`}
+      className={`profile-ink relative ${variant === 'friend' ? 'screen-in' : ''} no-scrollbar h-full overflow-y-auto pb-32`}
     >
       {variant === 'friend' && <ScreenHeader title="" onBack={goBack} />}
+      {variant === 'own' && (
+        <button
+          type="button"
+          className="profile-news pressable"
+          onClick={() => navigate({ name: 'notifications' })}
+          aria-label={notificationsUnread ? 'Quiet News, unread notifications' : 'Quiet News'}
+        >
+          <svg className="profile-news-outline" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+            <path d="M22 2 C33 1 42 10 42 22 C43 33 34 42 22 42 C10 43 2 34 2 22 C1 11 10 3 22 2 Z" />
+          </svg>
+          <Bell size={17} strokeWidth={1.5} aria-hidden="true" />
+          {notificationsUnread && <span className="profile-news-unread" aria-hidden="true" />}
+        </button>
+      )}
 
-      <div className="flex flex-col items-center pt-10">
+      <div className="profile-identity flex flex-col items-center pt-10">
         <div className="rounded-full border border-white/15 bg-white/[0.05] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,.28)] backdrop-blur-xl">
           <Avatar handle={shown.handle} role={variant === 'own' ? 'you' : 'passer'} size={72} />
         </div>
@@ -119,7 +134,7 @@ export default function Profile({
 
       {variant === 'own' ? (
         <>
-          <div className="mt-8 flex gap-2.5 px-5">
+          <div className="profile-stats mt-8 flex gap-2.5 px-5">
             <Stat value={user.hauntsDropped} label="dropped" />
             <Stat value={user.hauntsVisited} label="visited" />
             <Stat value={user.hauntsPassedOn} label="passed on" />
@@ -211,7 +226,7 @@ export default function Profile({
                 onClick={() => void ask()}
                 disabled={askHandle.trim().length === 0 || isBusy}
                 aria-label="ask to know them"
-                className="pressable flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.08] text-white transition-colors hover:bg-white/[0.13] disabled:cursor-not-allowed disabled:opacity-40"
+                className="ink-person-action pressable flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.08] text-white transition-colors hover:bg-white/[0.13] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <UserRoundPlus size={16} strokeWidth={1.6} />
               </button>
@@ -401,13 +416,17 @@ export default function Profile({
                   key={keepsake.id}
                   type="button"
                   onClick={() => navigate({ name: 'haunt', hauntId: keepsake.hauntId })}
-                  className="keepsake-fragment pressable relative aspect-[1.15] overflow-hidden border border-white/[0.11] p-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.09),0_15px_34px_rgba(0,0,0,.24)]"
-                  style={{ background: keepsake.photoGradient }}
+                  className="keepsake-ink pressable"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-black/12 to-white/[0.03]" />
-                  <span className="absolute inset-x-3 bottom-3">
-                    <span className="block truncate text-[11px] font-medium text-white/90">{keepsake.name}</span>
-                    <span className="mt-0.5 block text-[8px] text-white/42">{keepsake.collectedAt}</span>
+                  <svg className="keepsake-ink-art" viewBox="0 0 120 70" fill="none" aria-hidden="true">
+                    <path d="M23 53 C30 52 36 54 43 53 M48 55 C62 54 76 56 91 54 M33 59 Q59 57 85 59" />
+                    <path d="M60 8 C73 8 83 18 83 31 C83 44 73 53 60 53 C47 53 37 44 37 31 C37 18 47 8 60 8 Z" />
+                    <path d="M60 15 C54 15 50 20 50 26 C50 32 56 38 60 44 C64 38 70 32 70 26 C70 20 66 15 60 15 Z M60 21 a4 4 0 1 0 0 8 a4 4 0 1 0 0 -8" />
+                    <path d="M41 17 L44 14 M45 15 L48 12 M74 43 L77 40 M76 46 L80 42 M18 49 L25 48 M95 49 L101 48" />
+                  </svg>
+                  <span className="keepsake-ink-copy">
+                    <span className="keepsake-ink-name">{keepsake.name}</span>
+                    <span className="keepsake-ink-date">{keepsake.collectedAt}</span>
                   </span>
                 </button>
               ))}

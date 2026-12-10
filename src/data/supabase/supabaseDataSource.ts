@@ -106,7 +106,7 @@ function unwrap<T>(
   return response.data
 }
 
-export type Position = { lat: number; lng: number }
+export type Position = { lat: number; lng: number; accuracyM?: number }
 
 /** The last fix, and when it was taken. `null` covers "asked, and got nothing". */
 let cachedPosition: { value: Position | null; at: number } | null = null
@@ -349,6 +349,7 @@ export function createSupabaseDataSource(
         p_haunt: hauntId,
         p_lat: position.lat,
         p_lng: position.lng,
+        p_accuracy_m: position.accuracyM ?? null,
       })
       // A refusal here carries how far off you are; let it through rather than
       // flattening it into a generic failure.

@@ -1,3 +1,4 @@
+import { HauntSymbol } from '../components/HauntSymbol'
 /**
  * The map — the app's home surface, and the only screen most sessions touch.
  *
@@ -15,7 +16,7 @@
  * commits before the sheet crosses its midpoint.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bell, Expand, LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react'
+import { Expand, LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react'
 import { Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useApp } from '../context/appState'
@@ -39,7 +40,6 @@ import { stringSeed } from '../lib/seed'
 import wordmark from '../art/brand/wordmark.svg?raw'
 
 /** The collapsed rail shows only the handle, title, and count. */
-const SHEET_PEEK = 112
 const OVERSCROLL_FRICTION = 0.32
 const FLICK_VELOCITY = 0.45 // px/ms; recent finger velocity, not whole-gesture average
 const VELOCITY_WINDOW = 100 // ms
@@ -174,7 +174,7 @@ function HauntArtwork({
     >
       {isVisited ? (
         <span className="haunt-memory-marker relative flex h-10 w-10 items-center justify-center rounded-full">
-          <span className="haunt-memory-orb" aria-hidden="true" />
+          <HauntSymbol path={haunt.sigilPath} halo />
         </span>
       ) : (
         <div
@@ -520,7 +520,7 @@ function SelectedPlaceCard({
   )
 }
 
-export default function MapScreen() {
+export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, showPendingNearby }: { sheetOpen: boolean; setSheetOpen: React.Dispatch<React.SetStateAction<boolean>>; pendingNearby: boolean; showPendingNearby: () => void }) {
   const {
     haunts,
     navigate,
@@ -529,12 +529,17 @@ export default function MapScreen() {
     confirmMissedVisit,
     focusHauntId,
     clearFocusHaunt,
-    notificationsUnread,
     user,
     location,
     requestLocation,
   } = useApp()
-  const [sheetOpen, setSheetOpen] = useState(false)
+  useEffect(() => {
+    if (!pendingNearby) return
+    // Let the map enter before the sheet rises; start only once the map has mounted.
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260
+    const timer = window.setTimeout(showPendingNearby, delay)
+    return () => window.clearTimeout(timer)
+  }, [pendingNearby, showPendingNearby])
   const [flash, setFlash] = useState<string | null>(null)
   const [showDropNotice, setShowDropNotice] = useState(false)
   const [selectedHauntId, setSelectedHauntId] = useState<string | null>(null)
@@ -871,7 +876,7 @@ export default function MapScreen() {
     samples: [],
   })
 
-  const closedOffset = () => Math.max(0, (sheetRef.current?.offsetHeight ?? 0) - SHEET_PEEK)
+  const closedOffset = () => (sheetRef.current?.offsetHeight ?? 0) + 12
 
   const resistedOffset = (offset: number) => {
     const max = closedOffset()
@@ -1019,7 +1024,7 @@ export default function MapScreen() {
     : null
   return (
     // no entrance animation: the map is the home surface, seen constantly
-    <div className="relative h-full overflow-hidden">
+    <div className="map-ink-shell relative h-full overflow-hidden">
       <div
         ref={mapContainerRef}
         /* h-full w-full as well as inset-0: MapLibre's own stylesheet sets
@@ -1089,7 +1094,7 @@ export default function MapScreen() {
           onOpen={() => navigate({ name: 'haunt', hauntId: selectedHaunt.id })}
         />
       )}
-      <p className="pointer-events-none absolute right-3 bottom-[148px] z-10 text-[8px] tracking-wide text-white/45">
+      <p className="pointer-events-none absolute right-3 bottom-[88px] z-10 text-[8px] tracking-wide text-white/45">
         {MAP_ATTRIBUTION}
       </p>
 
@@ -1104,16 +1109,6 @@ export default function MapScreen() {
             dangerouslySetInnerHTML={{ __html: wordmark }}
           />
         </div>
-        <button
-          onClick={() => navigate({ name: 'notifications' })}
-          className="glass-control pressable relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-white transition-colors duration-200 hover:bg-white/10"
-          aria-label="notifications"
-        >
-          <Bell size={17} strokeWidth={1.5} />
-          {notificationsUnread && (
-            <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full border border-black/40 bg-white" />
-          )}
-        </button>
       </div>
 
       {showDropNotice && !missed && (
@@ -1169,7 +1164,7 @@ export default function MapScreen() {
       )}
 
       {/* FAB */}
-      <div className="glass-control absolute right-5 bottom-[258px] z-20 flex flex-col overflow-hidden rounded-[18px]">
+      <div className="map-ink-tools glass-control absolute right-5 bottom-[96px] z-20 flex flex-col overflow-hidden rounded-[18px]">
         <button
           type="button"
           onClick={() => zoomMap(1)}
@@ -1200,7 +1195,7 @@ export default function MapScreen() {
       <button
         type="button"
         onClick={() => navigate({ name: 'drop' })}
-        className="pressable absolute right-5 bottom-[126px] z-[45] flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full border border-white/90 bg-[#f4f4f6] text-black shadow-[0_12px_30px_rgba(0,0,0,.42)]"
+        className="map-ink-drop pressable absolute right-5 bottom-5 z-[45] flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full"
         aria-label="drop a haunt"
       >
         <Plus size={20} strokeWidth={1.55} />
@@ -1209,20 +1204,19 @@ export default function MapScreen() {
       {/* bottom sheet — draggable from the handle, tap still toggles */}
       <div
         ref={sheetRef}
-        className={`map-sheet absolute inset-x-0 bottom-0 rounded-t-[32px] border-t shadow-[0_-26px_70px_rgba(0,0,0,.5)] ${
+        data-sheet-open={sheetOpen || dragY !== null ? 'true' : undefined}
+        inert={!sheetOpen && dragY === null}
+        aria-hidden={!sheetOpen && dragY === null ? true : undefined}
+        className={`map-sheet absolute inset-x-3 bottom-3 flex flex-col overflow-hidden ${
           selectedHaunt ? 'pointer-events-none opacity-0' : 'opacity-100'
         } ${
-          // The expanded sheet covers the floating map actions as it rises —
-          // but not the tab bar (z-55) above it, which is navigation rather
-          // than a map control and was unreachable while the sheet was open.
-          // The sheet's own list already reserves room for it with pb-36.
-          // The selected place card (z-60) still sits above both, so an
-          // already-open preview is not interrupted.
+          // The expanded sheet covers the floating controls and tab bar;
+          // the selected place card remains above it.
           sheetOpen || dragY !== null ? 'z-[50]' : 'z-20'
         } ${
           dragY === null
               ? `transition-[transform,opacity] duration-450 [transition-timing-function:var(--ease-drawer)] ${
-                sheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-112px)]'
+                sheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%+12px)]'
               }`
             : ''
         }`}
@@ -1256,7 +1250,7 @@ export default function MapScreen() {
           /* Invisible is not the same as gone: without this the collapsed list
              is still tabbable and still read out. */
           inert={!sheetOpen && dragY === null}
-          className={`no-scrollbar h-full overflow-y-auto px-3 pt-1 pb-[184px] transition-opacity duration-200 [transition-timing-function:var(--ease-out)] ${sheetOpen || dragY !== null ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 transition-opacity duration-200 [transition-timing-function:var(--ease-out)] ${sheetOpen || dragY !== null ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
           {visible.length === 0 && (
             <div className="mt-2 flex flex-col items-center rounded-[22px] border border-white/[0.07] bg-white/[0.03] px-5 py-8">

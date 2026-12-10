@@ -17,6 +17,7 @@
 export interface PointRow {
   x: number
   y: number
+  move?: boolean
 }
 
 export interface LineageEntryRow {

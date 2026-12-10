@@ -19,37 +19,44 @@
  * so the map fills up without anything leaking. The few words a finder writes
  * for friends are still added afterwards, on Haunt Detail.
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type CSSProperties } from 'react'
 import {
-  Camera,
   Check,
   ChevronDown,
   LockKeyhole,
   MapPin,
   Plus,
+  Pencil,
+  Share2,
   Users,
   X,
 } from 'lucide-react'
 import { useApp } from '../context/appState'
-import { PrimaryButton, primaryButtonClass, ScreenHeader, VibePill } from '../components/ui'
+import { config } from '../config'
+import samplePhoto from '../assets/memories/reservoir-steps-wide.jpg'
+import { VibePill } from '../components/ui'
 import ShareStory from '../components/ShareStory'
+import DrawnButton from '../components/DrawnButton'
+import SymbolDrawScreen from '../components/SymbolDrawScreen'
 import { inviteLabel } from '../lib/invite'
 import { stringSeed } from '../lib/seed'
 import ArrivalNoteComposer from '../components/ArrivalNoteComposer'
+import { HAUNT_SYMBOLS, HauntSymbol } from '../components/HauntSymbol'
 import { HoldToRelease } from '../components/ShroudRitual'
+import { DistortionWave } from 'distortion-waves'
 /* Leaflet, and only for the people whose browser refused a location. Most
    drops never render this, so it should not be in the first load. */
 const LocationPickerMap = lazy(() => import('../components/LocationPickerMap'))
 import { GRADIENT_SWATCHES, VIBE_TAGS } from '../domain'
-import type { Haunt, HauntDraft } from '../domain'
+import type { Haunt, HauntDraft, NormalizedPoint } from '../domain'
 import { zonePreviewTileUrl } from '../lib/geo'
 
 const MAX_PHOTOS = 3
 const MAX_VIBES = 3
 const MAX_NAME_LENGTH = 50
-const MIN_ZONE_RADIUS_M = 100
+const MIN_ZONE_RADIUS_M = 10
 const MAX_ZONE_RADIUS_M = 400
-const DEFAULT_ZONE_RADIUS_M = 200
+const DEFAULT_ZONE_RADIUS_M = 20
 
 /**
  * How long the screen stays wholly under fog before the confirmation surfaces.
@@ -80,6 +87,8 @@ function zoneTileStyle(zone: { x: number; y: number; lat?: number; lng?: number 
 export default function DropHaunt() {
   const { goBack, navigate, setTab, dropHaunt, friends, user, isBusy, location, requestLocation } = useApp()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const holdButtonRef = useRef<HTMLButtonElement>(null)
+  const [waveProgress, setWaveProgress] = useState<number | null>(null)
   const photoUrlsRef = useRef<string[]>([])
   const submittedRef = useRef(false)
   // Non-null once the drop has landed: the haunt this screen just made, and the
@@ -88,6 +97,9 @@ export default function DropHaunt() {
   const [photoUrls, setPhotoUrls] = useState<string[]>([])
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const [symbol, setSymbol] = useState(0)
+  const [customSymbol, setCustomSymbol] = useState<NormalizedPoint[]>([])
+  const [drawingSymbol, setDrawingSymbol] = useState(false)
   const [vibes, setVibes] = useState<string[]>([])
   const [arrivalNote, setArrivalNote] = useState('')
   const [arrivalNoteAudioUrl, setArrivalNoteAudioUrl] = useState<string | null>(null)
@@ -108,7 +120,7 @@ export default function DropHaunt() {
   // normal first-run flow the onboarding step has already explained the why;
   // returning users still get the browser prompt when they choose to drop.
   useEffect(() => {
-    if (!location) void requestLocation()
+    if (!location && !(import.meta.env.DEV && config.dataSource === 'mock')) void requestLocation()
   }, [location, requestLocation])
 
   useEffect(() => {
@@ -194,6 +206,7 @@ export default function DropHaunt() {
     const typedNote = arrivalNote.trim()
     const draft: HauntDraft = {
       name: name.trim(),
+      sigilPath: symbol === -1 ? customSymbol : HAUNT_SYMBOLS[symbol].path,
       vibeTags: vibes,
       bestTimeTags: [],
       // A voice note replaces a typed one rather than sitting alongside it.
@@ -234,17 +247,48 @@ export default function DropHaunt() {
   }
 
   return (
-    <div className="relative h-full">
+    <DistortionWave className="drop-wave relative h-full" type="center" source={holdButtonRef}
+      scrub={waveProgress} palette="#c8c9cc" capture={false} live={false} waveStyle={{ aberration: 0, particleCount: 4, amplitude: 16, rimStrength: 0.55, hairlineOpacity: 0.3, gatherGlow: 0.15 }}>
       <div
         ref={scrollRef}
         className="drop-screen drop-screen-notes screen-in no-scrollbar h-full overflow-y-auto pb-5"
         /* Under fog the form is still there and still scrollable, which would let
            a stray touch or a tab press wander into a screen nobody can see. */
-        inert={dropped !== null}
+        inert={dropped !== null || drawingSymbol}
+        data-dropped={dropped !== null || undefined}
       >
-        <ScreenHeader title="Leave a Haunt" serif onBack={goBackFromDrop} />
+        <header className="drop-ink-header">
+          <button type="button" className="drop-ink-back" onClick={goBackFromDrop} aria-label="back">
+            <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <path d="M20 2 C30 1 38 9 38 20 S30 38 20 38 C10 39 2 31 2 21 S9 3 20 2 Z M24 14 L17 20 L24 26 M17 20 L29 20" />
+            </svg>
+          </button>
+          <h1>Leave a haunt</h1>
+        </header>
 
         <main className="notes-compose px-4 pb-6">
+          {import.meta.env.DEV && config.dataSource === 'mock' && (
+            <button
+              type="button"
+              className="mb-4 min-h-10 w-full rounded-xl border border-white/25 text-[12px] text-white/70"
+              onClick={async () => {
+                setName('The boulevard at dusk')
+                setVibes(['quiet', 'water'])
+                setArrivalNote('Stay until the lights come on.')
+                setManualLocation({ lat: 9.3015, lng: 123.3054 })
+                if (photoUrlsRef.current.length === 0) {
+                  const response = await fetch(samplePhoto)
+                  if (response.ok) {
+                    const url = URL.createObjectURL(await response.blob())
+                    photoUrlsRef.current = [url]
+                    setPhotoUrls([url])
+                  }
+                }
+              }}
+            >
+              fill sample haunt (local only)
+            </button>
+          )}
           <section className="notes-section notes-place-section" aria-labelledby="place-heading">
             <h2 id="place-heading" className="sr-only">
               Photo and place name
@@ -258,18 +302,18 @@ export default function DropHaunt() {
               >
                 {photoUrls.length === 0 ? (
                   <span className="notes-photo-slot-skeleton" aria-hidden="true">
-                    <Camera size={17} strokeWidth={1.35} />
+                    <svg viewBox="0 0 70 90" className="notes-photo-drawing" fill="none" aria-hidden="true">
+                      <path d="M9 12 L60 10 L62 77 L8 79 Z M13 16 L57 15 L58 72 L13 74 Z" />
+                      <path d="M16 64 L28 48 L37 56 L44 47 L56 62 M42 29 a4 4 0 1 0 0 .01 M16 68 L54 67" />
+                      <path d="M15 20 L15 32 M17 24 L17 35 M53 50 L56 53 M20 72 L31 72" />
+                    </svg>
                   </span>
                 ) : (
                   <span className="notes-photo-slot-media" aria-hidden="true">
                     {photoUrls.map((url, index) => (
-                      <span
-                        key={url}
-                        className={`notes-photo-thumb notes-photo-thumb-${index + 1}`}
-                        style={{
-                          backgroundImage: `linear-gradient(to top,rgba(8,10,15,.25),transparent 64%),url(${url})`,
-                        }}
-                      />
+                      <span key={url} className={`notes-photo-thumb notes-photo-thumb-${index + 1}`}>
+                        <img src={url} alt="" />
+                      </span>
                     ))}
                   </span>
                 )}
@@ -307,7 +351,7 @@ export default function DropHaunt() {
                       onClick={() => removePhoto(url)}
                       aria-label={`remove photo ${index + 1}`}
                       className="pressable relative h-14 w-14 cursor-pointer overflow-hidden rounded-[14px] border border-white/[0.12]"
-                      style={{ backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                      style={{ backgroundImage: `url(${url})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }}
                     >
                       <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white/90 opacity-0 transition-opacity duration-200 hover:opacity-100 focus-visible:opacity-100">
                         <X size={15} strokeWidth={1.8} />
@@ -324,12 +368,16 @@ export default function DropHaunt() {
           </section>
 
           <section className="notes-section notes-main-note-section" aria-labelledby="arrival-heading">
+            <svg className="notes-note-outline" viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
+              <path vectorEffect="non-scaling-stroke" d="M9 5 C35 3 56 6 83 4 S129 6 157 4 S204 6 231 4 S283 6 309 4 S340 5 350 5 Q357 5 356 13 C355 32 358 48 356 67 S358 105 356 124 Q357 140 355 149 Q355 155 349 155 C321 154 303 157 278 155 S230 157 205 155 S159 157 132 155 S78 157 51 155 S21 157 10 155 Q4 155 5 148 C6 128 3 110 5 91 S3 55 5 36 Q3 19 5 12 Q5 6 9 5 Z" />
+              <path vectorEffect="non-scaling-stroke" d="M11 9 C37 7 62 10 93 8 M267 8 Q300 10 345 8 M10 151 Q35 149 60 153 M274 151 Q310 154 347 151" />
+            </svg>
             <div className="notes-main-note-heading">
               <div>
                 <h2 id="arrival-heading" className="notes-section-label notes-main-note-title">
-                  leave a note for whoever arrives
+                  note
                 </h2>
-                <p className="notes-main-note-subtext">optional · locked until they get there</p>
+                <p className="notes-main-note-subtext">optional · opens on arrival</p>
               </div>
               <LockKeyhole size={14} strokeWidth={1.45} aria-hidden="true" />
             </div>
@@ -352,10 +400,34 @@ export default function DropHaunt() {
             </div>
           </section>
 
+          <fieldset className="notes-section haunt-symbol-picker">
+            <legend className="notes-section-label">symbol</legend>
+            <div className="haunt-symbol-options">
+              {HAUNT_SYMBOLS.map((option, index) => (
+                <label key={option.name} className="haunt-symbol-option" data-selected={symbol === index}>
+                  <input type="radio" name="haunt-symbol" value={option.name} checked={symbol === index} onChange={() => setSymbol(index)} />
+                  <HauntSymbol path={option.path} />
+                  <span>{option.name}</span>
+                </label>
+              ))}
+              <button
+                type="button"
+                className="haunt-symbol-option"
+                data-selected={symbol === -1}
+                aria-label={customSymbol.length ? 'edit your drawn symbol' : 'draw your own symbol'}
+                aria-pressed={symbol === -1}
+                onClick={() => setDrawingSymbol(true)}
+              >
+                {customSymbol.length ? <HauntSymbol path={customSymbol} /> : <Pencil size={23} strokeWidth={1.25} aria-hidden="true" />}
+                <span>draw</span>
+              </button>
+            </div>
+          </fieldset>
+
           <section className="notes-section notes-feelings-section" aria-labelledby="feelings-heading">
             <div className="notes-section-heading">
               <h2 id="feelings-heading" className="notes-section-label">
-                feelings · optional
+                feelings
               </h2>
               <span className="notes-section-count">{vibes.length} / {MAX_VIBES}</span>
             </div>
@@ -368,18 +440,20 @@ export default function DropHaunt() {
 
           <section className="notes-section notes-zone-section" aria-labelledby="zone-heading">
             <div className="notes-zone-row">
-              <span
-                className="notes-zone-thumb"
-                style={zoneTileStyle({ ...zonePoint, lat: selectedLocation?.lat, lng: selectedLocation?.lng })}
-                aria-hidden="true"
-              >
-                <MapPin size={15} strokeWidth={1.55} />
-              </span>
+              {location && (
+                <span
+                  className="notes-zone-thumb"
+                  style={zoneTileStyle({ ...zonePoint, lat: selectedLocation?.lat, lng: selectedLocation?.lng })}
+                  aria-hidden="true"
+                >
+                  <MapPin size={15} strokeWidth={1.55} />
+                </span>
+              )}
               <span className="notes-zone-copy">
                 <span id="zone-heading" className="notes-zone-title">
-                  {location ? 'near you' : selectedLocation ? 'chosen on map' : 'choose a place'} · {radius}m zone
+                  {location ? 'near you' : selectedLocation ? 'place selected' : 'choose a place'} · {radius} m radius
                 </span>
-                <span className="notes-zone-subtext">friends see this area, not the exact spot</span>
+                <span className="notes-zone-subtext">friends see the area, not the exact spot</span>
               </span>
               <button
                 type="button"
@@ -387,14 +461,11 @@ export default function DropHaunt() {
                 aria-expanded={zoneEditing}
                 onClick={() => setZoneEditing((editing) => !editing)}
               >
-                edit
+                {zoneEditing ? 'done' : 'change'}
               </button>
             </div>
             {!location && (
               <>
-                <p className="mt-3 text-[11px] leading-[1.45] text-white/42">
-                  location is off, so put the pin down yourself — move the map, then tap where this place is.
-                </p>
                 <Suspense
                   fallback={
                     <p className="mt-3 text-[11px] text-white/34">loading the map…</p>
@@ -411,8 +482,8 @@ export default function DropHaunt() {
             {zoneEditing && (
               <div className="notes-zone-editor">
                 <div className="notes-zone-editor-heading">
-                  <span>zone radius</span>
-                  <strong>{radius}m</strong>
+                  <span>radius</span>
+                  <strong>{radius} m</strong>
                 </div>
                 <input
                   type="range"
@@ -424,8 +495,8 @@ export default function DropHaunt() {
                   onChange={(event) => setRadius(Number(event.target.value))}
                 />
                 <div className="notes-zone-editor-scale" aria-hidden="true">
-                  <span>{MIN_ZONE_RADIUS_M}m</span>
-                  <span>{MAX_ZONE_RADIUS_M}m</span>
+                  <span>{MIN_ZONE_RADIUS_M} m</span>
+                  <span>{MAX_ZONE_RADIUS_M} m</span>
                 </div>
               </div>
             )}
@@ -439,7 +510,7 @@ export default function DropHaunt() {
               onClick={() => setAskGroup((open) => !open)}
             >
               <Users size={14} strokeWidth={1.45} aria-hidden="true" />
-              <span>friends with you? found it together</span>
+              <span>found with friends</span>
               <ChevronDown
                 size={14}
                 strokeWidth={1.45}
@@ -449,7 +520,7 @@ export default function DropHaunt() {
             </button>
             {askGroup && (
               <div className="notes-group-panel">
-                <p className="notes-group-helper">choose anyone who is here with you</p>
+                <p className="notes-group-helper">choose who was there</p>
                 <div className="notes-group-list">
                   {friends.map((friend) => {
                     const selected = whosHere.includes(friend.handle)
@@ -494,13 +565,14 @@ export default function DropHaunt() {
 
           <div className="notes-action-dock">
             <HoldToRelease
+              buttonRef={holdButtonRef}
+              onProgress={setWaveProgress}
               disabled={!canSubmit || isBusy}
               onRelease={drop}
               actionLabel="hold to add the haunt"
               releasedLabel="added"
               disabledLabel={name.trim().length === 0 ? 'name the place first' : 'choose a place first'}
-              disabledSubtext="then hold to add"
-              actionAriaLabel="Press and hold the fog orb to add this haunt"
+              actionAriaLabel="Press and hold to add this haunt"
               disabledAriaLabel={
                 name.trim().length === 0
                   ? 'Name the place first to add this haunt'
@@ -510,6 +582,19 @@ export default function DropHaunt() {
           </div>
         </main>
       </div>
+      {drawingSymbol && (
+        <SymbolDrawScreen
+          initial={customSymbol}
+          onCancel={() => setDrawingSymbol(false)}
+          onSave={(points) => { setCustomSymbol(points); setSymbol(-1); setDrawingSymbol(false) }}
+        />
+      )}
+      <div className="drop-fog-blur" aria-hidden="true" style={{
+        '--fog-blur-opacity': Math.max(0, Math.min(1, ((waveProgress ?? 0) - 0.08) / 0.58)),
+      } as CSSProperties} />
+      <div className="drop-ink-cover" aria-hidden="true" style={{
+        '--cover-opacity': Math.max(0, Math.min(1, ((waveProgress ?? 0) - 0.8) / 0.2)),
+      } as CSSProperties} />
       {dropped && (
         <Aftermath
           haunt={dropped}
@@ -522,7 +607,7 @@ export default function DropHaunt() {
           onPass={() => navigate({ name: 'pass', hauntId: dropped.id }, { replace: true })}
         />
       )}
-    </div>
+    </DistortionWave>
   )
 }
 
@@ -566,13 +651,9 @@ function Aftermath({
         >
           <span className="notes-photo-slot-media" aria-hidden="true">
             {photos.map((url, index) => (
-              <span
-                key={url}
-                className={`notes-photo-thumb notes-photo-thumb-${index + 1}`}
-                style={{
-                  backgroundImage: `linear-gradient(to top,rgba(8,10,15,.25),transparent 64%),url(${url})`,
-                }}
-              />
+              <span key={url} className={`notes-photo-thumb notes-photo-thumb-${index + 1}`}>
+                <img src={url} alt="" />
+              </span>
             ))}
           </span>
         </div>
@@ -586,21 +667,36 @@ function Aftermath({
         left in the fog
       </h1>
       <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
-        <span className="text-ink">{haunt.name}</span> is resting where you stood.
-        Friends see its name inside a {haunt.zone.radiusM}m zone; everyone else
-        just sees the fog.
+        <span className="text-ink">{haunt.name}</span> is here.
+        Friends see its name in a {haunt.zone.radiusM} m area. Others see fog.
       </p>
       {haunt.arrivalNoteKind && (
         <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
-          your note stays sealed until someone gets there
+          your note opens on arrival
         </p>
       )}
 
-      <div className="mt-9 flex w-full flex-col gap-2">
-        {canPass && <PrimaryButton onClick={onPass}>pass it on</PrimaryButton>}
-        <PrimaryButton variant={canPass ? 'green-outline' : 'solid'} onClick={onOpen}>
-          open it
-        </PrimaryButton>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="pressable mt-3 min-h-11 px-3 text-[13px] text-ink-2 underline decoration-white/30 underline-offset-4 hover:text-ink"
+      >
+        see haunt ↗
+      </button>
+      {canPass && (
+        <div className="mt-5 w-full">
+          <DrawnButton onClick={onPass}>pass it on</DrawnButton>
+          <p className="mt-2 text-[12px] text-ink-3">or pass it on later</p>
+        </div>
+      )}
+      <div className="mt-4 flex items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={onMap}
+          className="pressable min-h-11 cursor-pointer px-2 text-[13px] text-ink-3 transition-colors duration-200 hover:text-ink-2"
+        >
+          back to the map
+        </button>
         <ShareStory
           card={{
             title: haunt.name,
@@ -611,21 +707,15 @@ function Aftermath({
             seed: stringSeed(haunt.id),
           }}
           name={`haunt-${haunt.id.slice(0, 8)}`}
-          className={primaryButtonClass('ghost')}
+          className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/30 px-3 text-[12px] text-ink-2 transition-colors hover:border-white/60 hover:text-ink disabled:opacity-50"
         >
-          share to a story
+          <Share2 size={13} strokeWidth={1.5} aria-hidden="true" />
+          share story
         </ShareStory>
       </div>
-      <button
-        type="button"
-        onClick={onMap}
-        className="pressable mt-4 cursor-pointer text-[13px] text-ink-3 transition-colors duration-200 hover:text-ink-2"
-      >
-        back to the map
-      </button>
       {!canPass && (
         <p className="mt-5 text-[11px] leading-relaxed text-ink-3">
-          you can pass it on once there is someone to pass it to
+          you can pass it on when you have friends here
         </p>
       )}
     </div>

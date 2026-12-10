@@ -6,7 +6,7 @@
  * so a stack models it honestly and skips the dependency.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Map as MapIcon, User, X } from 'lucide-react'
+import { List, Map as MapIcon, User, X } from 'lucide-react'
 import AppProvider from './context/AppProvider'
 import { useApp } from './context/appState'
 import Onboarding from './screens/Onboarding'
@@ -35,18 +35,18 @@ function ScreenFallback() {
   return <div className="h-full w-full bg-black" aria-hidden="true" />
 }
 
-function TabBar() {
+function TabBar({ openNearby, closeNearby }: { openNearby: () => void; closeNearby: () => void }) {
   const { tab, setTab, screen } = useApp()
   if (screen.name !== 'map' && screen.name !== 'profile') return null
   return (
     <nav
-      className={`app-tab-surface pointer-events-none absolute left-1/2 z-[55] -translate-x-1/2 rounded-full p-1.5 ${screen.name === 'map' ? 'bottom-[126px]' : 'bottom-5'}`}
+      className={`app-tab-surface pointer-events-none absolute left-1/2 z-[55] -translate-x-1/2 rounded-full p-1.5 bottom-5`}
       aria-label="primary navigation"
     >
       <div className="pointer-events-auto flex items-center gap-1">
         <button
           type="button"
-          onClick={() => setTab('map')}
+          onClick={() => { closeNearby(); setTab('map') }}
           aria-current={tab === 'map' ? 'page' : undefined}
           title="Map"
           className={`app-tab-floater-item pressable ${tab === 'map' ? 'is-active' : ''}`}
@@ -56,7 +56,17 @@ function TabBar() {
         </button>
         <button
           type="button"
-          onClick={() => setTab('profile')}
+          onClick={() => { setTab('map'); openNearby() }}
+          aria-label="Nearby places"
+          aria-controls={screen.name === 'map' ? 'nearby-haunts' : undefined}
+          title="Nearby places"
+          className="app-tab-floater-item pressable"
+        >
+          <List size={18} strokeWidth={1.45} />
+        </button>
+        <button
+          type="button"
+          onClick={() => { closeNearby(); setTab('profile') }}
           aria-current={tab === 'profile' ? 'page' : undefined}
           title="Profile"
           className={`app-tab-floater-item pressable ${tab === 'profile' ? 'is-active' : ''}`}
@@ -144,7 +154,7 @@ function ErrorToast() {
       role="alert"
       /* Sits at the bottom, above the home indicator: the top of the frame is
          already busy with the map's controls and the missed-visit prompt. */
-      className={`glass-panel ${leaving ? 'banner-out' : 'banner-in'} absolute inset-x-4 bottom-6 z-[60] flex items-center gap-3 rounded-[22px] px-4 py-3`}
+      className={`ink-notice glass-panel ${leaving ? 'banner-out' : 'banner-in'} absolute inset-x-4 bottom-6 z-[60] flex items-center gap-3 rounded-[22px] px-4 py-3`}
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget && event.animationName === 'banner-out') finish()
       }}
@@ -204,11 +214,11 @@ function SignInPreviewScreen() {
   )
 }
 
-function Router() {
+function Router({ sheetOpen, setSheetOpen, pendingNearby, showPendingNearby }: { sheetOpen: boolean; setSheetOpen: React.Dispatch<React.SetStateAction<boolean>>; pendingNearby: boolean; showPendingNearby: () => void }) {
   const { screen } = useApp()
   switch (screen.name) {
     case 'map':
-      return <MapScreen />
+      return <MapScreen sheetOpen={sheetOpen} setSheetOpen={setSheetOpen} pendingNearby={pendingNearby} showPendingNearby={showPendingNearby} />
     case 'profile':
       return <Profile variant="own" />
     case 'friend':
@@ -235,7 +245,25 @@ function Router() {
 }
 
 function Shell() {
-  const { onboarded, needsCredentials } = useApp()
+  const { onboarded, needsCredentials, tab } = useApp()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [pendingNearby, setPendingNearby] = useState(false)
+  const showPendingNearby = useCallback(() => {
+    setPendingNearby(false)
+    setSheetOpen(true)
+  }, [])
+  const closeNearby = useCallback(() => {
+    setPendingNearby(false)
+    setSheetOpen(false)
+  }, [])
+  const openNearby = () => {
+    if (tab === 'profile') {
+      setSheetOpen(false)
+      setPendingNearby(true)
+    } else {
+      setSheetOpen(true)
+    }
+  }
   return (
     <PhoneFrame>
         {needsCredentials ? (
@@ -245,11 +273,13 @@ function Shell() {
         ) : (
           <>
             <div className="relative flex-1 overflow-hidden">
-              <Suspense fallback={<ScreenFallback />}>
-                <Router />
-              </Suspense>
+              <div key={tab} className="tab-soft-entry h-full">
+                <Suspense fallback={<ScreenFallback />}>
+                  <Router sheetOpen={sheetOpen} setSheetOpen={setSheetOpen} pendingNearby={pendingNearby} showPendingNearby={showPendingNearby} />
+                </Suspense>
+              </div>
             </div>
-            <TabBar />
+            <TabBar openNearby={openNearby} closeNearby={closeNearby} />
             <span className="pointer-events-none absolute bottom-1.5 left-1/2 z-50 h-1 w-28 -translate-x-1/2 rounded-full bg-white/75" />
           </>
         )}

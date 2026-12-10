@@ -8,7 +8,6 @@
  * own file rather than another export here.
  */
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
-import { ArrowLeft } from 'lucide-react'
 import type { Haunt, LineageRole } from '../domain'
 import { zonePreviewTileUrl } from '../lib/geo'
 import { stringSeed } from '../lib/seed'
@@ -161,7 +160,7 @@ export function Avatar({
   const letter = handle.replace('@', '').charAt(0).toUpperCase() || '?'
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-full font-medium"
+      className="ink-avatar flex shrink-0 items-center justify-center rounded-full font-medium"
       role="img"
       aria-label={role === 'anon' ? 'anonymous person' : handle}
       style={{
@@ -191,7 +190,7 @@ export function ScreenHeader({
   right?: ReactNode
 }) {
   return (
-    <header className="glass-header sticky top-0 z-30 flex min-h-16 items-center gap-3 px-5 py-3">
+    <header className="glass-header ink-screen-header sticky top-0 z-30 flex min-h-16 items-center gap-3 px-5 py-3">
       {onBack && (
         <button
           type="button"
@@ -199,7 +198,7 @@ export function ScreenHeader({
           className="glass-control pressable flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-ink shadow-sm transition-colors duration-200 hover:bg-white/[0.1]"
           aria-label="back"
         >
-          <ArrowLeft size={17} strokeWidth={1.5} />
+          <svg viewBox="0 0 40 40" className="ink-back-drawing" fill="none" aria-hidden="true"><path d="M20 2 C30 1 38 9 38 20 S30 38 20 38 C10 39 2 31 2 21 S9 3 20 2 Z M24 14 L17 20 L24 26 M17 20 L29 20" /></svg>
         </button>
       )}
       {title && (
@@ -237,7 +236,7 @@ export function primaryButtonClass(variant: ButtonVariant = 'solid', disabled = 
       : variant === 'green-outline'
         ? 'pressable cursor-pointer border-white/[0.16] bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-2xl hover:bg-white/[0.13]'
         : 'pressable cursor-pointer border-transparent bg-transparent text-ink-2 hover:text-white'
-  return `${base} ${look}`
+  return `ink-action ink-action--${variant} ${base} ${look}`
 }
 
 export function PrimaryButton({

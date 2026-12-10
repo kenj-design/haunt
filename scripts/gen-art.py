@@ -1067,11 +1067,13 @@ def drawing_fogmap():
                (cx + 13, cy - 15, 16), (cx - 26, cy - 8, 12), (cx + 30, cy - 9, 12), (cx + 2, cy + 20, 15),
                (cx - 16, cy + 21, 11), (cx + 20, cy + 20, 11)]
     clouds = [D.rough(blob(x, y, r, 6, rng, 48, 0.16), 0.7) for x, y, r in billows]
+    D.open_group('class="ink-map-fog"')
     for i, c in enumerate(clouds):
         D.mass([c], 1300 + i * 40, 0.9, op=0.96)
     for i, c in enumerate(clouds):
         D.dots(stipple_lit([c], 110, rng, light=SHADOW, floor=0.02, power=1.8, rmin=0.2, rmax=0.5), 1800 + i * 15)
     draw_curls(D, curls(clouds, 22, rng), 1850, w=0.6, op=0.65, color=BLACK)
+    D.close_group()
     D.dots(stipple([ellipse(cx, cy, 58, 52, 60), ellipse(cx, cy, 44, 40, 60)], 380, rng, 0.2, 0.5), 1500,
            op=0.75, color=LINE)
     # the ring: how far it reaches, drawn last
@@ -1080,6 +1082,7 @@ def drawing_fogmap():
     for i, (y, x0, x1) in enumerate([(cy - 26, 56, 150), (cy + 2, 40, 162), (cy + 30, 60, 146)]):
         D.fog(wave(x0, x1, y, 1.0, 30 + i * 4, i * 0.9), 2100 + i * 90, w=1.0, op=0.5)
     return D
+
 
 def _plate_outline(x0, y0, x1, y1, notch, tab):
     """A nameplate's edge: concave notches at the corners, round tabs at each
@@ -1292,6 +1295,11 @@ def drawing_wall():
     summer, and the ghosts of you still sitting on it, in outline."""
     D = Drawing("ink", seed=401)
     rng = D.rng
+    # A few distant stars flicker independently above the friends.
+    for i, (x, y, r) in enumerate(((24, 28, .7), (48, 15, .9), (74, 33, .65),
+                                    (99, 18, .8), (126, 30, .7), (141, 11, .6))):
+        D.emit("over", f'<circle class="ink-star" style="--star-delay:-{i * 620}ms" '
+               f'cx="{x}" cy="{y}" r="{r}" fill="#f2f2f4"/>')
     draw_ground(D, 80, 131, 60, 7, 135.5, 68, 0, 1300)
     cap = D.rough([(18, 97), (134, 97), (135, 102.5), (17, 102.5)], 0.2)
     face = D.rough(rect(22, 102.5, 130, 129), 0.25)
@@ -1608,18 +1616,18 @@ def drawing_bus_stop():
     D.fog(wave(40, 150, 92, 0.7, 36, 0.4), 1800, w=0.75, op=0.24)
     # high up, a plane going the same way you are: small, its light blinking,
     # drawing a thin trail behind it as it slowly crosses
-    body = "M0 0 L9 -0.6 L11.5 0 L9 0.8 L0 1.1 Z"
-    wing = "M4.2 0.3 L7.2 -4.2 L8.4 -4.2 L7 0.4 Z M4.6 0.7 L6.4 3.6 L7.4 3.6 L6.6 0.8 Z"
-    tail = "M0.4 0.2 L-0.6 -2.6 L0.6 -2.6 L1.6 0.1 Z"
+    body = "M0 0 Q1 -1 3 -1 L14 -0.7 L15 0 L14 0.7 L3 1 Q1 1 0 0 Z"
+    wing = "M6 -0.7 L9 -4.2 L10.6 -4.2 L9 -0.5 Z M6 0.7 L9 4.2 L10.6 4.2 L9 0.5 Z"
+    tail = "M12 -0.6 L13.8 -2.4 L15 -2.4 L14.3 0 L15 2.4 L13.8 2.4 L12 0.6 Z"
     D.raw(
         f'<g transform="translate(26 26) rotate(-7)">'
         f'<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;-14 -1.5" dur="26s" '
         f'begin="1.8s" fill="freeze"/>'
-        f'<path class="ink-trace" style="--d:1500ms;--dur:900ms" pathLength="1" d="M12 0.3 L60 0.3" fill="none" '
+        f'<path class="ink-trace" style="--d:1500ms;--dur:900ms" pathLength="1" d="M19 0.3 L38 0.3" fill="none" '
         f'stroke="{LINE}" stroke-width="0.5" stroke-dasharray="3 2" opacity=".45"/>'
         f'<g class="ink-soak" style="--d:1500ms"><path d="{body} {wing} {tail}" fill="{grey(LIT)}" stroke="{LINE}" '
         f'stroke-width="0.35" stroke-linejoin="round"/>'
-        f'<circle cx="8" cy="-4" r="0.55" fill="{LINE}" opacity="0">'
+        f'<circle cx="9.5" cy="-4" r="0.55" fill="{LINE}" opacity="0">'
         f'<animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.08;0.2;1" dur="1.6s" begin="2s" '
         f'repeatCount="indefinite"/></circle></g></g>', "over")
     return D
@@ -1685,13 +1693,105 @@ def add_boil(svg, name):
     rng = random.Random(name)
 
     def one(m):
-        amp = 0.26
+        amp = 0.65 if name == "passed-note" else 0.26
         bx = rng.uniform(-amp, amp)
         by = rng.uniform(-amp, amp)
         bp = rng.choice((420, 480, 540, 600))
         return f'{m.group(1)}{m.group(2)};--bx:{f(bx)};--by:{f(by)};--bp:{bp}ms"'
 
     return re.sub(r'(class="ink-(?:trace|soak|shiver)" style=")([^"]*)"', one, svg)
+
+
+
+def drawing_boulevard():
+    """A waterfront promenade inspired by Dumaguete's Rizal Boulevard."""
+    D = Drawing("ink", seed=427)
+    rng = D.rng
+    # A shooting star crosses the open sky above the water.
+    D.emit("over", '<g class="ink-shooting-star" fill="none" stroke="#f2f2f4" stroke-linecap="round">'
+           '<path d="M94 23 L109 16 M99 23 L107 19" stroke-width="1.1"/>'
+           '<circle cx="94" cy="23" r="1.4" fill="#f2f2f4" stroke="none"/></g>')
+    # Sea and promenade converge toward the far end of the boulevard.
+    D.cut(ripples([((8, 79), (152, 79)), ((12, 85), (72, 85)),
+                   ((17, 91), (62, 91)), ((7, 99), (48, 99))], rng,
+                  run=(5, 20), gap=(2, 5)), 100, 500, w=0.9, color=LINE)
+    for i, points in enumerate([[(9, 140), (112, 83), (153, 83)],
+                                [(25, 145), (115, 88), (154, 88)],
+                                [(58, 147), (121, 93), (155, 93)]]):
+        D.contour(points, 200 + i * 100, dur=700, w=1.4, closed=False)
+    # A row of globe lamps recedes along the seawall.
+    for i, (x, y, scale) in enumerate([(34, 125, 1), (69, 106, .7), (92, 94, .48), (108, 85, .31)]):
+        top = y - 43 * scale
+        D.contour([(x-3*scale, y), (x+3*scale, y)], 450+i*100, w=1.5*scale, closed=False)
+        D.contour([(x, y), (x, top+6*scale)], 450+i*100, dur=500, w=2*scale, closed=False)
+        D.contour(ellipse(x, top, 4.5*scale, 5*scale, 20), 550+i*100, dur=400, w=1.2*scale)
+        D.mass([ellipse(x, top, 3*scale, 3.5*scale, 18)], 900+i*100, LIT)
+    D.cut([((125, 74), (151, 74)), ((128, 70), (146, 70)),
+           ((13, 108), (29, 108)), ((17, 113), (25, 113))], 800, 300, w=.7, op=.65, color=LINE)
+    return D
+
+
+def drawing_welcome():
+    """A mother and child facing us, waving hello together."""
+    D = Drawing("ink", seed=431)
+    def line(points, delay, width=1.7):
+        faint(D, points, delay, w=width, amt=.06)
+    # Mother: hair, face, shoulders and a raised hand.
+    faint_shape(D, ellipse(62, 39, 11, 13, 28), 500)
+    line([(51, 40), (50, 34), (53, 27), (60, 24), (67, 26), (72, 32), (73, 42)], 570)
+    line([(52, 35), (57, 31), (65, 31), (71, 35)], 640, 1.2)
+    line([(57, 40), (58, 40)], 700, 1.4)
+    line([(66, 40), (67, 40)], 700, 1.4)
+    line([(58, 46), (62, 48), (66, 46)], 750, 1.2)
+    line([(53, 51), (44, 56), (39, 68), (35, 105), (34, 139)], 720)
+    line([(70, 51), (79, 57), (84, 69)], 760)
+    line([(45, 59), (35, 64), (27, 55), (22, 46)], 800)
+    line([(38, 69), (29, 70), (20, 59), (17, 49)], 850)
+    line([(17, 49), (15, 42), (15, 34), (17, 33), (19, 41), (19, 30), (21, 29), (22, 40), (23, 30), (25, 31), (25, 42), (27, 35), (29, 36), (28, 45), (22, 49)], 900, 1.3)
+    # Child close beside her, smaller, with a hand raised toward the viewer.
+    faint_shape(D, ellipse(99, 67, 9, 10, 24), 650)
+    line([(90, 65), (91, 59), (96, 56), (102, 57), (108, 63)], 700, 1.5)
+    line([(95, 68), (96, 68)], 760, 1.2)
+    line([(102, 68), (103, 68)], 760, 1.2)
+    line([(96, 73), (99, 75), (102, 73)], 800, 1.1)
+    line([(91, 77), (83, 83), (80, 105), (79, 139)], 850)
+    line([(107, 77), (115, 83), (118, 106), (120, 139)], 900)
+    line([(110, 82), (120, 79), (127, 68)], 950)
+    line([(115, 91), (126, 87), (133, 74)], 1000)
+    line([(127, 68), (127, 62), (128, 56), (130, 56), (130, 63), (132, 54), (134, 55), (133, 64), (136, 57), (138, 58), (136, 67), (134, 73), (133, 74)], 1050, 1.2)
+    # Her other arm rests around the child.
+    line([(77, 60), (83, 73), (91, 80)], 1050, 1.5)
+    line([(73, 67), (78, 80), (86, 85)], 1100, 1.5)
+    return D
+
+
+def drawing_passed_note():
+    """Two hands passing a small folded note from one person to another."""
+    D = Drawing("ink", seed=433)
+    # The note is the bright center of the exchange.
+    note = D.rough([(76, 36), (124, 36), (124, 70), (76, 70)], 0.18)
+    D.mass([note], 700, LIGHT)
+    D.contour(note, 250, dur=650, w=1.4)
+    D.contour([(77, 38), (100, 55), (123, 38)], 650, dur=500, w=1.1, closed=False, color=BLACK)
+    D.contour([(77, 69), (92, 56)], 800, dur=300, w=.8, closed=False, color=BLACK)
+    D.contour([(123, 69), (108, 56)], 850, dur=300, w=.8, closed=False, color=BLACK)
+    # Palms face upward, with separated fingertips reaching beneath the note.
+    # Mirrored curves make the wrists, thumbs, palms and fingers readable at phone size.
+    for i, transform in enumerate(("", ' transform="translate(200 0) scale(-1 1)"')):
+        D.emit("line", f'<g{transform} fill="none" stroke="#f2f2f4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
+               f'<path class="ink-shiver" style="--d:{1150 + i * 90}ms" d="M12 62 C24 62 34 63 43 66 C47 64 49 60 51 57 '
+               'C52 55 55 55 56 57 C57 60 55 65 53 68 '
+               'C57 70 61 71 66 72 L75 72 C79 72 81 74 80 76 C79 78 76 78 73 78 L58 78 '
+               'L75 79 C78 79 79 81 77 83 C76 84 73 84 70 84 L56 83 '
+               'L70 85 C73 85 74 87 72 89 C70 90 67 90 64 90 L53 88 '
+               'L62 91 C65 92 65 94 63 95 C61 96 58 95 55 94 '
+               'L40 89 C34 87 29 82 24 80 L12 79"/>'
+               f'<path class="ink-shiver" style="--d:{1200 + i * 90}ms" d="M12 59 L12 82 M17 60 L17 81" stroke-width="1" opacity=".7"/>'
+               '</g>')
+    # A few quiet marks suggest the note has travelled between them.
+    D.cut([((53, 44), (62, 44)), ((138, 44), (147, 44)),
+           ((61, 37), (66, 39)), ((134, 39), (139, 37))], 1000, 300, w=.7, op=.7, color=LINE)
+    return D
 
 
 DRAWINGS = {
@@ -1706,10 +1806,13 @@ DRAWINGS = {
     "jetty": (drawing_jetty, "0 40 200 120", "A jetty into the fog, a note pinned to its last post."),
     "fogmap": (drawing_fogmap, "0 0 200 190", "A town at night from above, one part of it lost in fog inside a dashed ring."),
     "nameplate": (drawing_nameplate, "0 0 200 84", "A blank nameplate, waiting for a name."),
+    "passed-note": (drawing_passed_note, "0 0 200 120", "Two hands passing a folded note."),
     "cottages": (drawing_cottages, "0 0 200 120", "A cottage on each of two hills."),
     "doorway": (drawing_doorway, "0 0 170 190", "A door in the rock, standing open."),
     "wall": (drawing_wall, "0 0 160 150", "The low wall you sat on all summer, and your outline still on it."),
     "window-light": (drawing_window_light, "0 0 160 150", "A house at night, one window still lit."),
+    "boulevard": (drawing_boulevard, "0 0 160 150", "A line of lamps along the waterfront promenade."),
+    "welcome": (drawing_welcome, "0 0 160 150", "A mother and child waving hello."),
     "beach": (drawing_beach, "0 0 160 150", "A palm leaning over the sand, a banca pulled up, the moon on the sea."),
     "shopfront": (drawing_shopfront, "0 0 160 150", "Two people hugging in the shop, the shelves around them."),
     "bus-stop": (drawing_bus_stop, "0 0 160 150", "A suitcase by the bench at the bus stop, lights in the fog."),
@@ -1903,7 +2006,6 @@ def main():
             + wordmark("splash", MARK_START, pace=MARK_PACE).render() + ghost_svg + '</svg>'
             + f'<svg class="boot-splash-mark-still" viewBox="{MARK_VIEWBOX}" aria-hidden="true" focusable="false">'
             + wordmark("mark").render() + '</svg></p>\n'
-            + '  <p class="boot-splash-tagline" data-splash-status>a private map of real places</p>\n'
             + "</div>\n")
     (ROOT / "src" / "splash" / "splash.html").write_text(html)
     sizes = {p.name: p.stat().st_size for p in sorted(DRAWN.glob("*.svg"))}

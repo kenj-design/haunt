@@ -11,6 +11,8 @@
 export interface NormalizedPoint {
   x: number
   y: number
+  /** Starts a new stroke when drawing a multi-stroke symbol. */
+  move?: boolean
 }
 
 /** The viewer's own relationship to a haunt, not a property of the haunt. */
@@ -171,6 +173,7 @@ export function isHauntActive(haunt: Haunt, now = Date.now()): boolean {
  * a draft rather than a finished record.
  */
 export interface HauntDraft {
+  sigilPath?: NormalizedPoint[]
   name: string
   vibeTags: string[]
   bestTimeTags: string[]
@@ -228,6 +231,7 @@ export function newHauntFromDraft(
     retired: false,
     zone: draft.zone,
     shroudTemperament: 0,
+    sigilPath: draft.sigilPath,
     photoGradient: draft.photoGradient,
     photoUrls: draft.photoUrls,
     visitorCount: 1,
