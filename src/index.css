@@ -45,6 +45,10 @@ body {
 
 body {
   margin: 0;
+  /* A place can be named with one fifty-letter word, and on a phone that runs
+     off the side and lets the whole screen drag sideways. This breaks a word
+     only when it cannot fit on a line at all; everything else wraps as before. */
+  overflow-wrap: break-word;
 }
 
 .font-serif {
@@ -2840,6 +2844,9 @@ audio {
    on a card over it: scrim enough to hold white text, thin enough that the fog
    keeps moving behind the words. */
 .drop-aftermath {
+  /* Its lines are centred flex items, which size to their longest word: a
+     fifty-letter place name has to be allowed to break for them to fit. */
+  overflow-wrap: anywhere;
   background: radial-gradient(
     circle at 50% 42%,
     rgba(7, 9, 14, 0.42),
