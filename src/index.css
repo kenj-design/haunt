@@ -3493,6 +3493,23 @@ input[type="range"] {
   animation: ink-light-breathe 5.5s ease-in-out calc(var(--d, 0ms) + 900ms) infinite;
 }
 
+/* A drawing that closes in once it is drawn (the carved tree): the whole
+   picture scales up about one point, inside a frame that clips it. */
+.ink-zoom {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: ink-zoom var(--dur, 1800ms) cubic-bezier(0.45, 0, 0.2, 1) var(--d, 0ms) both;
+}
+
+@keyframes ink-zoom {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(var(--zx), var(--zy)) scale(var(--zs));
+  }
+}
+
 @keyframes ink-light-on {
   from {
     opacity: 0;
@@ -3517,6 +3534,7 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ink-zoom,
   .ink-light-on,
   .ink-light-breathe {
     animation: none;

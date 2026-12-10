@@ -209,12 +209,12 @@ and the mapping lives in `src/lib/art.ts`.
 
 | File | Slot | Appears |
 | --- | --- | --- |
-| `wall.svg` | `ghostWall` | Prologue 1 — the wall you sat on all summer, you still on it in broken outline |
+| `wall.svg` | `ghostWall` | Prologue 1 — the wall you all sat on every summer, four friends still on it in broken outline |
 | `window-light.svg` | `ghostWindow` | Prologue 2 — a light on in her window |
 | `beach.svg` | `ghostBeach` | Prologue 3 — the beach after school: a palm, a banca, the moon on the sea |
 | `shopfront.svg` | `ghostShop` | Prologue 4 — two people hugging, in broken outline, among the shop shelves |
-| `bus-stop.svg` | `ghostLeaving` | Prologue 5 — a suitcase at the bus stop, lights in the fog |
-| `carved-tree.svg` | `ghostMark` | Prologue 6 — a heart carved in an old tree |
+| `bus-stop.svg` | `ghostLeaving` | Prologue 5 — a suitcase at the bus stop, lights in the fog, a plane going the same way |
+| `carved-tree.svg` | `ghostMark` | Prologue 6 — an old tree; the view closes in on the trunk and a heart is carved while you watch |
 | `jetty.svg` | `onboardOpen`, `signIn` | Onboarding 1 — save a place; and sign-in: a jetty into the fog, a note on its last post |
 | `fogmap.svg` | `onboardPassed` | Onboarding 2 — nobody gets the exact spot |
 | `zone.svg` | `zone` | Onboarding 3 — location: a pin in its zone |

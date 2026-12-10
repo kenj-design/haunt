@@ -1244,8 +1244,8 @@ def faint_shape(D, pts, d, color=LINE, amt=0.12):
 
 
 def drawing_wall():
-    """Every town you've lived in is haunted: the low wall you sat on all
-    summer, and the ghost of you still sitting on it, in outline."""
+    """Every town you've lived in is haunted: the low wall you all sat on all
+    summer, and the ghosts of you still sitting on it, in outline."""
     D = Drawing("ink", seed=401)
     rng = D.rng
     draw_ground(D, 80, 131, 60, 7, 135.5, 68, 0, 1300)
@@ -1277,24 +1277,53 @@ def drawing_wall():
             bx = x + rng.uniform(-1.5, 1.5)
             tufts.append(((bx, 129.5), (bx + rng.uniform(-1.2, 1.2), 129.5 - rng.uniform(2.5, 4.5))))
     D.cut(tufts, 1350, 200, w=0.7, color=LINE)
-    # you, still sitting there, in brush line: a bob, a big solid jacket,
-    # hands on the coping, legs hanging over the front
-    cx, t0 = 66, 1400
-    face = ellipse(cx, 72, 5.6, 6.4, 24)
-    faint(D, face, t0, w=1.3, closed=True)
-    faint_shape(D, [(cx - 6.6, 77)] + arc(cx, 71.5, 6.8, 180, 360, 16) + [(cx + 6.6, 77), (cx + 5.6, 77.5),
-              (cx + 5.2, 71.5), (cx + 1, 70.2), (cx - 5.2, 71.5), (cx - 5.6, 77.5)], t0 + 120)
-    jacket = [(cx - 3, 78.6), (cx - 9.5, 80.5), (cx - 12.5, 87), (cx - 14.5, 96.6), (cx + 14.5, 96.6),
-              (cx + 12.5, 87), (cx + 9.5, 80.5), (cx + 3, 78.6)]
-    faint(D, jacket, t0 + 240, w=1.4, closed=True, dur=520)
-    faint_shape(D, jacket, t0 + 560)
-    for side in (-1, 1):                                    # hands on the ledge
-        faint(D, [(cx + side * 14.5, 96.4), (cx + side * 18, 96.8)], t0 + 600, w=1.5)
-    # legs over the face of the wall, in dark brush, shoes at the end
-    for x in (cx - 5, cx + 1.5):
-        leg = [(x, 101), (x + 3.6, 101), (x + 3.4, 116), (x - 0.2, 116)]
-        faint_shape(D, leg, t0 + 650, color=BLACK)
-        faint_shape(D, [(x - 0.8, 116), (x + 3.8, 116), (x + 5.8, 119.6), (x - 0.8, 119.8)], t0 + 720, color=BLACK)
+    # all of you, still sitting there in broken outline, legs over the front:
+    # tall and small, long hair and short, one in a cap, leaning on each other
+    def sitter(cx, sc, hair, tilt, t, build=1.0):
+        seat = 97.0
+
+        def at(pts):                                   # lean the whole figure about the seat
+            c, sn = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+            return [(cx + (x - cx) * c - (y - seat) * sn, seat + (x - cx) * sn + (y - seat) * c) for x, y in pts]
+
+        r = 5.4 * sc
+        neck = seat - 17 * sc
+        hy = neck - r * 1.05
+        sh = 8.5 * sc * build                           # half the shoulders
+        hip = 10.5 * sc * build
+        faint(D, at(ellipse(cx, hy, r, r * 1.12, 24)), t, w=1.3, closed=True)
+        if hair == "long":                              # parted on top, down past the shoulders
+            faint(D, at(arc(cx, hy, r * 1.25, 190, 350, 14)), t + 100, w=1.3)
+            faint(D, at([(cx - r * 1.2, hy - 1), (cx - r * 1.35, hy + 6 * sc), (cx - r * 1.2, neck + 6 * sc)]), t + 140, w=1.3)
+            faint(D, at([(cx + r * 1.2, hy - 1), (cx + r * 1.35, hy + 6 * sc), (cx + r * 1.2, neck + 6 * sc)]), t + 160, w=1.3)
+        elif hair == "bun":                             # pulled back, a bun on top
+            faint(D, at(ellipse(cx + r * 0.3, hy - r * 1.45, r * 0.5, r * 0.45, 14)), t + 100, w=1.2, closed=True)
+            faint(D, at(arc(cx, hy + 0.6, r * 0.95, 200, 340, 10)), t + 140, w=1.1)
+        elif hair == "short":                           # a short crop, a little messy at the front
+            faint(D, at(arc(cx, hy, r * 1.08, 175, 365, 14)), t + 100, w=1.3)
+            faint(D, at([(cx - r * 0.6, hy - r * 0.95), (cx - r * 0.1, hy - r * 0.45), (cx + r * 0.4, hy - r * 0.9)]), t + 140, w=1.1)
+        elif hair == "cap":                             # a cap, brim to one side
+            faint(D, at(arc(cx, hy - 0.6, r * 1.05, 180, 360, 14) + [(cx - r * 1.05, hy - 0.6)]), t + 100, w=1.3, closed=True)
+            faint(D, at([(cx + r * 0.9, hy - 0.4), (cx + r * 1.9, hy + 0.2)]), t + 140, w=1.3)
+        # shoulders and body, settling on the ledge
+        faint(D, at([(cx - 1.5 * sc, neck), (cx - sh, neck + 2.2 * sc), (cx - hip + 1, seat - 7 * sc), (cx - hip, seat)]), t + 200, w=1.4)
+        faint(D, at([(cx + 1.5 * sc, neck), (cx + sh, neck + 2.2 * sc), (cx + hip - 1, seat - 7 * sc), (cx + hip, seat)]), t + 220, w=1.4)
+        # hands on the ledge either side
+        for side in (-1, 1):
+            faint(D, at([(cx + side * hip, seat - 0.4), (cx + side * (hip + 3), seat)]), t + 300, w=1.3)
+        # legs over the front, shorter for the small ones, swinging a little apart
+        knee = seat + 5
+        for k, dx in enumerate((-3.2 * sc, 1.4 * sc)):
+            x = cx + dx + rng.uniform(-0.6, 0.6)
+            foot = knee + 12 * sc + rng.uniform(-1, 1)
+            faint(D, [(x, knee), (x + rng.uniform(-0.8, 0.8), foot)], t + 360 + k * 40, w=1.3, color=BLACK)
+            faint(D, [(x - 0.6, foot + 0.4), (x + 3.2, foot + 0.6)], t + 420 + k * 40, w=1.3, color=BLACK)
+
+    t0 = 1400
+    sitter(36, 0.95, "long", 5, t0)
+    sitter(59, 1.14, "short", -2, t0 + 150, build=1.12)
+    sitter(85, 0.82, "bun", -4, t0 + 300, build=0.9)
+    sitter(110, 1.02, "cap", 3, t0 + 450, build=1.05)
     D.fog(wave(8, 150, 121, 0.9, 38), 1500, w=1.05, op=0.45)
     D.fog(wave(20, 146, 126, 0.8, 42, 1.4), 1580, w=0.8, op=0.34)
     D.fog(wave(40, 140, 84, 0.7, 36, 0.4), 1700, w=0.75, op=0.24)
@@ -1434,8 +1463,8 @@ def drawing_shopfront():
     D = Drawing("ink", seed=421)
     rng = D.rng
     # the two of them, as one shape the shelves keep clear of
-    keep = [(30, 150), (34, 84), (42, 70), (51, 64), (50, 40), (58, 30), (72, 30), (78, 38), (84, 44), (94, 38),
-            (108, 42), (112, 56), (114, 68), (126, 76), (132, 92), (134, 150)]
+    keep = [(26, 150), (30, 92), (36, 68), (47, 54), (45, 32), (52, 22), (64, 26), (72, 36), (84, 36), (98, 36),
+            (106, 46), (108, 58), (120, 68), (131, 90), (134, 150)]
     # the shelves: rows of goods as vertical strokes, uneven, with gaps
     marks_ = []
     for top, bot in [(4, 26), (32, 56), (62, 86), (92, 116), (122, 146)]:
@@ -1455,33 +1484,40 @@ def drawing_shopfront():
             x += rng.uniform(1.8, 3.6)
     for i, ((x0, y0), (x1, y1), w) in enumerate(marks_):
         D.contour([(x0, y0), (x1, y1)], 40 + i * 4, dur=200, w=w, closed=False, op=0.9)
-    # her: on the left, facing in, chin over your shoulder, hair up in a bun
+    def curve(p0, p1, p2, n=14):
+        return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+                 (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in (i / n for i in range(n + 1))]
+
+    def fingers(base, angles, length, t):
+        for k, ang in enumerate(angles):
+            bx, by = base[k]
+            ex, ey = bx + length * math.cos(math.radians(ang)), by + length * math.sin(math.radians(ang))
+            faint(D, curve((bx, by), ((bx + ex) / 2 + 0.6, (by + ey) / 2 + 0.6), (ex, ey), 6), t + k * 40, w=1.5, amt=0.02)
+
     t0 = 900
-    faint_shape(D, ellipse(55, 34, 5.2, 5.2, 18), t0)                              # bun
-    faint_shape(D, [(56, 50)] + arc(64, 44, 11, 160, 300, 16) + [(70, 37), (64, 41), (58, 47)], t0 + 40)
-    faint(D, arc(64, 44, 11, 290, 420, 18), t0 + 60, w=1.8)                       # face, round to the chin
-    faint(D, arc(71, 45.5, 2.2, 20, 160, 8), t0 + 300, w=1.4, amt=0.03)          # eye, shut
-    faint(D, [(62, 55), (60, 61), (52, 64), (42, 70), (35, 84), (32, 150)], t0 + 120, w=2.0, dur=700)   # back
-    # you: on the right, face turned into her shoulder, a bob
-    faint_shape(D, [(85, 58)] + arc(96, 52, 12.5, 160, 395, 20) + [(108, 62), (104, 66), (101, 58), (92, 56), (88, 60)], t0 + 200)
-    faint(D, arc(96, 52, 12, 100, 175, 10), t0 + 260, w=1.8)                      # cheek and jaw
-    faint(D, arc(90, 56, 2.0, 200, 340, 8), t0 + 420, w=1.4, amt=0.03)           # eye, shut
-    faint(D, [(102, 64), (108, 70), (120, 74), (128, 84), (131, 100), (133, 150)], t0 + 300, w=2.0, dur=700)  # back
-    # where they meet: her shoulder under your cheek
-    faint(D, [(74, 55), (82, 62), (86, 72)], t0 + 400, w=1.8)
-    # her arm round your back, the hand spread on your shoulder blade
-    faint(D, [(80, 104), (96, 98), (112, 92), (120, 88)], t0 + 500, w=1.9, dur=520)
-    faint(D, [(80, 112), (98, 106), (114, 100), (121, 97)], t0 + 520, w=1.9, dur=520)
-    for k, (dx, dy) in enumerate([(6, -6), (7.5, -2.5), (7.5, 1.5), (6, 5)]):
-        faint(D, [(120, 88 + k * 2.6), (120 + dx, 88 + k * 2.6 + dy * 0.4)], t0 + 900 + k * 50, w=1.6, dur=160, amt=0.03)
-    # your arm round hers, the hand flat on her back
-    faint(D, [(84, 118), (66, 114), (48, 108), (40, 104)], t0 + 600, w=1.9, dur=520)
-    faint(D, [(84, 126), (66, 122), (48, 116), (40, 112)], t0 + 620, w=1.9, dur=520)
-    for k, (dx, dy) in enumerate([(-6, -5), (-7.5, -2), (-7.5, 1.5), (-6, 4.5)]):
-        faint(D, [(40, 104 + k * 2.6), (40 + dx, 104 + k * 2.6 + dy * 0.4)], t0 + 1000 + k * 50, w=1.6, dur=160, amt=0.03)
-    # the line between the two of you, down to where the picture stops
-    faint(D, [(86, 72), (84, 96), (83, 104)], t0 + 700, w=1.7)
-    faint(D, [(84, 128), (83, 150)], t0 + 760, w=1.7)
+    # her: on the left, her head bent to yours, eyes shut, hair up in a bun
+    faint_shape(D, ellipse(50.5, 29.5, 5, 5, 18), t0)                                   # bun
+    faint_shape(D, ellipse(61, 41, 10, 10.5, 26), t0 + 40)                              # head
+    faint(D, curve((52, 37), (60, 31), (70, 37)), t0 + 120, w=1.4)                      # hairline
+    faint(D, curve((64.5, 45), (67, 47), (69.5, 45), 6), t0 + 300, w=1.3, amt=0.02)     # eye, shut
+    faint(D, curve((53, 50), (44, 58), (38, 72)) + curve((38, 72), (31, 100), (29, 150))[1:], t0 + 160, w=2.0)  # her back
+    faint(D, curve((67, 52), (75, 54), (82, 60)), t0 + 220, w=1.8)                      # her shoulder, under your cheek
+    # you: on the right, your cheek on her shoulder, eyes shut, a bob
+    faint_shape(D, ellipse(93, 49, 10.5, 10.5, 26), t0 + 200)                           # head
+    faint(D, curve((83, 47), (90, 39), (103, 45)), t0 + 280, w=1.4)                     # fringe
+    faint(D, curve((86, 53), (88.5, 55), (91, 53), 6), t0 + 420, w=1.3, amt=0.02)       # eye, shut
+    faint(D, curve((102, 57), (116, 64), (122, 76)) + curve((122, 76), (130, 100), (131, 150))[1:], t0 + 340, w=2.0)  # your back
+    # her arm over your shoulders, curving round your back, the hand spread there
+    faint(D, curve((72, 61), (98, 58), (116, 74), 16), t0 + 500, w=1.9)
+    faint(D, curve((72, 69), (96, 67), (111, 81), 16), t0 + 520, w=1.9)
+    fingers([(115, 75), (114, 78), (112.5, 80.5), (111, 82)], (70, 78, 86, 96), 6.5, t0 + 900)
+    # your arm round her waist, the hand flat on her back
+    faint(D, curve((90, 100), (66, 92), (45, 94), 16), t0 + 600, w=1.9)
+    faint(D, curve((90, 108), (66, 100), (47, 102), 16), t0 + 620, w=1.9)
+    fingers([(45.5, 94.5), (45.5, 97), (46, 99.5), (46.5, 101.5)], (-150, -165, 178, 165), 6, t0 + 1000)
+    # where the two of you meet, between the arms and below them
+    faint(D, curve((84, 70), (83, 84), (86, 100), 8), t0 + 700, w=1.7)
+    faint(D, curve((88, 108), (86, 128), (85, 150), 8), t0 + 760, w=1.7)
     return D
 
 
@@ -1526,40 +1562,72 @@ def drawing_bus_stop():
     D.fog(wave(10, 148, 123.4, 0.8, 41, 1.2), 1560, w=0.75, op=0.36)
     D.fog(wave(16, 146, 127.8, 0.8, 44, 2.0), 1650, w=0.95, op=0.42)
     D.fog(wave(40, 150, 92, 0.7, 36, 0.4), 1800, w=0.75, op=0.24)
+    # high up, a plane going the same way you are: small, its light blinking,
+    # drawing a thin trail behind it as it slowly crosses
+    body = "M0 0 L9 -0.6 L11.5 0 L9 0.8 L0 1.1 Z"
+    wing = "M4.2 0.3 L7.2 -4.2 L8.4 -4.2 L7 0.4 Z M4.6 0.7 L6.4 3.6 L7.4 3.6 L6.6 0.8 Z"
+    tail = "M0.4 0.2 L-0.6 -2.6 L0.6 -2.6 L1.6 0.1 Z"
+    D.raw(
+        f'<g transform="translate(26 26) rotate(-7)">'
+        f'<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;-14 -1.5" dur="26s" '
+        f'begin="1.8s" fill="freeze"/>'
+        f'<path class="ink-trace" style="--d:1500ms;--dur:900ms" pathLength="1" d="M12 0.3 L60 0.3" fill="none" '
+        f'stroke="{LINE}" stroke-width="0.5" stroke-dasharray="3 2" opacity=".45"/>'
+        f'<g class="ink-soak" style="--d:1500ms"><path d="{body} {wing} {tail}" fill="{grey(LIT)}" stroke="{LINE}" '
+        f'stroke-width="0.35" stroke-linejoin="round"/>'
+        f'<circle cx="8" cy="-4" r="0.55" fill="{LINE}" opacity="0">'
+        f'<animate attributeName="opacity" values="0;1;0;0" keyTimes="0;0.08;0.2;1" dur="1.6s" begin="2s" '
+        f'repeatCount="indefinite"/></circle></g></g>', "over")
     return D
 
 
 def drawing_carved_tree():
-    """A haunting doesn't have to be sad: an old tree in the morning, a heart
-    cut into its bark years ago, still there."""
+    """A haunting doesn't have to be sad: an old tree in the morning. Once it
+    is drawn, the view closes in on the trunk, and a heart is cut into the
+    bark while you watch — the mark someone left."""
     D = Drawing("ink", seed=413)
     rng = D.rng
+    hcx, hcy, s_ = 77.5, 101, 1.0
+    zoom_at, zoom_for, zs = 2000, 1900, 2.7
+    # everything sits in a frame that stays put, its edges fading to the dark,
+    # and moves together inside it
+    D.raw('<defs><radialGradient id="tree-fade" cx="50%" cy="52%" r="54%">'
+          '<stop offset="0.55" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'
+          '<mask id="tree-frame" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="150">'
+          '<rect x="0" y="0" width="160" height="150" fill="url(#tree-fade)"/></mask></defs>', "under")
+    D.open_group('mask="url(#tree-frame)"')
+    D.open_group(f'class="ink-zoom" style="--d:{zoom_at}ms;--dur:{zoom_for}ms;--zs:{zs};'
+                 f'--zx:{f(80 - hcx * zs)}px;--zy:{f(80 - hcy * zs)}px"')
     glow(D, "morning", 34, 40, 44, 1700)
     draw_ground(D, 82, 131, 56, 7, 135.5, 64, 0, 1300)
     trunk = D.rough([(62, 130), (90, 130), (85, 116), (84, 92), (88, 76), (98, 64), (94, 62), (84, 70), (80, 56),
                      (74, 57), (75, 72), (66, 62), (62, 64), (70, 78), (70, 96), (68, 116)], 0.25)
     canopy = D.rough([(x, 50 + (y - 50) * 0.82) for x, y in blob(80, 50, 40, 7, rng, 120, 0.12)], 0.45)
-    # the heart, cut into the bark: the bark peeled back to the pale wood
-    hcx, hcy, s = 77.5, 101, 1.0
-    heart = [(hcx + s * 16 * math.sin(t) ** 3 * 0.42,
-              hcy - s * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) * 0.42)
+    heart = [(hcx + s_ * 16 * math.sin(t) ** 3 * 0.42,
+              hcy - s_ * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) * 0.42)
              for t in (math.tau * i / 40 for i in range(40))]
     heart = D.rough(heart, 0.12)
     D.contour(trunk, 120, dur=760)
     D.contour(canopy, 320, dur=900)
     D.mass([trunk], 700, MID)
     D.mass([canopy], 780, LIT)
-    D.cut(shadow_v([trunk], rng, 0.45, 2.0, breaks=0.45, exclude=[heart]), 960, 280, w=0.55)
+    D.cut(shadow_v([trunk], rng, 0.45, 2.0, breaks=0.45), 960, 280, w=0.55)
     D.scratch([((x, y), (x + rng.uniform(-0.4, 0.4), y + rng.uniform(2, 5)))
-               for x, y, _, _ in stipple([trunk], 40, rng, exclude=[heart])], 1080, w=0.6, op=0.8)
+               for x, y, _, _ in stipple([trunk], 40, rng)], 1080, w=0.6, op=0.8)
     foliage(D, canopy, 1000, 1500)
-    D.contour(heart, 1400, dur=520, w=1.15)
-    D.mass([heart], 1600, LIT)
-    D.contour(heart, 1650, dur=300, w=0.7, color=BLACK, op=0.7)
-    # two short cuts under it, where the initials were
-    D.cut([((73.5, 111), (73.5, 115.5)), ((76, 111), (78.5, 115.5)), ((80.5, 111), (82, 115.5))], 1700, 160, w=0.9, color=LINE, op=0.85)
+    # close up now: the heart is cut, slowly, as a knife would go round it,
+    # then the bark inside it lifts away to the pale wood
+    carve = zoom_at + zoom_for - 200
+    D.contour(heart, carve, dur=1500, w=0.9)
+    D.mass([heart], carve + 1500, LIT)
+    D.contour(heart, carve + 1550, dur=400, w=0.55, color=BLACK, op=0.7)
+    # and under it, cut one after another, where the initials were
+    D.cut([((73.5, 111), (73.5, 115.5)), ((76, 111), (78.5, 115.5)), ((80.5, 111), (82, 115.5))],
+          carve + 1900, 500, w=0.7, color=LINE, op=0.9, dur=260)
     D.fog(wave(8, 152, 122, 0.9, 38), 1500, w=1.05, op=0.45)
     D.fog(wave(20, 148, 126, 0.8, 42, 1.4), 1580, w=0.8, op=0.32)
+    D.close_group()
+    D.close_group()
     return D
 
 
