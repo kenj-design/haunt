@@ -19,7 +19,7 @@
  * so the map fills up without anything leaking. The few words a finder writes
  * for friends are still added afterwards, on Haunt Detail.
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import {
   Check,
   ChevronDown,
@@ -84,11 +84,54 @@ function zoneTileStyle(zone: { x: number; y: number; lat?: number; lng?: number 
   }
 }
 
+const WAVE_STYLE = { aberration: 0, particleCount: 4, amplitude: 16, rimStrength: 0.55, hairlineOpacity: 0.3, gatherGlow: 0.15 }
+
+/**
+ * The wave and the fog that follow the hold, and nothing else.
+ *
+ * The hold reports its progress every frame for two seconds. Kept in the
+ * screen itself, that re-rendered the whole form sixty times a second, on a
+ * phone, while two shaders ran: right at the moment that has to feel smooth.
+ * Held here instead, a frame re-renders the wave and the two fog layers; the
+ * form passed in as children is the same element each time, so React leaves
+ * it alone.
+ */
+function HoldWave({ source, channel, children, after }: {
+  source: RefObject<HTMLButtonElement | null>
+  /** The hold writes its progress through this; the wave sets it up. */
+  channel: RefObject<(progress: number) => void>
+  children: ReactNode
+  /** What sits above the fog: the screen the drop lands on. */
+  after: ReactNode
+}) {
+  const [progress, setProgress] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    channel.current = setProgress
+    return () => {
+      channel.current = () => undefined
+    }
+  }, [channel])
+  return (
+    <DistortionWave className="drop-wave relative h-full" type="center" source={source}
+      scrub={progress} palette="#c8c9cc" capture={false} live={false} waveStyle={WAVE_STYLE}>
+      {children}
+      <div className="drop-fog-blur" aria-hidden="true" style={{
+        '--fog-blur-opacity': Math.max(0, Math.min(1, ((progress ?? 0) - 0.08) / 0.58)),
+      } as CSSProperties} />
+      <div className="drop-ink-cover" aria-hidden="true" style={{
+        '--cover-opacity': Math.max(0, Math.min(1, ((progress ?? 0) - 0.8) / 0.2)),
+      } as CSSProperties} />
+      {after}
+    </DistortionWave>
+  )
+}
+
 export default function DropHaunt() {
   const { goBack, navigate, setTab, dropHaunt, friends, user, isBusy, location, requestLocation } = useApp()
   const scrollRef = useRef<HTMLDivElement>(null)
   const holdButtonRef = useRef<HTMLButtonElement>(null)
-  const [waveProgress, setWaveProgress] = useState<number | null>(null)
+  const waveChannel = useRef<(progress: number) => void>(() => undefined)
+  const reportHold = useCallback((progress: number) => waveChannel.current(progress), [])
   const photoUrlsRef = useRef<string[]>([])
   const submittedRef = useRef(false)
   // Non-null once the drop has landed: the haunt this screen just made, and the
@@ -247,8 +290,22 @@ export default function DropHaunt() {
   }
 
   return (
-    <DistortionWave className="drop-wave relative h-full" type="center" source={holdButtonRef}
-      scrub={waveProgress} palette="#c8c9cc" capture={false} live={false} waveStyle={{ aberration: 0, particleCount: 4, amplitude: 16, rimStrength: 0.55, hairlineOpacity: 0.3, gatherGlow: 0.15 }}>
+    <HoldWave
+      source={holdButtonRef}
+      channel={waveChannel}
+      after={dropped && (
+        <Aftermath
+          haunt={dropped}
+          canPass={friends.length > 0}
+          /* Named destination, not "wherever you came from": this screen is
+             also reached from the profile, where going back is not the map. */
+          onMap={() => setTab('map')}
+          inviteFooter={inviteLabel(user.handle)}
+          onOpen={() => navigate({ name: 'haunt', hauntId: dropped.id }, { replace: true })}
+          onPass={() => navigate({ name: 'pass', hauntId: dropped.id }, { replace: true })}
+        />
+      )}
+    >
       <div
         ref={scrollRef}
         className="drop-screen drop-screen-notes screen-in no-scrollbar h-full overflow-y-auto pb-[calc(1.25rem+var(--safe-bottom))]"
@@ -566,7 +623,7 @@ export default function DropHaunt() {
           <div className="notes-action-dock">
             <HoldToRelease
               buttonRef={holdButtonRef}
-              onProgress={setWaveProgress}
+              onProgress={reportHold}
               disabled={!canSubmit || isBusy}
               onRelease={drop}
               actionLabel="hold to add the haunt"
@@ -589,25 +646,7 @@ export default function DropHaunt() {
           onSave={(points) => { setCustomSymbol(points); setSymbol(-1); setDrawingSymbol(false) }}
         />
       )}
-      <div className="drop-fog-blur" aria-hidden="true" style={{
-        '--fog-blur-opacity': Math.max(0, Math.min(1, ((waveProgress ?? 0) - 0.08) / 0.58)),
-      } as CSSProperties} />
-      <div className="drop-ink-cover" aria-hidden="true" style={{
-        '--cover-opacity': Math.max(0, Math.min(1, ((waveProgress ?? 0) - 0.8) / 0.2)),
-      } as CSSProperties} />
-      {dropped && (
-        <Aftermath
-          haunt={dropped}
-          canPass={friends.length > 0}
-          /* Named destination, not "wherever you came from": this screen is
-             also reached from the profile, where going back is not the map. */
-          onMap={() => setTab('map')}
-          inviteFooter={inviteLabel(user.handle)}
-          onOpen={() => navigate({ name: 'haunt', hauntId: dropped.id }, { replace: true })}
-          onPass={() => navigate({ name: 'pass', hauntId: dropped.id }, { replace: true })}
-        />
-      )}
-    </DistortionWave>
+    </HoldWave>
   )
 }
 

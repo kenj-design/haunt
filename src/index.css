@@ -36,6 +36,9 @@ body {
   color-scheme: dark;
   overscroll-behavior: none;
   text-rendering: optimizeLegibility;
+  /* iOS otherwise enlarges text when the phone turns sideways. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   font-kerning: normal;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
 }
@@ -2457,6 +2460,10 @@ audio {
   align-items: center;
   justify-content: center;
   user-select: none;
+  -webkit-user-select: none;
+  /* A two-second hold is a long-press to iOS, which would otherwise offer its
+     callout halfway through the ritual. */
+  -webkit-touch-callout: none;
   touch-action: none;
 }
 

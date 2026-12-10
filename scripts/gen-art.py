@@ -1982,11 +1982,61 @@ SPLASH_HEADER = """<!--
 """
 
 
+def compact_paths(svg):
+    """Write path data as briefly as it can be without moving anything.
+
+    Every coordinate keeps the precision the drawing was made at, so not a
+    pixel moves; only the syntax gets shorter. A repeated command is left
+    implicit, as SVG allows, and numbers lose the spaces and leading zeros
+    they do not need. (Rounding to one decimal was tried: it saves more, but
+    the finest hatching shifts by a tenth of a pixel, and that was the line.)
+    """
+    import re
+    num = re.compile(r"-?\d*\.?\d+(?:e-?\d+)?")
+
+    def one(v):
+        s = f"{float(v):.2f}".rstrip("0").rstrip(".")
+        if s in ("-0", ""):
+            s = "0"
+        if s.startswith("0."):
+            s = s[1:]
+        elif s.startswith("-0."):
+            s = "-" + s[2:]
+        return s
+
+    def path(d):
+        out, prev = [], None
+        for cmd, args in re.findall(r"([MLCQZHVSTAmlcqzhvsta])([^MLCQZHVSTAmlcqzhvsta]*)", d):
+            nums = [one(n) for n in num.findall(args)]
+            body = ""
+            for n in nums:
+                # a minus sign or a leading dot already separates two numbers,
+                # unless the number before it has a dot of its own
+                if body and not (n.startswith("-") or (n.startswith(".") and "." in body.split(" ")[-1].split("-")[-1])):
+                    body += " "
+                body += n
+            implicit = cmd == prev and cmd in "LlCcQq"
+            if implicit:
+                out.append((" " if body and not body.startswith("-") else "") + body)
+            else:
+                out.append(cmd + body)
+            prev = "L" if cmd == "M" else ("l" if cmd == "m" else cmd)
+        return "".join(out)
+
+    svg = re.sub(r'(\sd=")([^"]*)(")', lambda m: m.group(1) + path(m.group(2)) + m.group(3), svg)
+    # SMIL frames of a changing path: the same, frame by frame
+    svg = re.sub(r'(attributeName="d"[^>]*?values=")([^"]*)(")',
+                 lambda m: m.group(1) + ";".join(path(v) for v in m.group(2).split(";")) + m.group(3), svg)
+    svg = re.sub(r'(values=")([^"]*)("[^>]*?attributeName="d")',
+                 lambda m: m.group(1) + ";".join(path(v) for v in m.group(2).split(";")) + m.group(3), svg)
+    return svg
+
+
 def main():
     import re
     DRAWN.mkdir(parents=True, exist_ok=True)
     for name, (make, vb, note) in DRAWINGS.items():
-        (DRAWN / f"{name}.svg").write_text(add_boil(make().svg(vb, "drawn-ink", note), name))
+        (DRAWN / f"{name}.svg").write_text(compact_paths(add_boil(make().svg(vb, "drawn-ink", note), name)))
     svg = scene_splash().render()
     ghost_svg, ghost_gone = passing_ghost(MARK_START, MARK_PACE)
     brand = ROOT / "src" / "art" / "brand"
