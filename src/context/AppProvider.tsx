@@ -10,7 +10,7 @@ import type { AppSnapshot, HauntDataSource } from '../data'
 import type { Haunt, HauntDraft } from '../domain'
 import type { UserLocation } from '../lib/geo'
 import { AppContext } from './appState'
-import { SPLASH_DRAWN_MS, splashAnimates } from '../splash/timing'
+import { SPLASH_HOLD_MS, splashAnimates } from '../splash/timing'
 import type { AppState, Screen, Tab } from './appState'
 
 /**
@@ -91,12 +91,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /*
    * The splash's own clock. On a cold start the drawing runs from the first
-   * paint and the app waits for it, so the splash never stops mid-stroke. The
+   * paint and the app waits for it, and a beat after, so the splash never
+   * stops mid-stroke and is seen whole before it goes. The
    * clock is page time, so a later boot — signing in or out — finds the
    * drawing long since done and waits for nothing.
    */
   const [splashDrawn, setSplashDrawn] = useState(
-    () => !splashAnimates() || performance.now() >= SPLASH_DRAWN_MS,
+    () => !splashAnimates() || performance.now() >= SPLASH_HOLD_MS,
   )
   // Whether the splash has finished fading off the screen beneath it.
   const [splashLeft, setSplashLeft] = useState(false)
@@ -148,7 +149,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (splashDrawn) return
     const timer = window.setTimeout(
       () => setSplashDrawn(true),
-      Math.max(0, SPLASH_DRAWN_MS - performance.now()),
+      Math.max(0, SPLASH_HOLD_MS - performance.now()),
     )
     return () => window.clearTimeout(timer)
   }, [splashDrawn])

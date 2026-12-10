@@ -14,6 +14,14 @@
  * in `reference/art/`.
  */
 export const DRAWN = {
+  /** The onboarding prologue — why Haunt exists, before what it does. The small
+   *  ghosts a hometown keeps of you, one vignette each, drawn the way the splash is. */
+  ghostWall: 'wall',
+  ghostWindow: 'window-light',
+  ghostBeach: 'beach',
+  ghostShop: 'shopfront',
+  ghostLeaving: 'bus-stop',
+  ghostMark: 'carved-tree',
   /** Onboarding 1 — save a place; and sign-in. A jetty into the fog, a note
    *  pinned to its last post: somewhere real, something waiting out there. */
   onboardOpen: 'jetty',

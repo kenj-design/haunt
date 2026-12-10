@@ -209,6 +209,12 @@ and the mapping lives in `src/lib/art.ts`.
 
 | File | Slot | Appears |
 | --- | --- | --- |
+| `wall.svg` | `ghostWall` | Prologue 1 — the wall you sat on all summer, you still on it in broken outline |
+| `window-light.svg` | `ghostWindow` | Prologue 2 — a light on in her window |
+| `beach.svg` | `ghostBeach` | Prologue 3 — the beach after school: a palm, a banca, the moon on the sea |
+| `shopfront.svg` | `ghostShop` | Prologue 4 — two people hugging, in broken outline, among the shop shelves |
+| `bus-stop.svg` | `ghostLeaving` | Prologue 5 — a suitcase at the bus stop, lights in the fog |
+| `carved-tree.svg` | `ghostMark` | Prologue 6 — a heart carved in an old tree |
 | `jetty.svg` | `onboardOpen`, `signIn` | Onboarding 1 — save a place; and sign-in: a jetty into the fog, a note on its last post |
 | `fogmap.svg` | `onboardPassed` | Onboarding 2 — nobody gets the exact spot |
 | `zone.svg` | `zone` | Onboarding 3 — location: a pin in its zone |
@@ -230,6 +236,11 @@ never-shown placeholders — are kept unshipped in `reference/art/`, with a
 README saying what each one was.
 
 ## The drawn engravings
+
+The onboarding prologue plates are drawn exactly as the splash is: one subject
+on a patch of stippled ground, fog low across it, and where there is light, a
+soft glow that comes on and breathes (`glow()` and `.ink-light-*`).
+
 
 `scripts/gen-art.py` builds each one from polygons: contours, masses filled in
 a grey per plane, black hatching clipped to each plane and graded toward its
@@ -290,3 +301,16 @@ always stamped the same way. Its SVG filter adds rough edges, dry ink and grain.
 
 The division: **generated engravings for fixed screens, live-drawn stamps for
 anything that names a real place.**
+
+## The mark
+
+"haunt" is lettered by hand in the drawings' own ink — condensed, leaning a
+little forward, a dry second pass beside each stroke. On the splash a
+little sheet ghost (two eyes, no mouth), its cloth streaming out behind it
+and rippling as it goes, glides once across the word —
+rising over the "h", sinking softly through the middle, lifting away past
+the "t" — and the letters write themselves in as it passes, its footprints
+(`passing_ghost()`, SMIL; BootScreen seeks it to the page clock). `wordmark()` in
+`scripts/gen-art.py` draws it twice: animated into the splash (it writes
+itself in under the lamp), and still into `src/art/brand/wordmark.svg` for the
+map's top bar. The app icon (`public/icon-512.png`) is not yet redrawn.

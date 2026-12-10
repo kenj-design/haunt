@@ -1,5 +1,11 @@
 /**
- * The way in: six steps from cold open to a claimed handle.
+ * The way in: a short prologue about why Haunt exists, then six steps from
+ * cold open to a claimed handle.
+ *
+ * The prologue is the feeling before the mechanics. A hometown is full of small
+ * ghosts — a light in a friend's old window, the wall you sat on all summer,
+ * someone who knew you small — and they are proof you were there. Each one gets
+ * its own engraving. It can be skipped, and it is not counted in the steps.
  *
  * Every step is laid out the same way — a fixed art zone, copy that begins at
  * the same height on all six, actions pinned to the bottom — so advancing does
@@ -14,7 +20,7 @@
  * `?onboarding=1` replays this without clearing anything else, for looking at it
  * again without resetting the app.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -30,6 +36,67 @@ import ShareStory from '../components/ShareStory'
 import { inviteLabel, inviteLink } from '../lib/invite'
 import { isValidUsername } from '../lib/username'
 import { stringSeed } from '../lib/seed'
+import type { ArtSlot } from '../lib/art'
+
+/**
+ * Why Haunt exists, one small ghost at a time. Written in the voice of the
+ * letter the app started as: plain, close, nothing explained that a person
+ * would already feel.
+ */
+const PROLOGUE: {
+  slot?: ArtSlot
+  width?: number
+  tilt?: number
+  title: string
+  body: string
+}[] = [
+  {
+    title: 'Some places keep a little of you.',
+    body: 'This is about those.',
+  },
+  {
+    slot: 'ghostWall',
+    width: 236,
+    tilt: -1.4,
+    title: 'Every town you’ve lived in is haunted.',
+    body: 'Not by anything frightening. By you. The wall you sat on all summer — walk past it now and you are still there, sitting on it.',
+  },
+  {
+    slot: 'ghostWindow',
+    width: 236,
+    tilt: 1.6,
+    title: 'A light on in her window.',
+    body: 'Years after she moved away. You still look up every time you go by.',
+  },
+  {
+    slot: 'ghostBeach',
+    width: 236,
+    tilt: -1.4,
+    title: 'The beach after school.',
+    body: 'There is sea everywhere. It just isn’t that sea.',
+  },
+  {
+    slot: 'ghostShop',
+    width: 236,
+    tilt: 1.3,
+    title: 'Someone who knew you small.',
+    body: 'An old friend’s mother in line at the shop, who hugs you before she says hello.',
+  },
+  {
+    slot: 'ghostLeaving',
+    width: 236,
+    tilt: -1.2,
+    title: 'Then you leave.',
+    body: 'And it’s strange. Too many ghosts back there, and not enough anywhere else.',
+  },
+  {
+    slot: 'ghostMark',
+    width: 236,
+    tilt: 1.5,
+    title: 'A haunting doesn’t have to be sad.',
+    body: 'It’s proof you were here. A mark you left on the world, however small — and somebody, somewhere, who would know it when they saw it.',
+  },
+]
 
 /* Location is a real browser permission, so it has to be requested from a user
  * gesture. Keeping this step in the narrative makes the privacy tradeoff legible
@@ -42,6 +109,30 @@ function initialStep() {
   return Number.isInteger(value) && value >= 1 && value <= TOTAL_STEPS ? value : 1
 }
 
+/** Splits a paragraph into its sentences, so they can arrive one at a time. */
+function sentences(text: string) {
+  return text.match(/[^.!?]+[.!?]+[’”]?\s*/g) ?? [text]
+}
+
+/**
+ * When each part of a prologue page arrives, in ms: the drawing first and left
+ * to finish, then the title, then the words a sentence at a time, then the
+ * quiet prompt to go on. Slow on purpose — this is the part people should feel.
+ */
+function prologueTiming(hasArt: boolean, count: number) {
+  const title = hasArt ? 1500 : 500
+  const body = title + 1100
+  const gap = 1000
+  const hint = body + count * gap + 600
+  return { title, body, gap, hint }
+}
+
+/** The prologue opens a fresh run; `?step=` jumps straight past it. */
+function initialIntro() {
+  if (typeof window === 'undefined') return 0
+  return new URLSearchParams(window.location.search).has('step') ? null : 0
+}
+
 export default function Onboarding() {
   const {
     claimOnboardingHandle,
@@ -52,6 +143,8 @@ export default function Onboarding() {
     location,
   } = useApp()
   const [step, setStep] = useState(initialStep)
+  /** Which prologue page is showing, or null once it is behind us. */
+  const [intro, setIntro] = useState<number | null>(initialIntro)
   const [handle, setHandle] = useState('')
   const [query, setQuery] = useState('')
   /** Handles to ask about, sent for real once this handle is actually claimed. */
@@ -134,16 +227,44 @@ export default function Onboarding() {
     }
   }
 
+  // A page is "settled" once everything on it has arrived; until then, a tap
+  // shows the rest instead of turning the page out from under someone reading.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (intro === null) return
+    setSettled(false)
+    const current = PROLOGUE[intro]
+    const { hint } = prologueTiming(Boolean(current.slot), sentences(current.body).length)
+    const timer = window.setTimeout(() => setSettled(true), hint)
+    return () => window.clearTimeout(timer)
+  }, [intro])
+
+  const turnPage = () => {
+    if (intro === null) return
+    if (!settled) {
+      setSettled(true)
+      return
+    }
+    if (intro + 1 < PROLOGUE.length) setIntro(intro + 1)
+  }
+
+  const goBack = () => {
+    if (intro !== null) setIntro(Math.max(0, intro - 1))
+    else if (step === 1) setIntro(PROLOGUE.length - 1)
+    else setStep((current) => Math.max(1, current - 1))
+  }
+  const page = intro !== null ? PROLOGUE[intro] : null
+
   return (
     <div className="onboarding-shell relative flex h-full flex-col overflow-hidden bg-black px-5 pt-[max(28px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <MysticAtmosphere />
 
       <header className="relative z-20 flex min-h-11 items-center justify-between">
         <div className="flex min-w-11 items-center">
-          {step > 1 && (
+          {(intro !== null ? intro > 0 : true) && (
             <button
               type="button"
-              onClick={() => setStep((current) => Math.max(1, current - 1))}
+              onClick={goBack}
               className="onboarding-icon-button pressable flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white/74"
               aria-label="go back"
             >
@@ -151,29 +272,115 @@ export default function Onboarding() {
             </button>
           )}
         </div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/38">
-          Haunt
-        </p>
-        <p className="w-11 text-right font-mono text-[10px] text-white/36">
-          {step}/{TOTAL_STEPS}
-        </p>
+        {page ? (
+          <button
+            type="button"
+            onClick={() => setIntro(null)}
+            className="pressable min-h-10 w-11 cursor-pointer text-right text-[11px] text-white/38 transition-colors duration-200 hover:text-white/64"
+          >
+            skip
+          </button>
+        ) : (
+          <p className="w-11 text-right font-mono text-[10px] text-white/36">
+            {step}/{TOTAL_STEPS}
+          </p>
+        )}
       </header>
 
       <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain no-scrollbar">
-        {step === 1 && (
+        {page && intro !== null && (() => {
+          const lines = sentences(page.body)
+          const timing = prologueTiming(Boolean(page.slot), lines.length)
+          const last = intro === PROLOGUE.length - 1
+          const at = (ms: number) => ({ '--at': `${ms}ms` }) as React.CSSProperties
+          return (
+            <section
+              key={`intro-${intro}`}
+              role="button"
+              tabIndex={0}
+              aria-label={last ? undefined : 'continue'}
+              onClick={turnPage}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowRight') {
+                  event.preventDefault()
+                  turnPage()
+                }
+              }}
+              className={`prologue-page flex min-h-full cursor-pointer flex-col outline-none ${
+                settled ? 'prologue-settled' : ''
+              } ${page.slot ? '' : 'justify-center'}`}
+            >
+              {page.slot && (
+                <div className="onboarding-art">
+                  <div className="onboarding-stamp-print max-w-full" style={{ width: page.width }}>
+                    <Stamp key={page.slot} slot={page.slot} eager tilt={page.tilt} className="w-full" />
+                  </div>
+                </div>
+              )}
+              <h1
+                className={`prologue-reveal max-w-[330px] text-[16px] font-normal leading-[1.6] tracking-normal text-white/86 ${
+                  ''
+                }`}
+                style={at(timing.title)}
+              >
+                {page.title}
+              </h1>
+              <p className="mt-4 max-w-[318px] text-[16px] leading-[1.6] text-white/86">
+                {lines.map((line, i) => (
+                  <span key={i} className="prologue-reveal" style={at(timing.body + i * timing.gap)}>
+                    {line}
+                  </span>
+                ))}
+              </p>
+              <div className={`onboarding-actions ${page.slot ? '' : 'mt-14'}`}>
+                {last ? (
+                  <div className="prologue-reveal" style={at(timing.hint)}>
+                    <PrimaryButton
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setIntro(null)
+                      }}
+                    >
+                      keep yours
+                    </PrimaryButton>
+                  </div>
+                ) : (
+                  <p
+                    className="prologue-reveal prologue-hint text-center text-[12px] text-white/34"
+                    style={at(timing.hint)}
+                  >
+                    tap to keep going
+                  </p>
+                )}
+                <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
+                  {PROLOGUE.map((_, i) => (
+                    <span
+                      key={i}
+                      className={`h-[3px] rounded-full transition-all duration-700 ${
+                        i === intro ? 'w-3 bg-white/50' : 'w-[3px] bg-white/16'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+          )
+        })()}
+
+        {!page && step === 1 && (
           <OnboardingStep key={1}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
                 <Stamp slot="onboardOpen" eager tilt={-1.9} className="w-[250px]" />
               </div>
             </div>
-            <h1 className="max-w-[335px] text-[40px] font-semibold leading-[1] tracking-[-0.055em] text-white">
+            <h1 className="max-w-[335px] text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               Save a place.<br />Give it to one<br />friend.
             </h1>
-            <p className="mt-4 max-w-[318px] text-[16px] leading-[1.52] text-white/56">
-              Haunt is a private map of real spots — a bench, a rooftop, a stretch of
-              shore. You leave a note at one, and whoever you pass it to has to go
-              there to read it.
+            <p className="mt-4 max-w-[318px] text-[16px] leading-[1.6] text-white/86">
+              A haunt is a place that stays with you — a bench, a rooftop, a stretch
+              of shore. Keep yours on a private map, leave a note at one, and whoever
+              you pass it to has to go there to read it.
             </p>
             <div className="onboarding-actions">
               <PrimaryButton onClick={() => setStep(2)}>start haunting</PrimaryButton>
@@ -181,17 +388,17 @@ export default function Onboarding() {
           </OnboardingStep>
         )}
 
-        {step === 2 && (
+        {!page && step === 2 && (
           <OnboardingStep key={2}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
                 <Stamp slot="onboardPassed" tilt={1.7} className="w-[244px]" />
               </div>
             </div>
-            <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
+            <h1 className="text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               Nobody gets the exact spot.
             </h1>
-            <p className="mt-5 text-[16px] leading-[1.55] text-white/56">
+            <p className="mt-5 text-[16px] leading-[1.6] text-white/86">
               A place shows on the map as fog a few hundred metres wide. The name and
               the note stay shut until you are actually standing in it. No feed, no
               ratings, no strangers browsing your places.
@@ -202,17 +409,17 @@ export default function Onboarding() {
           </OnboardingStep>
         )}
 
-        {step === 3 && (
+        {!page && step === 3 && (
           <OnboardingStep key={3}>
             <div className="onboarding-art onboarding-art-small">
               <div className="onboarding-stamp-print">
                 <Stamp slot="zone" eager tilt={-1.4} className="w-[92px]" />
               </div>
             </div>
-            <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
+            <h1 className="text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               Let Haunt find the places around you.
             </h1>
-            <p className="mt-3 text-[15px] leading-[1.5] text-white/52">
+            <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
               Haunt needs to know where you are to show what is near you, and to
               notice when you have walked into a fogged zone. Your exact position
               stays private — friends only ever see the area around a place.
@@ -235,17 +442,17 @@ export default function Onboarding() {
           </OnboardingStep>
         )}
 
-        {step === 4 && (
+        {!page && step === 4 && (
           <OnboardingStep key={4}>
             <div className="onboarding-art onboarding-art-small">
               <div className="onboarding-stamp-print">
                 <Stamp slot="onboardName" tilt={1.5} className="w-[140px]" />
               </div>
             </div>
-            <h1 className="text-[34px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
+            <h1 className="text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               What should friends call you?
             </h1>
-            <p className="mt-3 text-[15px] leading-[1.5] text-white/52">
+            <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
               This is how you show up when a place is passed along. Your login
               username is private and can be different.
             </p>
@@ -298,17 +505,17 @@ export default function Onboarding() {
           </OnboardingStep>
         )}
 
-        {step === 5 && (
+        {!page && step === 5 && (
           <OnboardingStep key={5}>
             <div className="onboarding-art onboarding-art-small">
               <div className="onboarding-stamp-print">
                 <Stamp slot="onboardInvite" tilt={-1.6} className="w-[160px]" />
               </div>
             </div>
-            <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
+            <h1 className="text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               Start alone. Bring a friend when you’re ready.
             </h1>
-            <p className="mt-3 text-[14px] leading-[1.5] text-white/50">
+            <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
               A place only travels if there is someone to hand it to. Send your link,
               or add someone already here by their handle. Or skip this — nothing
               waits on it.
@@ -404,7 +611,7 @@ export default function Onboarding() {
           </OnboardingStep>
         )}
 
-        {step === 6 && (
+        {!page && step === 6 && (
           <OnboardingStep key={6}>
             <div className="onboarding-art">
               <div className="onboarding-stamp-print">
@@ -412,10 +619,10 @@ export default function Onboarding() {
               </div>
             </div>
             <div className="onboarding-handle-chip">@{handle || 'you'} · you are in</div>
-            <h1 className="mt-5 text-[34px] font-semibold leading-[1.06] tracking-[-0.05em] text-white">
+            <h1 className="mt-5 text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               That is the whole app.
             </h1>
-            <p className="mt-3 text-[15px] leading-[1.5] text-white/50">
+            <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
               Leave a place you already know, or open the map and see what is near you
               that somebody else kept.
             </p>

@@ -36,6 +36,7 @@ import {
 } from '../lib/geo'
 import { MAP_ATTRIBUTION, hauntMapStyle } from '../lib/mapStyle'
 import { stringSeed } from '../lib/seed'
+import wordmark from '../art/brand/wordmark.svg?raw'
 
 /** The collapsed rail shows only the handle, title, and count. */
 const SHEET_PEEK = 112
@@ -1095,7 +1096,13 @@ export default function MapScreen() {
       {/* top bar */}
       <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 pt-2">
         <div>
-          <span className="app-title block text-white">Haunt</span>
+          <span
+            role="img"
+            aria-label="Haunt"
+            className="haunt-mark block"
+            // Our own generated file, not user content.
+            dangerouslySetInnerHTML={{ __html: wordmark }}
+          />
         </div>
         <button
           onClick={() => navigate({ name: 'notifications' })}

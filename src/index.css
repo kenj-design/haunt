@@ -1066,6 +1066,14 @@ audio {
   letter-spacing: -0.05em;
 }
 
+/* The Haunt mark in the map's top bar: the lettering, held still. */
+.haunt-mark svg {
+  display: block;
+  width: 84px;
+  height: auto;
+  overflow: visible;
+}
+
 .glass-header {
   border: 0;
   background: transparent;
@@ -2614,10 +2622,43 @@ audio {
   animation-play-state: paused;
 }
 
+/*
+ * Line boil: once a mark has landed it never quite sits still. Each line and
+ * each patch of ink is nudged between three positions a fraction of a unit
+ * apart, in steps, on its own period (--bp) and its own offsets (--bx, --by),
+ * which scripts/gen-art.py writes onto every mark. Because each starts the
+ * moment its own mark finishes, the boil follows the pen in rather than
+ * switching on all at once.
+ */
 .ink-trace {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
+  animation:
+    ink-trace var(--dur, 640ms) cubic-bezier(0.5, 0.05, 0.3, 1) var(--d, 0ms) both,
+    ink-boil var(--bp, 480ms) steps(1, end) calc(var(--d, 0ms) + var(--dur, 640ms)) infinite;
+}
+
+/* A hatched plane's strokes draw in one by one, then shiver together as one
+   patch (.ink-shiver on their group), which is far cheaper than each stroke
+   on its own and reads the same. */
+.ink-still {
   animation: ink-trace var(--dur, 640ms) cubic-bezier(0.5, 0.05, 0.3, 1) var(--d, 0ms) both;
+}
+
+.ink-shiver {
+  animation: ink-boil var(--bp, 480ms) steps(1, end) var(--d, 0ms) infinite;
+}
+
+@keyframes ink-boil {
+  0% {
+    transform: translate(0, 0);
+  }
+  33.333% {
+    transform: translate(calc(var(--bx, 0.2) * 1px), calc(var(--by, -0.2) * 1px));
+  }
+  66.667% {
+    transform: translate(calc(var(--by, -0.2) * -1px), calc(var(--bx, 0.2) * 1px));
+  }
 }
 
 @keyframes ink-trace {
@@ -2627,7 +2668,9 @@ audio {
 }
 
 .ink-soak {
-  animation: ink-soak 600ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+  animation:
+    ink-soak 600ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both,
+    ink-boil var(--bp, 480ms) steps(1, end) calc(var(--d, 0ms) + 600ms) infinite;
 }
 
 @keyframes ink-soak {
@@ -2677,6 +2720,7 @@ audio {
   }
 
   .ink-soak,
+  .ink-shiver,
   .ink-fog-in,
   .ink-fog-drift {
     animation: none;
@@ -3352,6 +3396,129 @@ input[type="range"] {
   .onboarding-sigil::before,
   .onboarding-sigil-ring,
   .onboarding-sigil-core {
+    animation: none;
+  }
+}
+
+/*
+ * The onboarding prologue: paced like a letter being read, not a carousel.
+ * Each page dissolves in; its words arrive one sentence at a time, each at its
+ * own --at. Tapping before they have all arrived (`.prologue-settled`) brings
+ * the rest in at once rather than turning the page.
+ */
+.prologue-page {
+  animation: prologue-page-in 900ms var(--ease-out) both;
+}
+
+@keyframes prologue-page-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.prologue-reveal {
+  opacity: 0;
+  animation: prologue-reveal 1400ms var(--ease-out) forwards;
+  animation-delay: var(--at, 0ms);
+}
+
+.prologue-settled .prologue-reveal {
+  animation-delay: 0ms;
+  animation-duration: 500ms;
+}
+
+@keyframes prologue-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* The prompt to go on breathes, slowly, once it has arrived. */
+.prologue-hint {
+  animation:
+    prologue-reveal 1400ms var(--ease-out) var(--at, 0ms) forwards,
+    prologue-breathe 3600ms ease-in-out calc(var(--at, 0ms) + 1400ms) infinite;
+}
+
+.prologue-settled .prologue-hint {
+  animation:
+    prologue-reveal 500ms var(--ease-out) forwards,
+    prologue-breathe 3600ms ease-in-out 500ms infinite;
+}
+
+@keyframes prologue-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prologue-page,
+  .prologue-reveal,
+  .prologue-hint {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+/* Light in a drawing — a window, a glow of morning — comes on and then
+   breathes, the way the splash lamp's does. */
+.ink-light-on {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ink-light-on 900ms cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0ms) both;
+}
+
+.ink-light-breathe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ink-light-breathe 5.5s ease-in-out calc(var(--d, 0ms) + 900ms) infinite;
+}
+
+@keyframes ink-light-on {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ink-light-breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-light-on,
+  .ink-light-breathe {
     animation: none;
   }
 }
