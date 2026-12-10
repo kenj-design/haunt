@@ -2994,6 +2994,22 @@ audio {
 .pressable-subtle {
   transition: transform 160ms var(--ease-out);
 }
+
+/* A small icon that has to be hit with a thumb: the glyph stays its size, the
+   part that answers a tap grows to 44px around it, invisibly. */
+/* :where() so a control that is already positioned keeps its own position. */
+:where(.tap-slop) {
+  position: relative;
+}
+.tap-slop::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
 .pressable-subtle:active {
   transform: scale(0.98);
 }
@@ -3260,6 +3276,11 @@ input[type="range"] {
      under the words. */
   margin-top: auto;
   margin-bottom: 24px;
+  /* The halo below reaches 6% past each side, which made every step wider than
+     the screen: focusing a field then slid the whole step sideways and cut the
+     first letter off each line. It has faded to nothing well before those
+     edges, so clipping it sideways (and only sideways) costs nothing. */
+  overflow-x: clip;
 }
 
 /* The functional steps keep the same system, at a third of the height: a mark
@@ -4087,3 +4108,25 @@ body:has(.map-sheet[data-sheet-open='true']) .app-tab-surface { z-index: 10; vis
 .drop-screen-notes .notes-zone-editor { margin: 12px 0 0; border: 1px solid rgba(235,235,238,.35); border-radius: 9px 11px 8px 10px; background: transparent; padding: 12px 14px; }
 .drop-screen-notes .notes-zone-editor-heading, .drop-screen-notes .notes-zone-editor-scale { font-family: var(--font-sans); font-size: 12px; }
 .zone-picker-map { border-radius: 10px 13px 9px 12px; box-shadow: none; }
+
+/*
+ * The phone's own edges: the notch or Dynamic Island at the top, the home bar
+ * at the bottom. The page opts into drawing under them (viewport-fit=cover, a
+ * translucent status bar once it is on the Home Screen), so anything pinned to
+ * an edge adds these to its offset. Both are zero on phones without them and
+ * inside the desktop frame, where nothing moves.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (min-width: 640px) {
+  :root {
+    --safe-top: 0px;
+    --safe-bottom: 0px;
+  }
+}
+.drop-ink-header { padding-top: calc(12px + var(--safe-top)); }
+.symbol-draw-header { padding-top: calc(16px + var(--safe-top)); }
+.symbol-draw-content { padding-bottom: calc(30px + var(--safe-bottom)); }
+.profile-news { top: calc(12px + var(--safe-top)); }

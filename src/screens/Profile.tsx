@@ -104,7 +104,7 @@ export default function Profile({
   return (
     // own profile is a tab switch (frequent — no entrance); friend profile is pushed
     <div
-      className={`profile-ink relative ${variant === 'friend' ? 'screen-in' : ''} no-scrollbar h-full overflow-y-auto pb-32`}
+      className={`profile-ink relative ${variant === 'friend' ? 'screen-in' : ''} no-scrollbar h-full overflow-y-auto pb-[calc(8rem+var(--safe-bottom))]`}
     >
       {variant === 'friend' && <ScreenHeader title="" onBack={goBack} />}
       {variant === 'own' && (
@@ -122,7 +122,7 @@ export default function Profile({
         </button>
       )}
 
-      <div className="profile-identity flex flex-col items-center pt-10">
+      <div className="profile-identity flex flex-col items-center pt-[calc(2.5rem+var(--safe-top))]">
         <div className="rounded-full border border-white/15 bg-white/[0.05] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,.28)] backdrop-blur-xl">
           <Avatar handle={shown.handle} role={variant === 'own' ? 'you' : 'passer'} size={72} />
         </div>

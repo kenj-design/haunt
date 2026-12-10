@@ -11,7 +11,6 @@ import AppProvider from './context/AppProvider'
 import { useApp } from './context/appState'
 import Onboarding from './screens/Onboarding'
 import HauntDetail from './screens/HauntDetail'
-import DropHaunt from './screens/DropHaunt'
 import Lineage from './screens/Lineage'
 import PassHaunt from './screens/PassHaunt'
 import Profile from './screens/Profile'
@@ -29,6 +28,33 @@ import AccountCredentials from './screens/AccountCredentials'
  */
 const MapScreen = lazy(() => import('./screens/MapScreen'))
 const DesignPreview = lazy(() => import('./screens/DesignPreview'))
+/*
+ * Leaving a place carries the distortion wave, a WebGL effect about as heavy as
+ * every other screen put together, and nobody needs it until they tap drop. It
+ * is split out like the map, then fetched in the background once the map is up
+ * so the tap still opens it straight away.
+ */
+const loadDropHaunt = () => import('./screens/DropHaunt')
+const DropHaunt = lazy(loadDropHaunt)
+
+/**
+ * Fetch the screens that were split out, once the phone has a quiet moment —
+ * during onboarding too, so the map is already here when it ends.
+ */
+function usePrefetchScreens() {
+  useEffect(() => {
+    const run = () => {
+      void import('./screens/MapScreen')
+      void loadDropHaunt()
+    }
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(run, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = globalThis.setTimeout(run, 1500)
+    return () => globalThis.clearTimeout(id)
+  }, [])
+}
 
 /** What a split screen shows while it arrives: the ground it will land on. */
 function ScreenFallback() {
@@ -40,7 +66,7 @@ function TabBar({ openNearby, closeNearby }: { openNearby: () => void; closeNear
   if (screen.name !== 'map' && screen.name !== 'profile') return null
   return (
     <nav
-      className={`app-tab-surface pointer-events-none absolute left-1/2 z-[55] -translate-x-1/2 rounded-full p-1.5 bottom-5`}
+      className={`app-tab-surface pointer-events-none absolute left-1/2 z-[55] -translate-x-1/2 rounded-full p-1.5 bottom-[calc(1.25rem+var(--safe-bottom))]`}
       aria-label="primary navigation"
     >
       <div className="pointer-events-auto flex items-center gap-1">
@@ -154,7 +180,7 @@ function ErrorToast() {
       role="alert"
       /* Sits at the bottom, above the home indicator: the top of the frame is
          already busy with the map's controls and the missed-visit prompt. */
-      className={`ink-notice glass-panel ${leaving ? 'banner-out' : 'banner-in'} absolute inset-x-4 bottom-6 z-[60] flex items-center gap-3 rounded-[22px] px-4 py-3`}
+      className={`ink-notice glass-panel ${leaving ? 'banner-out' : 'banner-in'} absolute inset-x-4 bottom-[calc(1.5rem+var(--safe-bottom))] z-[60] flex items-center gap-3 rounded-[22px] px-4 py-3`}
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget && event.animationName === 'banner-out') finish()
       }}
@@ -168,7 +194,7 @@ function ErrorToast() {
         type="button"
         onClick={() => setLeaving(true)}
         aria-label="dismiss"
-        className="pressable shrink-0 cursor-pointer text-ink-3 transition-colors duration-200 hover:text-ink"
+        className="pressable tap-slop shrink-0 cursor-pointer text-ink-3 transition-colors duration-200 hover:text-ink"
       >
         <X size={14} strokeWidth={1.6} />
       </button>
@@ -246,6 +272,7 @@ function Router({ sheetOpen, setSheetOpen, pendingNearby, showPendingNearby }: {
 
 function Shell() {
   const { onboarded, needsCredentials, tab } = useApp()
+  usePrefetchScreens()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [pendingNearby, setPendingNearby] = useState(false)
   const showPendingNearby = useCallback(() => {
@@ -280,7 +307,7 @@ function Shell() {
               </div>
             </div>
             <TabBar openNearby={openNearby} closeNearby={closeNearby} />
-            <span className="pointer-events-none absolute bottom-1.5 left-1/2 z-50 h-1 w-28 -translate-x-1/2 rounded-full bg-white/75" />
+            <span className="pointer-events-none absolute bottom-1.5 left-1/2 z-50 hidden h-1 w-28 sm:block -translate-x-1/2 rounded-full bg-white/75" />
           </>
         )}
         <ErrorToast />

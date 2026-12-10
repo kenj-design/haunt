@@ -3,11 +3,9 @@ import type { AnimationEvent, CSSProperties } from 'react'
 import PhoneFrame from './PhoneFrame'
 import { PrimaryButton } from './ui'
 import Stamp from './Stamp'
-import splashScene from '../splash/splash.html?raw'
 import '../splash/splash.css'
+import { splashScene } from '../splash/scene'
 import { SPLASH_EXIT_MS } from '../splash/timing'
-
-const LOADING_SCENE = splashScene.replace(/<!--[\s\S]*?-->/g, '')
 
 /**
  * What the app shows before there is anything to show.
@@ -82,7 +80,7 @@ export default function BootScreen({
           }
         }}
         // Our own static file, not user content.
-        dangerouslySetInnerHTML={{ __html: LOADING_SCENE }}
+        dangerouslySetInnerHTML={{ __html: splashScene() }}
       />
     )
   }

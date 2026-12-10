@@ -49,7 +49,7 @@ export default function PhotoGallery({
       aria-label={label}
       className="photo-gallery fade-in absolute inset-0 z-[70] flex flex-col"
     >
-      <header className="flex min-h-16 shrink-0 items-center justify-end px-4 pt-2">
+      <header className="flex min-h-16 shrink-0 items-center justify-end px-4 pt-[calc(0.5rem+var(--safe-top))]">
         <button
           ref={closeRef}
           type="button"

@@ -244,7 +244,7 @@ export default function ArrivalNoteComposer({
         {!hasText && (
           <button
             type="button"
-            className="notes-arrival-mic pressable"
+            className="notes-arrival-mic pressable tap-slop"
             onClick={startRecording}
             aria-label="Record a note"
           >

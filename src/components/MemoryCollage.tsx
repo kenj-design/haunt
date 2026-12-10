@@ -163,9 +163,9 @@ export default function MemoryCollage({
             <span>swipe for another · tap to unfold</span>
             {haunts.length > 1 && (
               <div className="memory-stack-arrows" aria-label="Browse your haunts">
-                <button type="button" className="pressable" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
+                <button type="button" className="pressable tap-slop" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
                 <span>{Math.min(index, haunts.length - 1) + 1} / {haunts.length}</span>
-                <button type="button" className="pressable" onClick={() => move(1)} aria-label="next haunt"><ArrowRight size={15} strokeWidth={1.5} /></button>
+                <button type="button" className="pressable tap-slop" onClick={() => move(1)} aria-label="next haunt"><ArrowRight size={15} strokeWidth={1.5} /></button>
               </div>
             )}
           </div>

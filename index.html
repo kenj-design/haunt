@@ -26,6 +26,18 @@
       its own storage container that the seven-day cap does not touch, and these
       are what make iOS offer that rather than a plain bookmark.
     -->
+    <!--
+      iOS zooms the whole page into any field set smaller than 16px when it is
+      focused, and leaves it zoomed: the sign-in, credentials and pass-note
+      fields are 14–15px by design. maximum-scale stops that, and iOS (unlike
+      Android) still lets people pinch-zoom past it, so it is added there only.
+    -->
+    <script>
+      if (/iP(hone|od|ad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        var viewport = document.querySelector('meta[name=viewport]')
+        if (viewport) viewport.content += ', maximum-scale=1'
+      }
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Haunt" />

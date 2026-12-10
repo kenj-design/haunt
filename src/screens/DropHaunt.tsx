@@ -251,7 +251,7 @@ export default function DropHaunt() {
       scrub={waveProgress} palette="#c8c9cc" capture={false} live={false} waveStyle={{ aberration: 0, particleCount: 4, amplitude: 16, rimStrength: 0.55, hairlineOpacity: 0.3, gatherGlow: 0.15 }}>
       <div
         ref={scrollRef}
-        className="drop-screen drop-screen-notes screen-in no-scrollbar h-full overflow-y-auto pb-5"
+        className="drop-screen drop-screen-notes screen-in no-scrollbar h-full overflow-y-auto pb-[calc(1.25rem+var(--safe-bottom))]"
         /* Under fog the form is still there and still scrollable, which would let
            a stray touch or a tab press wander into a screen nobody can see. */
         inert={dropped !== null || drawingSymbol}

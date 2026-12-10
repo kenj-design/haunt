@@ -268,7 +268,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
   return (
     <div className="ink-surface haunt-detail-ink relative h-full">
       <div
-        className="screen-in no-scrollbar h-full overflow-y-auto pb-10"
+        className="screen-in no-scrollbar h-full overflow-y-auto pb-[calc(2.5rem+var(--safe-bottom))]"
         /* Nothing behind a fullscreen photo should be reachable through it. */
         inert={galleryAt !== null}
       >
