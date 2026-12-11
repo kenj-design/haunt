@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AnimationEvent, CSSProperties } from 'react'
 import PhoneFrame from './PhoneFrame'
 import { PrimaryButton } from './ui'
@@ -16,8 +16,8 @@ import { SPLASH_EXIT_MS } from '../splash/timing'
  * While loading it is not a screen of its own: it is the splash from
  * index.html, drawn from the same file (`src/splash/`), carried on from the
  * same moment. `--splash-t` shifts every animation back by however long the
- * page has been open, so if the lamp was halfway drawn when React replaced the
- * inline copy, it is halfway drawn here too. Nothing restarts or jumps.
+ * page has been open, so if the word was halfway written when React replaced
+ * the inline copy, it is halfway written here too. Nothing restarts or jumps.
  *
  * And it is not cut away when the data lands. `AppProvider` keeps it up until
  * the drawing has finished, then puts the next screen beneath it and passes
@@ -44,15 +44,6 @@ export default function BootScreen({
   // Read once: the offset is where the drawing was when this took over.
   const [elapsed] = useState(() => Math.round(performance.now()))
 
-  // The mark's ghost is SMIL, which keeps its own clock from when it was put
-  // in the page rather than reading --splash-t: set it to the page's time so
-  // it too carries on from where the inline copy had got to.
-  const sceneRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const mark = sceneRef.current?.querySelector<SVGSVGElement>('.boot-splash-mark-live')
-    mark?.setCurrentTime(elapsed / 1000)
-  }, [elapsed])
-
   // The fade's own end event is the signal, but not the only one: if it never
   // fires — a hidden tab, a stylesheet that failed — the splash must not sit
   // over the app forever. A beat past the fade's length, it goes regardless.
@@ -68,7 +59,6 @@ export default function BootScreen({
         id="boot-splash"
         role="status"
         aria-label="Loading"
-        ref={sceneRef}
         data-leaving={leaving || undefined}
         aria-hidden={leaving || undefined}
         style={{ '--splash-t': `-${elapsed}ms` } as CSSProperties}

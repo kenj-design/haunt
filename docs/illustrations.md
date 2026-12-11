@@ -222,13 +222,13 @@ and the mapping lives in `src/lib/art.ts`.
 | `cottages.svg` | `onboardInvite` | Onboarding 5 — bring a friend |
 | `doorway.svg` | `onboardWaiting` | Onboarding 6 — that is the whole app |
 | `key.svg` | `recovery` | Legacy recovery, and setting sign-in details |
-| `lamp-dark.svg` | `dark` | Boot failure — the splash's lamp, gone out |
+| `lamp-dark.svg` | `dark` | Boot failure — a street lamp, gone out |
 | `empty-ground.svg` | `mapEmpty` | Nothing near you on the map |
 | `envelope.svg` | `newsEmpty` | Empty Quiet News |
 | `frames.svg` | `keepsakesEmpty` | Profile with no keepsakes |
 | `bench-tree.svg` | `friendsEmpty` | Profile with no friends |
 | `archway.svg` | `chainEmpty` | Empty lineage |
-| `src/splash/splash.html` | — | The splash: a lamp lighting a bench in fog |
+| `src/splash/splash.html` | — | The splash: the mark writing itself in |
 | `/icon-512.png` | — | Browser, Home Screen and install icon |
 
 The raster plates the onboarding scenes were redrawn from — and the older,
@@ -237,7 +237,7 @@ README saying what each one was.
 
 ## The drawn engravings
 
-The onboarding prologue plates are drawn exactly as the splash is: one subject
+The onboarding prologue plates are all drawn the same way: one subject
 on a patch of stippled ground, fog low across it, and where there is light, a
 soft glow that comes on and breathes (`glow()` and `.ink-light-*`).
 
@@ -247,7 +247,7 @@ a grey per plane, black hatching clipped to each plane and graded toward its
 shadow (stopping short of the lit face), stipple and cracks for texture, wear
 specks, and the heavy horizontal bars a vignette rests on. Because hatching is
 clipped in the script rather than by SVG, every line traces exactly its visible
-length — which is what lets them draw themselves in the way the splash does:
+length — which is what lets them draw themselves in:
 contours traced, masses flooded, shadow cut line by line, stipple pressed, fog
 sliding in. Change the script and rerun it; don't edit the SVGs by hand.
 
@@ -305,12 +305,9 @@ anything that names a real place.**
 ## The mark
 
 "haunt" is lettered by hand in the drawings' own ink — condensed, leaning a
-little forward, a dry second pass beside each stroke. On the splash a
-little sheet ghost (two eyes, no mouth), its cloth streaming out behind it
-and rippling as it goes, glides once across the word —
-rising over the "h", sinking softly through the middle, lifting away past
-the "t" — and the letters write themselves in as it passes, its footprints
-(`passing_ghost()`, SMIL; BootScreen seeks it to the page clock). `wordmark()` in
-`scripts/gen-art.py` draws it twice: animated into the splash (it writes
-itself in under the lamp), and still into `src/art/brand/wordmark.svg` for the
+little forward, a dry second pass beside each stroke. It is the whole
+splash: on black and drifting fog, the word writes itself in stroke by
+stroke, in the order a hand would, and holds. `wordmark()` in
+`scripts/gen-art.py` draws it twice: animated into the splash, and still into
+`src/art/brand/wordmark.svg` for the
 map's top bar. The app icon (`public/icon-512.png`) is not yet redrawn.

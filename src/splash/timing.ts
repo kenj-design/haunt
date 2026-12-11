@@ -1,19 +1,17 @@
 /**
  * When the splash's drawing has finished, in ms of page time.
  *
- * The last beats are the mark — a little ghost drifts across "haunt" and the
- * letters write themselves in as it passes, the last by 2800ms, the ghost
- * gone off the end by 3030ms — and the lamp lit and fog in by 2800ms. A
- * short beat after that so it is seen to land. Changing the delays in
+ * The splash is the mark writing itself in, stroke by stroke; gen-art.py
+ * prints when the last stroke lands (about 1880ms), and this is a short beat
+ * after it so the word is seen to land. Changing the delays in
  * scripts/gen-art.py or the durations in splash.css means changing this
  * too — `AppProvider` holds the app back until this moment.
- * gen-art.py prints when the splash drawing lands; keep it at or under this.
  */
-export const SPLASH_DRAWN_MS = 3100
+export const SPLASH_DRAWN_MS = 2000
 
 /**
  * How long the finished splash stays up before the app comes in: long enough
- * to sit with the lamp lit and the mark written, not just to see it land.
+ * to read the word once it is written, not just to see it land.
  */
 export const SPLASH_LINGER_MS = 900
 
