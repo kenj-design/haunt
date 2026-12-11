@@ -4144,3 +4144,39 @@ body:has(.map-sheet[data-sheet-open='true']) .app-tab-surface { z-index: 10; vis
 .symbol-draw-header { padding-top: calc(16px + var(--safe-top)); }
 .symbol-draw-content { padding-bottom: calc(30px + var(--safe-bottom)); }
 .profile-news { top: calc(12px + var(--safe-top)); }
+
+/*
+ * One ring per field. A text field already has a drawn edge, so focus
+ * brightens that edge instead of adding outlines around it: before this the
+ * wrapper, the input inside it and a soft halo could each draw their own ring,
+ * and on a phone, where every tap on a field counts as keyboard-style focus,
+ * all of them showed at once. The drop screen's name and note do the same
+ * with the underline and the sketched box drawn around them.
+ */
+.onboarding-shell .onboarding-field:focus-within,
+.ink-surface .onboarding-field:focus-within,
+.profile-ink .glass-control:has(input):focus-within {
+  outline: none;
+  box-shadow: none;
+}
+.onboarding-shell .onboarding-field:focus-within::before { filter: brightness(1.75); }
+.ink-surface .onboarding-field:not(.onboarding-shell *):focus-within,
+.profile-ink .glass-control:has(input):focus-within { border-color: rgba(242, 242, 244, 0.92); }
+.ink-surface .onboarding-field :is(input, textarea):focus-visible,
+.onboarding-field :is(input, textarea):focus-visible { outline: none; box-shadow: none; }
+textarea.glass-control:focus,
+.ink-surface textarea.glass-control:focus-visible,
+.notes-story-editor:focus,
+.ink-surface .notes-story-editor:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: rgba(242, 242, 244, 0.92);
+}
+.glass-control input:focus,
+.glass-control input:focus-visible { outline: none; box-shadow: none; }
+.drop-screen-notes .notes-name-input:focus-visible,
+.drop-screen-notes .notes-arrival-editor:focus-visible { outline: none; }
+.drop-screen-notes .notes-place-row::after { transition: background-color 160ms var(--ease-out); }
+.drop-screen-notes .notes-place-row:has(.notes-name-input:focus)::after { background: rgba(242, 242, 244, 0.85); }
+.notes-note-outline { transition: opacity 160ms var(--ease-out); }
+.drop-screen-notes .notes-main-note-section:has(.notes-arrival-editor:focus) .notes-note-outline { opacity: 0.85; }
