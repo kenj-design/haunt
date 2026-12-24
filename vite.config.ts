@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
@@ -40,6 +41,55 @@ function inlineSplash(): Plugin {
   }
 }
 
+/** Cache only the versioned app shell, never API responses or private media. */
+function offlineShell(): Plugin {
+  return {
+    name: 'haunt:offline-shell',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const assets = Object.keys(bundle).filter((name) => name === 'index.html' || name.startsWith('assets/')).map((name) => `/${name}`)
+      const files = [...assets, '/manifest.webmanifest', '/icon-512.png']
+      const version = createHash('sha256').update(files.join('\n')).digest('hex').slice(0, 12)
+      const source = `const CACHE = 'haunt-shell-${version}';
+const FILES = ${JSON.stringify(files)};
+self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  const old = (await caches.keys()).filter(name => name.startsWith('haunt-shell-'));
+  await Promise.all(old.slice(0, -2).map(name => caches.delete(name)));
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET') return;
+  if (url.hostname === 'tiles.openfreemap.org') {
+    const cache = caches.open('haunt-public-map-v1');
+    const update = cache.then(async store => {
+      const response = await fetch(request);
+      if (response.ok) {
+        await store.put(request, response.clone());
+        const keys = await store.keys();
+        if (keys.length > 128) await store.delete(keys[0]);
+      }
+      return response;
+    });
+    event.waitUntil(update.catch(() => undefined));
+    event.respondWith(cache.then(store => store.match(request)).then(cached => cached || update));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match('/index.html'))));
+  } else if (FILES.includes(url.pathname) || url.pathname.startsWith('/assets/')) {
+    event.respondWith(caches.match(url.pathname).then(hit => hit || fetch(request)));
+  }
+});`
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [inlineSplash(), react(), tailwindcss()],
+  plugins: [inlineSplash(), react(), tailwindcss(), offlineShell()],
 })

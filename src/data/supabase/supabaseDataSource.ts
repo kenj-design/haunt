@@ -81,6 +81,9 @@ function toDataErrorFrom(error: PostgrestError | Error, fallback: string): DataE
     return new DataError('network', fallback, { cause: error })
   }
   const message = error.message || fallback
+  if ((!error.code && /fetch|network|connection/i.test(message)) || !navigator.onLine) {
+    return new DataError('network', fallback, { cause: error })
+  }
   switch (error.code) {
     case 'PGRST116': // no rows where exactly one was expected
     case 'P0002':
@@ -164,6 +167,9 @@ export function createSupabaseDataSource(
   async function requireUserId(): Promise<string> {
     const { data, error } = await supabase.auth.getUser()
     if (error || !data.user) {
+      if (error && (error.name === 'AuthRetryableFetchError' || !navigator.onLine)) {
+        throw new DataError('network', "couldn't reach your places", { cause: error })
+      }
       throw new DataError('not-permitted', 'you are signed out', { cause: error })
     }
     return data.user.id

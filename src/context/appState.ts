@@ -71,6 +71,8 @@ export interface AppState {
   // --- request state ---
   /** True while any mutation is in flight. */
   isBusy: boolean
+  /** The last snapshot may be stale while the connection is unavailable. */
+  offline: boolean
   /** The last action failure, in words a person can read. */
   error: string | null
   dismissError: () => void

@@ -7,6 +7,7 @@ import { BACK, usePhoneBack } from '../lib/phoneBack'
 import { createAuthGateway } from '../data/auth'
 import type { AuthGateway } from '../data/auth'
 import { createDataSource, toDataError } from '../data'
+import { readSnapshot, writeSnapshot, removeSnapshot, readCachedSession, writeCachedSession, removeCachedSession } from '../data/snapshotCache'
 import type { AppSnapshot, HauntDataSource } from '../data'
 import type { Haunt, HauntDraft } from '../domain'
 import type { UserLocation } from '../lib/geo'
@@ -56,6 +57,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // `null` once resolved means this backend has no accounts, so there is no
   // sign-in step and nothing to recover.
   const authGatewayRef = useRef<AuthGateway | null | undefined>(undefined)
+  const cacheAccountRef = useRef<string | null>(null)
+  const revisionRef = useRef(0)
+  const refreshingRef = useRef(false)
+  const pendingRef = useRef(0)
+  const refreshNeededRef = useRef(false)
+  const refreshRef = useRef<() => void>(() => undefined)
 
   /**
    * The live data source.
@@ -82,6 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<BootStatus>('loading')
   const [bootError, setBootError] = useState<string | null>(null)
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null)
+  const [offline, setOffline] = useState(!navigator.onLine)
 
   const [pendingCount, setPendingCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -120,18 +128,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const gateway = authGatewayRef.current
       setHasAccounts(gateway !== null)
 
+      let cacheAccount: string | null = null
       if (gateway) {
-        const session = await gateway.currentSession()
+        let session
+        try {
+          session = !navigator.onLine ? await readCachedSession() : await gateway.currentSession()
+        } catch (cause) {
+          if (toDataError(cause, "couldn't reach your account").code !== 'network') throw cause
+          session = await readCachedSession()
+        }
         if (!session) {
           setStatus('signed-out')
           return
         }
+        cacheAccount = session.userId
+        if (navigator.onLine) void writeCachedSession(session)
         setNeedsCredentials(session.needsCredentials)
         setAccountUsername(session.username)
       }
 
+      cacheAccountRef.current = cacheAccount
       dataSourceRef.current ??= await createDataSource()
-      const loaded = await dataSourceRef.current.loadSnapshot()
+      let loaded: AppSnapshot
+      try {
+        if (!navigator.onLine && cacheAccount) {
+          const cached = await readSnapshot(cacheAccount)
+          if (cached) {
+            setOffline(true)
+            setSnapshot(cached)
+            setTabState('map')
+            setStack([{ name: 'map' }])
+            setStatus('ready')
+            return
+          }
+        }
+        loaded = await dataSourceRef.current.loadSnapshot()
+        setOffline(!navigator.onLine)
+      } catch (cause) {
+        const error = toDataError(cause, "couldn't reach your places")
+        const cached = cacheAccount && (!navigator.onLine || error.code === 'network')
+          ? await readSnapshot(cacheAccount)
+          : undefined
+        if (!cached) throw cause
+        loaded = cached
+        setOffline(true)
+      }
       setSnapshot(loaded)
       setTabState('map')
       setStack([{ name: 'map' }])
@@ -145,6 +186,58 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void boot()
   }, [boot])
+
+  useEffect(() => {
+    const account = cacheAccountRef.current
+    if (snapshot && account) void writeSnapshot(account, snapshot)
+  }, [snapshot])
+
+  useEffect(() => {
+    if (status !== 'ready') return
+    const markOffline = () => setOffline(true)
+    const refresh = async () => {
+      if (!navigator.onLine) return
+      if (refreshingRef.current || pendingRef.current) {
+        refreshNeededRef.current = true
+        return
+      }
+      refreshNeededRef.current = false
+      const source = dataSourceRef.current
+      const account = cacheAccountRef.current
+      if (!source) return
+      const revision = revisionRef.current
+      refreshingRef.current = true
+      try {
+        const fresh = await source.loadSnapshot()
+        if (revision === revisionRef.current && account === cacheAccountRef.current && !pendingRef.current) {
+          setSnapshot(fresh)
+          setOffline(!navigator.onLine)
+        } else if (account === cacheAccountRef.current) {
+          refreshNeededRef.current = true
+        }
+      } catch (cause) {
+        const failure = toDataError(cause, "couldn't refresh your places")
+        if (!navigator.onLine || failure.code === 'network') setOffline(true)
+        else setError(failure.message)
+      } finally {
+        refreshingRef.current = false
+        if (refreshNeededRef.current && !pendingRef.current) void refresh()
+      }
+    }
+    refreshRef.current = () => { void refresh() }
+    const foreground = () => { if (document.visibilityState === 'visible') void refresh() }
+    const timer = window.setInterval(() => { if (navigator.onLine && offline) void refresh() }, 30000)
+    window.addEventListener('offline', markOffline)
+    window.addEventListener('online', refresh)
+    document.addEventListener('visibilitychange', foreground)
+    return () => {
+      window.clearInterval(timer)
+      refreshRef.current = () => undefined
+      window.removeEventListener('offline', markOffline)
+      window.removeEventListener('online', refresh)
+      document.removeEventListener('visibilitychange', foreground)
+    }
+  }, [status, offline])
 
   useEffect(() => {
     if (splashDrawn) return
@@ -175,6 +268,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       failureMessage: string,
       onSuccess?: (result: T) => void,
     ): Promise<boolean> => {
+      revisionRef.current += 1
+      pendingRef.current += 1
       setPendingCount((count) => count + 1)
       setError(null)
       try {
@@ -183,9 +278,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         onSuccess?.(result)
         return true
       } catch (cause) {
-        setError(toDataError(cause, failureMessage).message)
+        const failure = toDataError(cause, failureMessage)
+        if (!navigator.onLine || failure.code === 'network') {
+          setOffline(true)
+          setError('connection lost · check before trying again')
+        } else setError(failure.message)
         return false
       } finally {
+        pendingRef.current -= 1
+        if (!pendingRef.current && refreshNeededRef.current) refreshRef.current()
         setPendingCount((count) => count - 1)
       }
     },
@@ -295,6 +396,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     // The data source caches rows for the account that just left, so it is
     // rebuilt on the next sign-in rather than reused.
+    const oldAccount = cacheAccountRef.current
+    cacheAccountRef.current = null
+    revisionRef.current += 1
+    if (oldAccount) await removeSnapshot(oldAccount)
+    await removeCachedSession()
     dataSourceRef.current = undefined
     setSnapshot(null)
     setNeedsCredentials(false)
@@ -337,6 +443,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
    */
   const claimOnboardingHandle = useCallback(
     async (handle: string): Promise<string | null> => {
+      revisionRef.current += 1
+      pendingRef.current += 1
       setPendingCount((count) => count + 1)
       setError(null)
       try {
@@ -350,6 +458,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setError(message)
         return message
       } finally {
+        pendingRef.current -= 1
+        if (!pendingRef.current && refreshNeededRef.current) refreshRef.current()
         setPendingCount((count) => count - 1)
       }
     },
@@ -357,6 +467,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const requestLocation = useCallback(async () => {
+    revisionRef.current += 1
+    pendingRef.current += 1
     setPendingCount((count) => count + 1)
     setError(null)
     try {
@@ -368,6 +480,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setError(toDataError(cause, "couldn't get your location").message)
       return false
     } finally {
+      pendingRef.current -= 1
+      if (!pendingRef.current && refreshNeededRef.current) refreshRef.current()
       setPendingCount((count) => count - 1)
     }
   }, [source])
@@ -561,6 +675,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAccountCredentials,
       signOut,
       isBusy: pendingCount > 0,
+      offline,
       error,
       dismissError,
       completeOnboarding,
@@ -591,6 +706,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     focusHauntId,
     location,
     pendingCount,
+    offline,
     error,
     dismissError,
     needsCredentials,

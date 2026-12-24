@@ -4297,3 +4297,8 @@ textarea.glass-control:focus,
 .drop-screen-notes .notes-place-row:has(.notes-name-input:focus)::after { background: rgba(242, 242, 244, 0.85); }
 .notes-note-outline { transition: opacity 160ms var(--ease-out); }
 .drop-screen-notes .notes-main-note-section:has(.notes-arrival-editor:focus) .notes-note-outline { opacity: 0.85; }
+
+.offline-notice { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; z-index: 80; transform: translateX(-50%); padding: 7px 12px; border: 1px solid rgba(242,242,244,.45); border-radius: 9px 11px 8px 10px; background: #101114; color: #e4e4e6; font-size: 11px; white-space: nowrap; pointer-events: none; }
+
+/* Keep pinch and pan gestures on the map, without disabling page zoom elsewhere. */
+.haunt-map .maplibregl-canvas, .zone-picker-map .leaflet-container { touch-action: none; }

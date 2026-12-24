@@ -62,6 +62,9 @@ export function createSupabaseAuthGateway(): AuthGateway {
   return {
     async currentSession() {
       const { data, error } = await supabase.auth.getSession()
+      if (error && (error.name === 'AuthRetryableFetchError' || !navigator.onLine)) {
+        throw new DataError('network', "couldn't reach your account", { cause: error })
+      }
       if (error || !data.session) return null
       return toSession(data.session.user)
     },

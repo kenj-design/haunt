@@ -36,6 +36,12 @@ void navigator.storage?.persist?.()?.catch(() => undefined)
 // Before React mounts over it: BootScreen redraws the splash from this copy.
 captureSplashScene()
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
