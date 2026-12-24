@@ -150,8 +150,6 @@ export default function DropHaunt() {
   const [drawingSymbol, setDrawingSymbol] = useState(false)
   const [vibes, setVibes] = useState<string[]>([])
   const [arrivalNote, setArrivalNote] = useState('')
-  const [arrivalNoteAudioUrl, setArrivalNoteAudioUrl] = useState<string | null>(null)
-  const [arrivalNoteAudioDuration, setArrivalNoteAudioDuration] = useState(0)
   const [radius, setRadius] = useState(DEFAULT_ZONE_RADIUS_M)
   const [zoneEditing, setZoneEditing] = useState(false)
   const [whosHere, setWhosHere] = useState<string[]>([])
@@ -166,7 +164,6 @@ export default function DropHaunt() {
     photoUrls.length > 0 ||
     vibes.length > 0 ||
     arrivalNote.trim() !== '' ||
-    arrivalNoteAudioUrl !== null ||
     customSymbol.length > 0 ||
     whosHere.length > 0
 
@@ -263,18 +260,14 @@ export default function DropHaunt() {
   const drop = async (): Promise<boolean> => {
     if (!canSubmit || isBusy) return false
 
-    const hasAudioNote = arrivalNoteAudioUrl !== null
     const typedNote = arrivalNote.trim()
     const draft: HauntDraft = {
       name: name.trim(),
       sigilPath: symbol === -1 ? customSymbol : HAUNT_SYMBOLS[symbol].path,
       vibeTags: vibes,
       bestTimeTags: [],
-      // A voice note replaces a typed one rather than sitting alongside it.
-      arrivalNoteKind: hasAudioNote ? 'audio' : typedNote ? 'text' : null,
-      arrivalNote: hasAudioNote ? '' : typedNote,
-      arrivalNoteAudioUrl: arrivalNoteAudioUrl ?? undefined,
-      arrivalNoteAudioDuration: hasAudioNote ? arrivalNoteAudioDuration : undefined,
+      arrivalNoteKind: typedNote ? 'text' : null,
+      arrivalNote: typedNote,
       zone: {
         ...zonePoint,
         radiusM: radius,
@@ -457,21 +450,7 @@ export default function DropHaunt() {
               <LockKeyhole size={14} strokeWidth={1.45} aria-hidden="true" />
             </div>
             <div className="notes-main-note-field">
-              <ArrivalNoteComposer
-                value={arrivalNote}
-                audioUrl={arrivalNoteAudioUrl}
-                audioDuration={arrivalNoteAudioDuration}
-                onTextChange={(value) => {
-                  setArrivalNoteAudioUrl(null)
-                  setArrivalNoteAudioDuration(0)
-                  setArrivalNote(value)
-                }}
-                onAudioChange={(url, duration) => {
-                  setArrivalNote('')
-                  setArrivalNoteAudioUrl(url)
-                  setArrivalNoteAudioDuration(duration)
-                }}
-              />
+              <ArrivalNoteComposer value={arrivalNote} onTextChange={setArrivalNote} />
             </div>
           </section>
 

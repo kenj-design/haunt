@@ -207,6 +207,15 @@ changes laid over it, so there is never anything to roll back.
   whatever depended on it.
 - Signing out leaves unsent changes on the phone for that account's return.
 
+## Voice notes
+
+Taken out on 2026-12-24, perhaps to return. Recordings were saved as the phone's
+own `blob:` address and never uploaded, so nobody else could play them. The
+database columns and `arrivalNoteAudio*` fields are still there. Bringing it
+back means uploading the recording and signing its URL the way photos are, and
+holding it in the outbox as a Blob; the recorder and player are in git history
+(`src/components/ArrivalNoteComposer.tsx`, before this date).
+
 ## Test data
 
 Accounts from verification runs: `@alpha`, `@beta`, `@gamma`, `@testghost`,

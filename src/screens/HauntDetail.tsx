@@ -45,7 +45,6 @@ import {
 import ShareStory from '../components/ShareStory'
 import { inviteLabel } from '../lib/invite'
 import { stringSeed } from '../lib/seed'
-import { AudioNotePlayer } from '../components/ArrivalNoteComposer'
 import PhotoGallery from '../components/PhotoGallery'
 import { isGroupFounded } from '../domain'
 import type { Haunt } from '../domain'
@@ -82,14 +81,6 @@ function ArrivalNoteContent({ haunt }: { haunt: Haunt }) {
       <p className="mt-3 text-[14px] leading-[1.6] text-note-ink/80">
         saved that you made it. the note opens once you’re back online.
       </p>
-    )
-  }
-  if (haunt.arrivalNoteKind === 'audio' && haunt.arrivalNoteAudioUrl) {
-    return (
-      <AudioNotePlayer
-        src={haunt.arrivalNoteAudioUrl}
-        duration={haunt.arrivalNoteAudioDuration}
-      />
     )
   }
   return (

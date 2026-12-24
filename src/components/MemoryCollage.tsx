@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { ArrowLeft, ArrowRight, Asterisk, MapPin, Volume2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Asterisk, MapPin, X } from 'lucide-react'
 import type { Haunt } from '../domain'
 import { usePhoneBack } from '../lib/phoneBack'
 
@@ -120,9 +120,7 @@ export default function MemoryCollage({
             {haunts.map((haunt, position) => {
               const depth = (position - index + haunts.length) % haunts.length
               const visible = depth < 3
-              const previewNote = haunt.arrivalNoteKind === 'audio'
-                ? 'A voice note waits at this place.'
-                : haunt.arrivalNote || 'A place worth keeping.'
+              const previewNote = haunt.arrivalNote || 'A place worth keeping.'
               const photo = haunt.photoUrls[0]
               return (
                 <button
@@ -231,11 +229,7 @@ export default function MemoryCollage({
 
           <div className="memory-note">
             <span className="memory-note-label">THE NOTE YOU LEFT</span>
-            {current.arrivalNoteKind === 'audio' ? (
-              <p className="memory-voice"><Volume2 size={16} strokeWidth={1.5} /> A voice note waits at this place.</p>
-            ) : (
-              <blockquote>{note ? `“${note}”` : 'No note was left here.'}</blockquote>
-            )}
+            <blockquote>{note ? `“${note}”` : 'No note was left here.'}</blockquote>
           </div>
 
           <div className="memory-footer">
