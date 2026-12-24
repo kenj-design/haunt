@@ -464,7 +464,7 @@ function SelectedPlaceCard({
   return (
     <div
       ref={cardRef}
-      className={`selected-place-card absolute inset-x-3 bottom-3 z-[60] overflow-hidden rounded-[28px] border border-white/[0.16] shadow-[0_22px_60px_rgba(0,0,0,.62)] ${isClosing ? 'is-closing' : ''}`}
+      className={`selected-place-card absolute inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] z-[60] overflow-hidden rounded-[28px] border border-white/[0.16] shadow-[0_22px_60px_rgba(0,0,0,.62)] ${isClosing ? 'is-closing' : ''}`}
       role="dialog"
       aria-label={isFof ? 'selected nearby place' : `selected place ${haunt.name}`}
       onKeyDown={(event) => {
@@ -876,7 +876,13 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
     samples: [],
   })
 
-  const closedOffset = () => (sheetRef.current?.offsetHeight ?? 0) + 12
+  // Closed, the sheet sits just past the bottom edge: its own height plus the
+  // gap it keeps above the edge, which grows by the home bar on phones with one.
+  const closedOffset = () => {
+    const sheet = sheetRef.current
+    if (!sheet) return 0
+    return sheet.offsetHeight + (Number.parseFloat(getComputedStyle(sheet).bottom) || 0)
+  }
 
   const resistedOffset = (offset: number) => {
     const max = closedOffset()
@@ -1094,12 +1100,12 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
           onOpen={() => navigate({ name: 'haunt', hauntId: selectedHaunt.id })}
         />
       )}
-      <p className="pointer-events-none absolute right-3 bottom-[88px] z-10 text-[8px] tracking-wide text-white/45">
+      <p className="pointer-events-none absolute right-3 bottom-[calc(88px+var(--safe-bottom))] z-10 text-[8px] tracking-wide text-white/45">
         {MAP_ATTRIBUTION}
       </p>
 
       {/* top bar */}
-      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 pt-2">
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 pt-[calc(0.5rem+var(--safe-top))]">
         <div>
           <span
             role="img"
@@ -1116,7 +1122,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
           // Centred by its keyframes, which bake in translate(-50%). Tailwind's
           // -translate-x-1/2 sets the separate "translate" property and the two
           // add up, so it must not be here as well.
-          className="glass-panel toast-life absolute top-16 left-1/2 z-40 rounded-full px-4 py-2 text-[12px] font-medium text-white"
+          className="glass-panel toast-life absolute top-[calc(4rem+var(--safe-top))] left-1/2 z-40 rounded-full px-4 py-2 text-[12px] font-medium text-white"
           role="status"
         >
           left in the fog
@@ -1125,7 +1131,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
 
       {/* missed visit banner */}
       {missed && (
-        <div className="arrival-prompt screen-in absolute inset-x-3 top-17 z-20 rounded-[28px] p-3.5">
+        <div className="arrival-prompt screen-in absolute inset-x-3 top-[calc(4.25rem+var(--safe-top))] z-20 rounded-[28px] p-3.5">
           <div className="flex items-start gap-3">
             <div className="arrival-prompt-icon mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
               <MapPin size={17} strokeWidth={1.55} />
@@ -1154,7 +1160,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
             </div>
             <button
               onClick={() => void dismissMissedVisit()}
-              className="pressable cursor-pointer text-ink-3 transition-colors duration-200 hover:text-ink-2"
+              className="pressable tap-slop cursor-pointer text-ink-3 transition-colors duration-200 hover:text-ink-2"
               aria-label="dismiss"
             >
               <X size={14} strokeWidth={1.5} />
@@ -1164,7 +1170,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
       )}
 
       {/* FAB */}
-      <div className="map-ink-tools glass-control absolute right-5 bottom-[96px] z-20 flex flex-col overflow-hidden rounded-[18px]">
+      <div className="map-ink-tools glass-control absolute right-5 bottom-[calc(96px+var(--safe-bottom))] z-20 flex flex-col overflow-hidden rounded-[18px]">
         <button
           type="button"
           onClick={() => zoomMap(1)}
@@ -1195,7 +1201,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
       <button
         type="button"
         onClick={() => navigate({ name: 'drop' })}
-        className="map-ink-drop pressable absolute right-5 bottom-5 z-[45] flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full"
+        className="map-ink-drop pressable absolute right-5 bottom-[calc(1.25rem+var(--safe-bottom))] z-[45] flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full"
         aria-label="drop a haunt"
       >
         <Plus size={20} strokeWidth={1.55} />
@@ -1207,7 +1213,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
         data-sheet-open={sheetOpen || dragY !== null ? 'true' : undefined}
         inert={!sheetOpen && dragY === null}
         aria-hidden={!sheetOpen && dragY === null ? true : undefined}
-        className={`map-sheet absolute inset-x-3 bottom-3 flex flex-col overflow-hidden ${
+        className={`map-sheet absolute inset-x-3 bottom-[calc(0.75rem+var(--safe-bottom))] flex flex-col overflow-hidden ${
           selectedHaunt ? 'pointer-events-none opacity-0' : 'opacity-100'
         } ${
           // The expanded sheet covers the floating controls and tab bar;
@@ -1216,7 +1222,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
         } ${
           dragY === null
               ? `transition-[transform,opacity] duration-450 [transition-timing-function:var(--ease-drawer)] ${
-                sheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%+12px)]'
+                sheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%+0.75rem+var(--safe-bottom))]'
               }`
             : ''
         }`}

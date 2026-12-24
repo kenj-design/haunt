@@ -543,38 +543,6 @@ def draw_lamp(D, start, lit=True, ink_at=None, cut_at=None):
 
 # ---- the pictures -------------------------------------------------------------
 
-def scene_splash():
-    """A lamp lighting a bench on a patch of ground, fog coming in low."""
-    D = Drawing("splash", seed=11)
-    D.raw('<defs>'
-          '<radialGradient id="splash-glow" cx="50%" cy="50%" r="50%">'
-          '<stop offset="0" stop-color="#f4f5f7" stop-opacity=".7"/>'
-          '<stop offset=".32" stop-color="#d6d8dc" stop-opacity=".26"/>'
-          '<stop offset=".68" stop-color="#9a9ea6" stop-opacity=".08"/>'
-          '<stop offset="1" stop-color="#9a9ea6" stop-opacity="0"/></radialGradient>'
-          '<radialGradient id="splash-point" cx="38%" cy="32%" r="62%">'
-          '<stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#e6e7ea"/>'
-          '<stop offset="1" stop-color="#b9bbc0" stop-opacity="0"/></radialGradient>'
-          '<radialGradient id="splash-pool" cx="50%" cy="50%" r="50%">'
-          '<stop offset="0" stop-color="#e9eaed" stop-opacity=".34"/>'
-          '<stop offset=".55" stop-color="#b8bbc1" stop-opacity=".1"/>'
-          '<stop offset="1" stop-color="#b8bbc1" stop-opacity="0"/></radialGradient>'
-          '</defs>', "under")
-    D.raw('<g class="splash-light-on" style="--d:1780ms"><ellipse cx="94" cy="131" rx="46" ry="10" fill="url(#splash-pool)"/></g>', "under")
-    D.raw('<g class="splash-light-breathe"><g class="splash-light-on" style="--d:1720ms">'
-          '<circle cx="104" cy="48" r="40" fill="url(#splash-glow)"/></g></g>', "under")
-    draw_ground(D, 84, 131, 54, 7, 135.5, 64, 280, 1480)
-    draw_bench(D, 840, ink_at=1180, cut_at=1400)
-    draw_lamp(D, 620, lit=True, ink_at=1120, cut_at=1360)
-    D.raw('<g class="splash-light-breathe"><g class="splash-light-on" style="--d:1820ms">'
-          '<circle cx="104" cy="48" r="3.4" fill="url(#splash-point)"/></g></g>', "over")
-    D.fog(wave(10, 150, 121, 0.9, 38), 1500, w=1.05, op=0.5)
-    D.fog(wave(16, 146, 123.4, 0.8, 41, 1.2), 1560, w=0.75, op=0.34)
-    D.fog(wave(22, 146, 127.8, 0.8, 44, 2.0), 1650, w=0.95, op=0.42)
-    D.fog(wave(56, 132, 88.5, 0.7, 36, 0.4), 1800, w=0.75, op=0.24)
-    return D
-
-
 def drawing_lamp_dark():
     """The same lamp, gone out, with the fog right up over it."""
     D = Drawing("ink", seed=23)
@@ -2082,7 +2050,7 @@ DRAWINGS = {
 }
 
 # ---- the mark: "haunt", lettered by hand in the drawings' ink. On the splash
-# it writes itself in, left to right, under the lamp.
+# it writes itself in, stroke by stroke, and that is the whole splash.
 
 def chaikin(pts, n=3):
     for _ in range(n):
@@ -2143,13 +2111,12 @@ def wordmark(p="ink", start=0, pace=None):
 MARK_VIEWBOX = "0 0 72 36"
 
 
-MARK_PACE = 26     # ms per unit across: the word is written in about two seconds
-MARK_START = 900   # ms: when the writing is at the word's left edge (x = 0)
+MARK_START = 200   # ms: when the splash starts writing the word
+
 
 
 SPLASH_HEADER = """<!--
-  The splash scene: a lamp lighting a bench on a patch of ground, fog coming
-  in low across it — engraved, like every other picture in the app.
+  The splash: the Haunt mark writing itself in, on the app's black and fog.
 
   This one file is the splash twice over. vite.config.ts inlines it into
   index.html, where it paints before any script or stylesheet has arrived,
@@ -2163,12 +2130,61 @@ SPLASH_HEADER = """<!--
 """
 
 
+def compact_paths(svg):
+    """Write path data as briefly as it can be without moving anything.
+
+    Every coordinate keeps the precision the drawing was made at, so not a
+    pixel moves; only the syntax gets shorter. A repeated command is left
+    implicit, as SVG allows, and numbers lose the spaces and leading zeros
+    they do not need. (Rounding to one decimal was tried: it saves more, but
+    the finest hatching shifts by a tenth of a pixel, and that was the line.)
+    """
+    import re
+    num = re.compile(r"-?\d*\.?\d+(?:e-?\d+)?")
+
+    def one(v):
+        s = f"{float(v):.2f}".rstrip("0").rstrip(".")
+        if s in ("-0", ""):
+            s = "0"
+        if s.startswith("0."):
+            s = s[1:]
+        elif s.startswith("-0."):
+            s = "-" + s[2:]
+        return s
+
+    def path(d):
+        out, prev = [], None
+        for cmd, args in re.findall(r"([MLCQZHVSTAmlcqzhvsta])([^MLCQZHVSTAmlcqzhvsta]*)", d):
+            nums = [one(n) for n in num.findall(args)]
+            body = ""
+            for n in nums:
+                # a minus sign or a leading dot already separates two numbers,
+                # unless the number before it has a dot of its own
+                if body and not (n.startswith("-") or (n.startswith(".") and "." in body.split(" ")[-1].split("-")[-1])):
+                    body += " "
+                body += n
+            implicit = cmd == prev and cmd in "LlCcQq"
+            if implicit:
+                out.append((" " if body and not body.startswith("-") else "") + body)
+            else:
+                out.append(cmd + body)
+            prev = "L" if cmd == "M" else ("l" if cmd == "m" else cmd)
+        return "".join(out)
+
+    svg = re.sub(r'(\sd=")([^"]*)(")', lambda m: m.group(1) + path(m.group(2)) + m.group(3), svg)
+    # SMIL frames of a changing path: the same, frame by frame
+    svg = re.sub(r'(attributeName="d"[^>]*?values=")([^"]*)(")',
+                 lambda m: m.group(1) + ";".join(path(v) for v in m.group(2).split(";")) + m.group(3), svg)
+    svg = re.sub(r'(values=")([^"]*)("[^>]*?attributeName="d")',
+                 lambda m: m.group(1) + ";".join(path(v) for v in m.group(2).split(";")) + m.group(3), svg)
+    return svg
+
+
 def main():
     import re
     DRAWN.mkdir(parents=True, exist_ok=True)
     for name, (make, vb, note) in DRAWINGS.items():
-        (DRAWN / f"{name}.svg").write_text(add_boil(make().svg(vb, "drawn-ink", note), name))
-    svg = scene_splash().render()
+        (DRAWN / f"{name}.svg").write_text(compact_paths(add_boil(make().svg(vb, "drawn-ink", note), name)))
     brand = ROOT / "src" / "art" / "brand"
     brand.mkdir(parents=True, exist_ok=True)
     # still, for the map's top bar: written once, not drawn in on every visit
@@ -2179,11 +2195,9 @@ def main():
             + '  <span class="boot-splash-fog boot-splash-fog-one"></span>\n'
             + '  <span class="boot-splash-fog boot-splash-fog-two"></span>\n'
             + '  <span class="boot-splash-grain"></span>\n'
-            + '  <svg class="boot-splash-scene" viewBox="0 0 160 150" aria-hidden="true" focusable="false">\n'
-            + svg + "\n  </svg>\n"
             + '  <p class="boot-splash-mark" role="img" aria-label="Haunt">'
             + f'<svg class="boot-splash-mark-live" viewBox="{MARK_VIEWBOX}" aria-hidden="true" focusable="false">'
-            + wordmark("splash", MARK_START, pace=MARK_PACE).render() + '</svg>'
+            + wordmark("splash", MARK_START).render() + '</svg>'
             + f'<svg class="boot-splash-mark-still" viewBox="{MARK_VIEWBOX}" aria-hidden="true" focusable="false">'
             + wordmark("mark").render() + '</svg></p>\n'
             + "</div>\n")
@@ -2191,18 +2205,12 @@ def main():
     sizes = {p.name: p.stat().st_size for p in sorted(DRAWN.glob("*.svg"))}
     print("drawn:", ", ".join(f"{k} {v // 1024}KB" for k, v in sizes.items()))
     print("splash:", (ROOT / "src" / "splash" / "splash.html").stat().st_size // 1024, "KB")
-    # The splash must be finished by SPLASH_DRAWN_MS. Traces and cuts land at
-    # delay + their duration; soaks take 640ms, fog slides 1000ms, light 900ms.
-    last = 0
-    for m in re.finditer(r'class="splash-(\w[\w-]*)" style="--d:(\d+)ms(?:;--dur:(\d+)ms)?', svg):
-        kind, d, dur = m.group(1), int(m.group(2)), m.group(3)
-        span = int(dur) if dur else {"soak": 640, "fog-in": 1000, "fog-drift": 1000, "light-on": 900}.get(kind, 0)
-        last = max(last, d + span)
-    mark = wordmark("splash", MARK_START, pace=MARK_PACE).render()
-    for m in re.finditer(r'class="splash-(\w[\w-]*)" style="--d:(\d+)ms(?:;--dur:(\d+)ms)?', mark):
-        last = max(last, int(m.group(2)) + int(m.group(3) or 0))
+    # The splash must be finished by SPLASH_DRAWN_MS: each stroke lands at its
+    # delay plus its duration.
+    mark = wordmark("splash", MARK_START).render()
+    last = max(int(m.group(1)) + int(m.group(2))
+               for m in re.finditer(r'class="splash-trace" style="--d:(\d+)ms;--dur:(\d+)ms"', mark))
     print("splash drawing lands at", last, "ms")
-
 
 if __name__ == "__main__":
     main()

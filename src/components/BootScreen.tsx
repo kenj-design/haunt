@@ -3,11 +3,9 @@ import type { AnimationEvent, CSSProperties } from 'react'
 import PhoneFrame from './PhoneFrame'
 import { PrimaryButton } from './ui'
 import Stamp from './Stamp'
-import splashScene from '../splash/splash.html?raw'
 import '../splash/splash.css'
+import { splashScene } from '../splash/scene'
 import { SPLASH_EXIT_MS } from '../splash/timing'
-
-const LOADING_SCENE = splashScene.replace(/<!--[\s\S]*?-->/g, '')
 
 /**
  * What the app shows before there is anything to show.
@@ -18,8 +16,8 @@ const LOADING_SCENE = splashScene.replace(/<!--[\s\S]*?-->/g, '')
  * While loading it is not a screen of its own: it is the splash from
  * index.html, drawn from the same file (`src/splash/`), carried on from the
  * same moment. `--splash-t` shifts every animation back by however long the
- * page has been open, so if the lamp was halfway drawn when React replaced the
- * inline copy, it is halfway drawn here too. Nothing restarts or jumps.
+ * page has been open, so if the word was halfway written when React replaced
+ * the inline copy, it is halfway written here too. Nothing restarts or jumps.
  *
  * And it is not cut away when the data lands. `AppProvider` keeps it up until
  * the drawing has finished, then puts the next screen beneath it and passes
@@ -72,7 +70,7 @@ export default function BootScreen({
           }
         }}
         // Our own static file, not user content.
-        dangerouslySetInnerHTML={{ __html: LOADING_SCENE }}
+        dangerouslySetInnerHTML={{ __html: splashScene() }}
       />
     )
   }

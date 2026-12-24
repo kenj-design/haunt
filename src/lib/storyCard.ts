@@ -89,6 +89,8 @@ function drawGrain(context: CanvasRenderingContext2D): void {
   }
   smallContext.putImageData(image, 0, 0)
   context.drawImage(small, 0, 0, WIDTH, HEIGHT)
+  small.width = 0
+  small.height = 0
 }
 
 /** Wraps a title onto at most two lines, longest-first. */
@@ -162,12 +164,17 @@ export async function renderStoryCard(card: StoryCard): Promise<Blob> {
   // JPEG rather than PNG: the same card is 2.5MB lossless and about a tenth of
   // that at this quality, and every one of these is re-encoded by whatever it
   // gets posted to anyway.
-  return new Promise((resolve, reject) => {
+  // Then the canvas is emptied straight away: iOS counts every live canvas
+  // against one memory cap, and this one alone is eight megabytes.
+  return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("couldn't make the image"))),
       'image/jpeg',
       0.92,
     )
+  }).finally(() => {
+    canvas.width = 0
+    canvas.height = 0
   })
 }
 

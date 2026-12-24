@@ -190,7 +190,7 @@ export function ScreenHeader({
   right?: ReactNode
 }) {
   return (
-    <header className="glass-header ink-screen-header sticky top-0 z-30 flex min-h-16 items-center gap-3 px-5 py-3">
+    <header className="glass-header ink-screen-header sticky top-0 z-30 flex min-h-16 items-center gap-3 px-5 pt-[calc(0.75rem+var(--safe-top))] pb-3">
       {onBack && (
         <button
           type="button"

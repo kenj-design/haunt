@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { captureSplashScene } from './splash/scene'
 
 // The mock backend persists everything, so there needs to be a way back to a
 // blank slate. Development only — `import.meta.env.DEV` is false in a build, so
@@ -31,6 +32,9 @@ if (import.meta.env.DEV) {
  * script-writable storage stops applying.
  */
 void navigator.storage?.persist?.()?.catch(() => undefined)
+
+// Before React mounts over it: BootScreen redraws the splash from this copy.
+captureSplashScene()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

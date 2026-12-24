@@ -163,9 +163,9 @@ export default function MemoryCollage({
             <span>swipe for another · tap to unfold</span>
             {haunts.length > 1 && (
               <div className="memory-stack-arrows" aria-label="Browse your haunts">
-                <button type="button" className="pressable" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
+                <button type="button" className="pressable tap-slop" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
                 <span>{Math.min(index, haunts.length - 1) + 1} / {haunts.length}</span>
-                <button type="button" className="pressable" onClick={() => move(1)} aria-label="next haunt"><ArrowRight size={15} strokeWidth={1.5} /></button>
+                <button type="button" className="pressable tap-slop" onClick={() => move(1)} aria-label="next haunt"><ArrowRight size={15} strokeWidth={1.5} /></button>
               </div>
             )}
           </div>
@@ -187,7 +187,7 @@ export default function MemoryCollage({
             <span className="memory-kicker">YOUR FIELD NOTES</span>
             <span className="memory-masthead-actions">
               <span className="memory-page-number">{String(Math.min(index, haunts.length - 1) + 1).padStart(2, '0')} / {String(haunts.length).padStart(2, '0')}</span>
-              <button ref={closeButton} type="button" className="memory-collapse pressable" onClick={() => closePage()} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
+              <button ref={closeButton} type="button" className="memory-collapse pressable tap-slop" onClick={() => closePage()} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
             </span>
           </div>
 

@@ -350,6 +350,9 @@ export function HoldToRelease({
           }
         }}
         onClick={(event) => event.preventDefault()}
+        // The hold outlasts a long-press, which on Android opens a context
+        // menu partway through and takes the finger with it.
+        onContextMenu={(event) => event.preventDefault()}
         data-holding={holding}
         data-released={released}
         className={`mystic-ritual-talisman group relative touch-none outline-none transition-opacity duration-300 focus-visible:ring-2 focus-visible:ring-white/40 ${

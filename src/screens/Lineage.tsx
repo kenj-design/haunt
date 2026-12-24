@@ -29,7 +29,7 @@ export default function Lineage({ hauntId }: { hauntId: string }) {
     : haunt.lineage
 
   return (
-    <div className="ink-surface screen-in no-scrollbar h-full overflow-y-auto pb-10">
+    <div className="ink-surface screen-in no-scrollbar h-full overflow-y-auto pb-[calc(2.5rem+var(--safe-bottom))]">
       <ScreenHeader title="The Haunting" serif onBack={goBack} />
 
       {/* haunt mini card */}
