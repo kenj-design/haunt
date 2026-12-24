@@ -102,7 +102,7 @@ export default function AccountCredentials({
       >
         <div className="onboarding-art onboarding-art-small">
           <div className="onboarding-stamp-print">
-            <Stamp slot="recovery" eager tilt={-1.2} className="w-[116px]" />
+            <Stamp slot="credentials" eager tilt={-1.2} className="w-[116px]" />
           </div>
         </div>
         <h1 className="text-[30px] font-semibold leading-[1.08] tracking-[-0.05em] text-white">
@@ -205,8 +205,7 @@ export default function AccountCredentials({
             </PrimaryButton>
           )}
           {setup && <p className="px-4 text-center text-[10px] leading-[1.45] text-white/30">
-            This is how you get back in from now on. The recovery code you were
-            given before will stop working.
+            This is how you get back in from now on.
           </p>}
         </div>
       </form>

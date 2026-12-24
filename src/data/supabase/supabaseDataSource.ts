@@ -170,6 +170,11 @@ export function createSupabaseDataSource(
       if (error && (error.name === 'AuthRetryableFetchError' || !navigator.onLine)) {
         throw new DataError('network', "couldn't reach your places", { cause: error })
       }
+      // Only these two mean the account or its session is really gone. Any other
+      // failure keeps the session, since a server hiccup must not sign people out.
+      if (error && (error.code === 'user_not_found' || error.name === 'AuthSessionMissingError')) {
+        throw new DataError('signed-out', 'you are signed out', { cause: error })
+      }
       throw new DataError('not-permitted', 'you are signed out', { cause: error })
     }
     return data.user.id

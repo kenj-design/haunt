@@ -25,14 +25,6 @@ export interface AuthGateway {
   signInWithUsernamePassword(username: string, password: string): Promise<AuthSession>
   setCredentials(username: string, password: string, currentPassword?: string): Promise<AuthSession>
 
-  /**
-   * Supports accounts created before username/password sign-in.
-   *
-   * Whatever was on this device before is left behind, not merged — see
-   * `supabaseAuthGateway.ts` for why merging is not on the table.
-   */
-  signInWithRecoveryCode(code: string): Promise<AuthSession>
-
   signOut(): Promise<void>
 }
 

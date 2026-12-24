@@ -259,31 +259,13 @@ the person signs in again with the same username and password. There is no email
 address for a password reset, so a forgotten password currently means losing
 access to that account.
 
-Older accounts still use their saved recovery code on the sign-in screen. After
-they sign in, the app asks them to set a username and password on the existing
-Auth user, preserving its UUID and Haunt data. That replaces the old recovery
-credentials. This migration path and the new username/password sign-up still
-need a fresh end-to-end check against the live project.
+Recovery codes, which came before usernames, are retired: the app has no way to
+enter one. Their accounts are the ones whose Auth email ends in `@haunt.invalid`
+rather than `@username.haunt.invalid`. `supabase/maintenance/` holds a read-only
+check that lists them and the statement that deletes them.
 
-### Admin recovery for alpha support
-
-The original code cannot be retrieved: it is never stored. For an alpha tester
-who loses theirs, the owner can run the local emergency reset command with the
-Supabase service-role key supplied only in the shell environment:
-
-```sh
-VITE_SUPABASE_URL=https://your-project.supabase.co \
-SUPABASE_SECRET_KEY=your-secret-key \
-node scripts/admin-reset-recovery.mjs @handle
-```
-
-The command confirms the target handle, invalidates its old code, and prints one
-new code. Never put the service-role key in Vercel, the browser bundle, or a
-client-side admin screen; it bypasses RLS and belongs only in a trusted owner
-operation.
-
-The older `service_role` key also works if that is the only elevated key your
-project shows, but Supabase now recommends the `secret` key.
+There is no support path for a forgotten password yet. The old one reissued a
+recovery code and went with them.
 
 Two things are still worth doing before this is public:
 
@@ -342,9 +324,8 @@ In rough order of how likely each is to be wrong:
 
 1. **Username/password sign-up and sign-in work.** Check that email
    confirmation is off, create an account, then sign in from a private window.
-2. **Legacy recovery migration works.** Open an older account with its saved
-   code, set a username/password, then sign out and confirm both the account and
-   its haunts return through username/password.
+2. **A deleted account lets go of its device.** Delete a signed-in test account
+   and reopen the app: it should land on sign-in, not on an error.
 3. **The migrations apply cleanly on a new project.** The existing project has
    already applied them; check a fresh `db push` before shipping schema changes.
 4. **`haunt_feed` returns rows at all.** It is the largest function here and

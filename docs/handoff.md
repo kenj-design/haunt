@@ -53,7 +53,7 @@ src/data/       the backend seam. dataSource.ts is the contract.
                 supabase/          — the real one
 src/context/    AppProvider (state) + appState (contract + useApp hook)
 src/screens/    one file per screen
-src/lib/        geo, time, seeds, ids, username aliases, legacy recovery codes
+src/lib/        geo, time, seeds, ids, username aliases
 supabase/migrations/  0001…0011
 ```
 

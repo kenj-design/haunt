@@ -85,7 +85,14 @@ export interface FriendRequestResult {
   friend: Friend | null
 }
 
-export type DataErrorCode = 'not-found' | 'not-permitted' | 'conflict' | 'network' | 'unknown'
+export type DataErrorCode =
+  | 'not-found'
+  | 'not-permitted'
+  /** The session on this device no longer belongs to any account. */
+  | 'signed-out'
+  | 'conflict'
+  | 'network'
+  | 'unknown'
 
 /**
  * A failure the UI can react to, rather than a raw driver error.

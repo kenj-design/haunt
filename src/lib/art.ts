@@ -37,8 +37,8 @@ export const DRAWN = {
   onboardInvite: 'passed-note',
   /** Onboarding 6 — that is the whole app. */
   onboardWaiting: 'doorway',
-  /** Legacy recovery and setting sign-in details: a key on a thread, tagged. */
-  recovery: 'key',
+  /** Setting sign-in details: a key on a thread, tagged. */
+  credentials: 'key',
   /** Boot failure: the splash's lamp, gone out, fog right over it. */
   dark: 'lamp-dark',
   /** Nothing near you: open ground, the ghost of a pin nobody has left. */

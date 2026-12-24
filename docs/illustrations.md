@@ -222,7 +222,7 @@ and the mapping lives in `src/lib/art.ts`.
 | `nameplate.svg` | `onboardName` | Onboarding 4 and sign-up — what friends call you |
 | `passed-note.svg` | `onboardInvite` | Onboarding 5 — bring a friend: two hands meeting under a folded note |
 | `doorway.svg` | `onboardWaiting` | Onboarding 6 — that is the whole app |
-| `key.svg` | `recovery` | Legacy recovery, and setting sign-in details |
+| `key.svg` | `credentials` | Setting sign-in details |
 | `lamp-dark.svg` | `dark` | Boot failure — a street lamp, gone out |
 | `empty-ground.svg` | `mapEmpty` | Nothing near you on the map |
 | `envelope.svg` | `newsEmpty` | Empty Quiet News |

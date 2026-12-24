@@ -178,7 +178,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setStack([{ name: 'map' }])
       setStatus('ready')
     } catch (cause) {
-      setBootError(toDataError(cause, "couldn't reach your places").message)
+      const failure = toDataError(cause, "couldn't reach your places")
+      if (failure.code === 'signed-out' && authGatewayRef.current) {
+        // The account is gone but this device still holds its session. Trying
+        // again can never work, so let go of it and show the way in.
+        const account = cacheAccountRef.current
+        cacheAccountRef.current = null
+        dataSourceRef.current = undefined
+        await authGatewayRef.current.signOut().catch(() => undefined)
+        if (account) await removeSnapshot(account)
+        await removeCachedSession()
+        setSnapshot(null)
+        setNeedsCredentials(false)
+        setAccountUsername(null)
+        setStatus('signed-out')
+        return
+      }
+      setBootError(failure.message)
       setStatus('error')
     }
   }, [])
@@ -343,14 +359,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const gateway = authGatewayRef.current
       if (!gateway) throw new Error('this backend has no accounts')
       await gateway.signInWithUsernamePassword(username, password)
-      await boot()
-    },
-    [boot],
-  )
-
-  const recoverWithCode = useCallback(
-    async (code: string) => {
-      await authGatewayRef.current?.signInWithRecoveryCode(code)
       await boot()
     },
     [boot],
@@ -680,7 +688,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dismissError,
       completeOnboarding,
       claimOnboardingHandle,
-      recoverWithCode,
       requestLocation,
       navigate,
       goBack,
@@ -716,7 +723,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signOut,
     completeOnboarding,
     claimOnboardingHandle,
-    recoverWithCode,
     requestLocation,
     navigate,
     goBack,
@@ -746,7 +752,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         <SignIn
           onCreateAccount={createAccount}
           onSignIn={signInWithPassword}
-          onRecoverWithCode={recoverWithCode}
         />
       </PhoneFrame>
     ) : status === 'ready' && value ? (

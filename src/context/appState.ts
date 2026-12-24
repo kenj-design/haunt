@@ -46,7 +46,7 @@ export interface AppState {
   friendRequests: FriendRequest[]
 
   // --- account ---
-  /** True for older anonymous and recovery-code accounts that have not migrated. */
+  /** True for a signed-in account with no username and password on it yet. */
   needsCredentials: boolean
   accountUsername: string | null
   /** Whether this backend has accounts. False on the mock backend. */
@@ -88,8 +88,6 @@ export interface AppState {
   completeOnboarding: (handle: string) => Promise<boolean>
   /** Claims a handle early so onboarding can show availability before advancing. */
   claimOnboardingHandle: (handle: string) => Promise<string | null>
-  /** Signs into an older account with its recovery code and reloads it. */
-  recoverWithCode: (code: string) => Promise<void>
   /** Asks for location only when a location-dependent screen is entered. */
   requestLocation: () => Promise<boolean>
   /**

@@ -234,7 +234,6 @@ function SignInPreviewScreen() {
     <SignIn
       onCreateAccount={async () => goBack()}
       onSignIn={async () => goBack()}
-      onRecoverWithCode={async () => goBack()}
       onBack={goBack}
     />
   )

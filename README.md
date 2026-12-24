@@ -104,9 +104,9 @@ and — importantly — for what has not yet been run against a live database, a
 
 Only the Supabase backend has accounts. Sign in with a username and password;
 the app maps the username to a private, undeliverable Supabase Auth alias, so no
-email address is needed. Older accounts can still be opened with their recovery
-code and migrated to username/password. The mock backend skips accounts and is
-a single imaginary person.
+email address is needed. The recovery codes older accounts used are retired and
+no longer open anything. The mock backend skips accounts and is a single
+imaginary person.
 
 ### Making the mock backend behave like a real one
 

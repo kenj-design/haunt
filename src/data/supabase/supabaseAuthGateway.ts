@@ -4,9 +4,9 @@
  * Usernames are hashed into private `.invalid` email aliases because Supabase
  * Auth's password flow takes an email or phone number. The alias is never shown.
  *
- * New accounts are created directly with the alias and password. Old anonymous
- * and recovery-code accounts can add username/password in place, keeping the
- * same user id and all their Haunt data.
+ * New accounts are created directly with the alias and password. An account
+ * still signed in without them can add both in place, keeping the same user id
+ * and all its Haunt data.
  *
  * SETUP: email confirmation must be off because `.invalid` aliases cannot receive
  * mail. See `docs/supabase.md`.
@@ -15,7 +15,6 @@
 import { DataError } from '../dataSource'
 import type { AuthGateway, AuthSession } from '../auth'
 import { getSupabaseClient } from './client'
-import { deriveCredentials } from '../../lib/recoveryCode'
 import { isValidUsername, normalizeUsername, usernameEmail } from '../../lib/username'
 import type { User } from '@supabase/supabase-js'
 
@@ -141,23 +140,6 @@ export function createSupabaseAuthGateway(): AuthGateway {
             'confirmations and secure email change turned off before a username ' +
             'can be attached. See docs/supabase.md.',
         )
-      }
-      return toSession(data.user)
-    },
-
-    async signInWithRecoveryCode(code: string) {
-      const { email, password } = await deriveCredentials(code)
-
-      // Whatever account is on this device is left behind rather than merged.
-      // Merging two histories would mean deciding who found what, and there is
-      // no honest answer to that — a haunt has one finder.
-      await supabase.auth.signOut()
-
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error || !data.user) {
-        // Supabase cannot distinguish a wrong code from an unused one, and it
-        // should not: telling them apart would confirm which codes are real.
-        throw new DataError('not-found', "that code doesn't open anything", { cause: error })
       }
       return toSession(data.user)
     },
