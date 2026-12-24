@@ -1,9 +1,8 @@
 /**
  * When the splash's drawing has finished, in ms of page time.
  *
- * The last beats are the mark — a little ghost drifts across "haunt" and the
- * letters write themselves in as it passes, the last by 2800ms, the ghost
- * gone off the end by 3030ms — and the lamp lit and fog in by 2800ms. A
+ * The last beats are the mark — "haunt" writes itself in, left to right, the
+ * last letter by 2800ms — and the lamp lit and fog in by 2800ms. A
  * short beat after that so it is seen to land. Changing the delays in
  * scripts/gen-art.py or the durations in splash.css means changing this
  * too — `AppProvider` holds the app back until this moment.

@@ -211,7 +211,7 @@ and the mapping lives in `src/lib/art.ts`.
 | --- | --- | --- |
 | `wall.svg` | `ghostWall` | Prologue 1 — the wall you all sat on every summer, four friends still on it in broken outline |
 | `window-light.svg` | `ghostWindow` | Prologue 2 — a light on in her window |
-| `beach.svg` | `ghostBeach` | Prologue 3 — the beach after school: a palm, a banca, the moon on the sea |
+| `boulevard.svg` | `ghostBeach` | Prologue 3 — the boulevard after school: the seawall, the sea, a palm, and the lamps coming on one after another |
 | `shopfront.svg` | `ghostShop` | Prologue 4 — two people hugging, in broken outline, among the shop shelves |
 | `bus-stop.svg` | `ghostLeaving` | Prologue 5 — a suitcase at the bus stop, lights in the fog, a plane going the same way |
 | `carved-tree.svg` | `ghostMark` | Prologue 6 — an old tree; the view closes in on the trunk and a heart is carved while you watch |
@@ -219,7 +219,7 @@ and the mapping lives in `src/lib/art.ts`.
 | `fogmap.svg` | `onboardPassed` | Onboarding 2 — nobody gets the exact spot: a town at night from above, its streets and river running into a bank of fog inside a dashed ring |
 | `zone.svg` | `zone` | Onboarding 3 — location: a pin in its zone |
 | `nameplate.svg` | `onboardName` | Onboarding 4 and sign-up — what friends call you |
-| `cottages.svg` | `onboardInvite` | Onboarding 5 — bring a friend |
+| `passed-note.svg` | `onboardInvite` | Onboarding 5 — bring a friend: two hands meeting under a folded note |
 | `doorway.svg` | `onboardWaiting` | Onboarding 6 — that is the whole app |
 | `key.svg` | `recovery` | Legacy recovery, and setting sign-in details |
 | `lamp-dark.svg` | `dark` | Boot failure — the splash's lamp, gone out |
@@ -255,6 +255,11 @@ sliding in. Change the script and rerun it; don't edit the SVGs by hand.
 
 It also writes the splash, and prints when the splash drawing lands, which must
 stay at or under `SPLASH_DRAWN_MS` in `src/splash/timing.ts`.
+
+A few drawings keep one small movement once they are finished: frames and the
+key's tag sway (`.ink-sway`), the passed note lifts (`.ink-hover`), a leaf lets
+go of the bench's tree (`.ink-leaf`). `Stamp` pauses all of it while a picture
+is scrolled away, and reduced motion turns it off.
 
 ## The share card has a different layout
 
@@ -305,12 +310,8 @@ anything that names a real place.**
 ## The mark
 
 "haunt" is lettered by hand in the drawings' own ink — condensed, leaning a
-little forward, a dry second pass beside each stroke. On the splash a
-little sheet ghost (two eyes, no mouth), its cloth streaming out behind it
-and rippling as it goes, glides once across the word —
-rising over the "h", sinking softly through the middle, lifting away past
-the "t" — and the letters write themselves in as it passes, its footprints
-(`passing_ghost()`, SMIL; BootScreen seeks it to the page clock). `wordmark()` in
+little forward, a dry second pass beside each stroke. On the splash the
+letters write themselves in, left to right, under the lamp. `wordmark()` in
 `scripts/gen-art.py` draws it twice: animated into the splash (it writes
 itself in under the lamp), and still into `src/art/brand/wordmark.svg` for the
 map's top bar. The app icon (`public/icon-512.png`) is not yet redrawn.

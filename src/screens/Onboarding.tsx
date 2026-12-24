@@ -232,17 +232,30 @@ export default function Onboarding() {
     return () => window.clearTimeout(timer)
   }, [intro])
 
+  // Leaving a prologue page takes a moment too: it fades, then the next begins.
+  // The timer rather than animationend, so a hidden tab can't strand a page.
+  const [leavingTo, setLeavingTo] = useState<{ page: number | null } | null>(null)
+  useEffect(() => {
+    if (!leavingTo) return
+    const timer = window.setTimeout(() => {
+      setIntro(leavingTo.page)
+      setLeavingTo(null)
+    }, 260)
+    return () => window.clearTimeout(timer)
+  }, [leavingTo])
+  const leaveTo = (next: number | null) => setLeavingTo((current) => current ?? { page: next })
+
   const turnPage = () => {
-    if (intro === null) return
+    if (intro === null || leavingTo) return
     if (!settled) {
       setSettled(true)
       return
     }
-    if (intro + 1 < PROLOGUE.length) setIntro(intro + 1)
+    if (intro + 1 < PROLOGUE.length) leaveTo(intro + 1)
   }
 
   const goBack = () => {
-    if (intro !== null) setIntro(Math.max(0, intro - 1))
+    if (intro !== null) leaveTo(Math.max(0, intro - 1))
     else if (step === 1) setIntro(PROLOGUE.length - 1)
     else setStep((current) => Math.max(1, current - 1))
   }
@@ -268,7 +281,7 @@ export default function Onboarding() {
         {page ? (
           <button
             type="button"
-            onClick={() => setIntro(null)}
+            onClick={() => leaveTo(null)}
             className="pressable min-h-10 w-11 cursor-pointer text-right text-[11px] text-white/38 transition-colors duration-200 hover:text-white/64"
           >
             skip
@@ -301,7 +314,7 @@ export default function Onboarding() {
               }}
               className={`prologue-page flex min-h-full cursor-pointer flex-col outline-none ${
                 settled ? 'prologue-settled' : ''
-              } ${page.slot ? '' : 'justify-center'}`}
+              } ${leavingTo ? 'is-leaving' : ''} ${page.slot ? '' : 'justify-center'}`}
             >
               {page.slot && (
                 <div className="onboarding-art">
@@ -330,7 +343,7 @@ export default function Onboarding() {
                   <div className="prologue-reveal" style={at(timing.hint)}>
                     <DrawnButton onClick={(event) => {
                       event.stopPropagation()
-                      setIntro(null)
+                      leaveTo(null)
                     }}>keep yours</DrawnButton>
                   </div>
                 ) : (

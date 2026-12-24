@@ -202,9 +202,8 @@ body {
   }
 }
 
-/* The mark: a little ghost drifts across it and the letters write themselves
-   in as it passes (the ghost is SMIL, from scripts/gen-art.py). With reduced
-   motion, the still copy beside it shows the word and no ghost. */
+/* The mark: the letters write themselves in, left to right. With reduced
+   motion, the still copy beside it shows the word whole. */
 #boot-splash .boot-splash-mark svg.boot-splash-mark-still {
   display: none;
 }

@@ -59,6 +59,9 @@ export default function Stamp({
   const [svg, setSvg] = useState<string | null>(() => loadedDrawings.get(drawingKey) ?? null)
   const [missing, setMissing] = useState(false)
   const [inView, setInView] = useState(false)
+  /** Scrolled clean away: a finished drawing never quite sits still, and there
+   *  is no reason to keep moving hundreds of marks nobody can see. */
+  const [resting, setResting] = useState(false)
 
   // Fetch a vector drawing's markup.
   useEffect(() => {
@@ -90,13 +93,12 @@ export default function Stamp({
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return
-        setInView(true)
-        observer.disconnect()
+        setResting(!entry.isIntersecting)
+        if (entry.intersectionRatio >= 0.35) setInView(true)
       },
-      // Most of it on screen: a picture drawn while only its corner shows is a
-      // picture whose drawing nobody saw.
-      { threshold: 0.35 },
+      // It starts drawing with a good part of it on screen: a picture drawn
+      // while only its corner shows is a picture whose drawing nobody saw.
+      { threshold: [0, 0.35] },
     )
     observer.observe(node)
     return () => observer.disconnect()
@@ -109,6 +111,7 @@ export default function Stamp({
       ref={ref}
       aria-hidden="true"
       data-drawn={svg && inView ? 'true' : undefined}
+      data-resting={resting ? 'true' : undefined}
       style={{ transform: `rotate(${tilt}deg)` }}
       className={`drawn-stamp ${className}`}
     >

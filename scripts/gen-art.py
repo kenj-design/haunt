@@ -65,6 +65,30 @@ def blob(cx, cy, r, bumps, rng, n=72, depth=0.12):
     return pts
 
 
+def clump(cx, cy, lobes, n=150):
+    """The outline of several overlapping rounds seen as one mass: a tree's
+    crown, which is a heap of leaf clusters and never an even ring of bumps.
+    `lobes` are (dx, dy, r) about the centre, which must lie inside one."""
+    pts = []
+    for i in range(n):
+        t = math.tau * i / n
+        ux, uy = math.cos(t), math.sin(t)
+        far = 0
+        for dx, dy, r in lobes:
+            along = dx * ux + dy * uy
+            off = r * r - (dx * dx + dy * dy - along * along)
+            if off > 0:
+                far = max(far, along + math.sqrt(off))
+        pts.append((cx + far * ux, cy + far * uy))
+    return pts
+
+
+def bezier(p0, p1, p2, p3, n=8):
+    """Points along a cubic, leaving out its start."""
+    return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d
+                  for a, b, c, d in zip(p0, p1, p2, p3)) for t in (i / n for i in range(1, n + 1))]
+
+
 def roughen(pts, rng, amt=0.3, step=2.6, closed=True):
     """Subdivide and jitter an outline so it reads as cut and printed, not
     plotted. Hatching is clipped to the same roughened edge, so line ends
@@ -570,22 +594,26 @@ def drawing_key():
         D.contour(c, 340 + i * 50, dur=380)
     D.contour(bit, 460, dur=520)
     D.contour(tip, 560, dur=360)
+    D.open_group('class="ink-sway" style="--d:1700ms;--sway:2.6deg;transform-origin:26px 50px"')
     D.contour(D.rough([(26, 50), (21, 58), (17.5, 66.5)], 0.2, closed=False), 760, dur=420, closed=False, w=0.85, op=0.9)
     D.contour(tag[0], 860, dur=460, w=1.15)
+    D.close_group()
 
     D.mass(bow, 560, LIGHT)
     D.mass([shaft, bit, tip], 620, LIGHT)
     D.mass(collar, 660, MID)
-    D.mass(tag, 1000, 0.82)
     D.cut(shadow_d(bow, rng, 0.42, 2.0, upto=0.75), 840, 360, w=0.6)
     D.cut(shadow_h([shaft], rng, 0.4, 1.7, exclude=collar, breaks=0.35), 980, 260, w=0.5)
     D.cut(shadow_h([bit], rng, 0.5, 2.2) + shadow_v(collar, rng, 0.5, 1.2) + shadow_d([tip], rng, 0.5, 1.6), 1080, 260, w=0.55)
     D.dots(stipple_lit(bow, 130, rng, light=SHADOW, floor=0.04), 1200)
     D.wear([shaft], 10, 1250)
     D.wear([bit], 7, 1250)
+    D.open_group('class="ink-sway" style="--d:1700ms;--sway:2.6deg;transform-origin:26px 50px"')
+    D.mass(tag, 1000, 0.82)
     D.cut(shadow_d(tag, rng, 0.9, 2.6), 1180, 220, w=0.5, op=0.6)
     D.cut([((19.5, 74), (29, 72)), ((20.3, 77.4), (30.2, 75.2)), ((21.2, 80.6), (26.6, 79.4))], 1360, 160, w=0.85)
     D.wear([tag[0]], 8, 1400, exclude=[tag[1]])
+    D.close_group()
     return D
 
 
@@ -693,13 +721,18 @@ def drawing_frames():
     D.contour(rail, 0, dur=520, w=1.1)
     D.mass([rail], 380, LIT)
     D.cut(shadow_h([rail], rng, 0.5, 1.2), 520, 140, w=0.5)
-    for (a, b), d in [(((46, 11.5), (40, 26)), 280), (((46, 11.5), (68, 26)), 300),
-                      (((112, 11.5), (102, 22)), 340), (((112, 11.5), (124, 22)), 360),
-                      (((118, 11.5), (117, 58)), 400)]:
-        D.contour([a, b], d, dur=300, closed=False, w=0.7, op=0.85)
+    D.open_group('class="ink-sway" style="--d:1700ms;--sway:0.7deg;transform-origin:46px 11.5px"')
+    D.contour([(46, 11.5), (40, 26)], 280, dur=300, closed=False, w=0.7, op=0.85)
+    D.contour([(46, 11.5), (68, 26)], 300, dur=300, closed=False, w=0.7, op=0.85)
     D.open_group('transform="rotate(-3 54 60)"')
     _frame_rect(D, (30, 26, 78, 94), (39, 35, 69, 85), 120, 620, 900)
     D.close_group()
+    D.close_group()
+    D.open_group('class="ink-sway" style="--d:1900ms;--sway:1.1deg;transform-origin:112px 11.5px"')
+    D.contour([(112, 11.5), (102, 22)], 340, dur=300, closed=False, w=0.7, op=0.85)
+    D.contour([(112, 11.5), (124, 22)], 360, dur=300, closed=False, w=0.7, op=0.85)
+    D.contour([(111.5, 54.4), (117, 61)], 400, dur=300, closed=False, w=0.7, op=0.85)
+    D.contour([(121, 54.8), (117, 61)], 420, dur=300, closed=False, w=0.7, op=0.85)
     D.open_group('transform="rotate(4 113 38)"')
     _frame_rect(D, (96, 22, 130, 54), (102, 28, 124, 48), 220, 700, 1000)
     D.close_group()
@@ -711,7 +744,8 @@ def drawing_frames():
     D.cut(shadow_d(oval, rng, 0.45, 2.0, upto=0.7), 1080, 300, w=0.55)
     D.dots(stipple_lit(oval, 100, rng, light=SHADOW, floor=0.04), 1300)
     D.close_group()
-    D.dots([(46, 11.5, 0.9, 1), (112, 11.5, 0.9, 1), (118, 11.5, 0.8, 1)], 600)
+    D.close_group()
+    D.dots([(46, 11.5, 0.9, 1), (112, 11.5, 0.9, 1)], 600)
     return D
 
 
@@ -721,8 +755,8 @@ def drawing_bench_tree():
     rng = D.rng
     draw_ground(D, 82, 121, 62, 6.5, 125.5, 68, 0, 1050)
     draw_bench(D, 260, dx=-8, dy=-6, ink_at=640, cut_at=880)
-    trunk = D.rough([(113, 122), (121, 122), (119.5, 96), (124, 84), (121.5, 83), (117.5, 92), (114.5, 80), (111.5, 81), (114.5, 96)], 0.2)
-    canopy = D.rough(blob(118, 58, 27, 6, rng, 96, 0.14), 0.4)
+    trunk = D.rough([(113, 122), (121, 122), (119.5, 96), (126, 80), (123, 79), (117.5, 91), (113, 77), (109.5, 78), (114.5, 96)], 0.2)
+    canopy = D.rough(clump(118, 60, CROWN), 0.4)
     D.contour(trunk, 120, dur=560)
     D.contour(canopy, 300, dur=820)
     D.mass([trunk], 660, MID)
@@ -737,6 +771,9 @@ def drawing_bench_tree():
         a = rng.uniform(0, math.pi)
         leaves.append(((x, y), (x + 1.6 * math.cos(a), y + 1.6 * math.sin(a))))
     D.scratch(leaves, 1200, w=0.75, op=0.9)
+    leaf_masses(D, 118, 60, CROWN, 1180)
+    falling_leaf(D, 98, 72, -13, 49, 3200)
+    falling_leaf(D, 131, 78, 9, 43, 8800)
     return D
 
 
@@ -1266,6 +1303,73 @@ def foliage(D, canopy, d, n=1400):
     D.scratch(leaves, d + 200, w=0.75, op=0.9)
 
 
+CROWN = [(0, 0, 19), (-17, 3, 12.5), (-10, -13, 13), (7, -16, 12.5), (18, -5, 12), (15, 9, 11.5), (-5, 11, 12)]
+
+
+def leaf_masses(D, cx, cy, lobes, d, k=1.0):
+    """The clusters inside a crown: each one's shaded underside, cut as a
+    broken black arc, so the crown reads as leaves in front of leaves."""
+    segs = []
+    for dx, dy, r in lobes:
+        a = arc(cx + dx * k, cy + dy * k, r * k * 0.8, 5, 125, 12)
+        a = [(x + D.rng.uniform(-.5, .5), y + D.rng.uniform(-.5, .5)) for x, y in a]
+        segs += [(a[i], a[i + 1]) for i in range(len(a) - 1) if D.rng.random() > 0.22]
+    D.cut(segs, d, 320, w=0.85, op=0.85, dur=120)
+
+
+def falling_leaf(D, x, y, dx, dy, wait):
+    """One leaf that lets go now and then, and rocks its way down."""
+    D.emit("over", f'<path class="ink-leaf" style="--wait:{wait}ms;--dx:{f(dx)}px;--dy:{f(dy)}px" '
+                   f'd="M{f(x)} {f(y)}q1.6 -1.7 3.4 -.5q-1.5 1.9 -3.4 .5Z" fill="{LINE}"/>')
+
+
+def palm(D, spine, start=200, lean=3.2, size=1.0):
+    """A coconut palm up a curved spine: a banded trunk, its fronds arching
+    out from the crown and drooping at the tips, a few nuts."""
+    rng = D.rng
+    left = [(x - lean * (1 - i / 26), y) for i, (x, y) in enumerate(spine)]
+    right = [(x + lean * (1 - i / 26), y) for i, (x, y) in enumerate(spine)]
+    trunk = D.rough(left + right[::-1], 0.15)
+    D.contour(trunk, start, dur=760)
+    D.mass([trunk], start + 600, MID)
+    bands = []
+    for i in range(1, 20):
+        x, y = spine[i]
+        h = lean * (1 - i / 26)
+        bands.append(((x - h + 0.3, y + 0.5), (x + h - 0.3, y - 0.3)))
+    D.cut(bands, start + 800, 300, w=0.6, op=0.85)
+    D.cut(shadow_v([trunk], rng, 0.5, 1.4, upto=0.5), start + 850, 200, w=0.45)
+    # its fronds, arching out from the crown and drooping at the tips
+    cx, cy = spine[-1]
+    fronds = []
+    for ang, L, droop in [(-170, 30, 14), (-140, 28, 12), (-105, 22, 9), (-60, 26, 11), (-25, 32, 14), (5, 30, 16),
+                          (160, 26, 15), (35, 22, 13)]:
+        a, L, droop = math.radians(ang), L * size, droop * size
+        pts_l, pts_r = [], []
+        for k in range(15):
+            t = k / 14
+            x = cx + math.cos(a) * L * t
+            y = cy + math.sin(a) * L * t + droop * t * t
+            dx, dy = math.cos(a), math.sin(a) + 2 * droop * t / L
+            n = math.hypot(dx, dy)
+            px, py = -dy / n, dx / n
+            w = 3.6 * size * math.sin(math.pi * min(1, t * 1.05)) ** 0.8
+            pts_l.append((x + px * w, y + py * w))
+            pts_r.append((x - px * w, y - py * w))
+        fronds.append((D.rough(pts_l + pts_r[::-1], 0.2), pts_l, pts_r))
+    for i, (fr, pl, pr) in enumerate(fronds):
+        D.contour(fr, start + 400 + i * 70, dur=420, w=0.9)
+        D.mass([fr], start + 800 + i * 30, LIT)
+    # leaflets: the frond cut across into strips, so it reads as a palm
+    strips = []
+    for fr, pl, pr in fronds:
+        for k in range(1, 14):
+            strips.append((pl[k], pr[k]))
+    D.cut(strips, start + 1000, 400, w=0.55, op=0.9)
+    nuts = [ellipse(cx + dx * size, cy + dy * size, 1.8 * size, 1.8 * size, 10) for dx, dy in [(-1.5, 3), (2, 3.4), (0.4, 5.4)]]
+    D.mass(nuts, start + 1100, SHADE)
+
+
 def brush(D, pts, d, w=1.6, closed=False, color=LINE, dur=420, amt=0.12):
     """A brush line: one confident stroke, a little uneven, round at the ends."""
     D.contour(D.rough(pts, amt, closed=closed), d, dur=dur, w=w, closed=closed, color=color)
@@ -1461,47 +1565,7 @@ def drawing_beach():
         D.contour([(x, 120), (x + 1.5, 113.5), (x + 3, 125), (x + 2.6, 131.2)], 700, dur=320, w=1.1, closed=False)
     # the palm: a curved trunk, banded, leaning out toward the water
     spine = [(40 + 26 * t ** 1.4, 132 - 82 * t) for t in (i / 20 for i in range(21))]
-    left = [(x - 3.2 * (1 - i / 26), y) for i, (x, y) in enumerate(spine)]
-    right = [(x + 3.2 * (1 - i / 26), y) for i, (x, y) in enumerate(spine)]
-    trunk = D.rough(left + right[::-1], 0.15)
-    D.contour(trunk, 200, dur=760)
-    D.mass([trunk], 800, MID)
-    bands = []
-    for i in range(1, 20):
-        x, y = spine[i]
-        h = 3.2 * (1 - i / 26)
-        bands.append(((x - h + 0.3, y + 0.5), (x + h - 0.3, y - 0.3)))
-    D.cut(bands, 1000, 300, w=0.6, op=0.85)
-    D.cut(shadow_v([trunk], rng, 0.5, 1.4, upto=0.5), 1050, 200, w=0.45)
-    # its fronds, arching out from the crown and drooping at the tips
-    cx, cy = spine[-1]
-    fronds = []
-    for ang, L, droop in [(-170, 30, 14), (-140, 28, 12), (-105, 22, 9), (-60, 26, 11), (-25, 32, 14), (5, 30, 16),
-                          (160, 26, 15), (35, 22, 13)]:
-        a = math.radians(ang)
-        pts_l, pts_r = [], []
-        for k in range(15):
-            t = k / 14
-            x = cx + math.cos(a) * L * t
-            y = cy + math.sin(a) * L * t + droop * t * t
-            dx, dy = math.cos(a), math.sin(a) + 2 * droop * t / L
-            n = math.hypot(dx, dy)
-            px, py = -dy / n, dx / n
-            w = 3.6 * math.sin(math.pi * min(1, t * 1.05)) ** 0.8
-            pts_l.append((x + px * w, y + py * w))
-            pts_r.append((x - px * w, y - py * w))
-        fronds.append((D.rough(pts_l + pts_r[::-1], 0.2), pts_l, pts_r))
-    for i, (fr, pl, pr) in enumerate(fronds):
-        D.contour(fr, 600 + i * 70, dur=420, w=0.9)
-        D.mass([fr], 1000 + i * 30, LIT)
-    # leaflets: the frond cut across into strips, so it reads as a palm
-    strips = []
-    for fr, pl, pr in fronds:
-        for k in range(1, 14):
-            strips.append((pl[k], pr[k]))
-    D.cut(strips, 1200, 400, w=0.55, op=0.9)
-    nuts = [ellipse(cx + dx, cy + dy, 1.8, 1.8, 10) for dx, dy in [(-1.5, 3), (2, 3.4), (0.4, 5.4)]]
-    D.mass(nuts, 1300, SHADE)
+    palm(D, spine)
     D.fog(wave(6, 154, 124, 0.9, 38), 1500, w=1.0, op=0.4)
     D.fog(wave(30, 150, 80, 0.7, 36, 0.4), 1700, w=0.75, op=0.24)
     return D
@@ -1654,7 +1718,8 @@ def drawing_carved_tree():
     draw_ground(D, 82, 131, 56, 7, 135.5, 64, 0, 1300)
     trunk = D.rough([(62, 130), (90, 130), (85, 116), (84, 92), (88, 76), (98, 64), (94, 62), (84, 70), (80, 56),
                      (74, 57), (75, 72), (66, 62), (62, 64), (70, 78), (70, 96), (68, 116)], 0.25)
-    canopy = D.rough([(x, 50 + (y - 50) * 0.82) for x, y in blob(80, 50, 40, 7, rng, 120, 0.12)], 0.45)
+    crown = [(dx * 1.4, dy * 1.12, r * 1.28) for dx, dy, r in CROWN]
+    canopy = D.rough(clump(80, 48, crown), 0.45)
     heart = [(hcx + s_ * 16 * math.sin(t) ** 3 * 0.42,
               hcy - s_ * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) * 0.42)
              for t in (math.tau * i / 40 for i in range(40))]
@@ -1667,6 +1732,7 @@ def drawing_carved_tree():
     D.scratch([((x, y), (x + rng.uniform(-0.4, 0.4), y + rng.uniform(2, 5)))
                for x, y, _, _ in stipple([trunk], 40, rng)], 1080, w=0.6, op=0.8)
     foliage(D, canopy, 1000, 1500)
+    leaf_masses(D, 80, 48, crown, 1150)
     # close up now: the heart is cut, slowly, as a knife would go round it,
     # then the bark inside it lifts away to the pale wood
     carve = zoom_at + zoom_for - 200
@@ -1693,7 +1759,7 @@ def add_boil(svg, name):
     rng = random.Random(name)
 
     def one(m):
-        amp = 0.65 if name == "passed-note" else 0.26
+        amp = 0.26
         bx = rng.uniform(-amp, amp)
         by = rng.uniform(-amp, amp)
         bp = rng.choice((420, 480, 540, 600))
@@ -1704,30 +1770,84 @@ def add_boil(svg, name):
 
 
 def drawing_boulevard():
-    """A waterfront promenade inspired by Dumaguete's Rizal Boulevard."""
+    """The boulevard after school, after Dumaguete's Rizal Boulevard: the
+    seawall running out along the water with nobody on it, and the lamps
+    coming on one after another."""
     D = Drawing("ink", seed=427)
     rng = D.rng
-    # A shooting star crosses the open sky above the water.
+    hz = 80.0
+    # A shooting star crosses the open sky, once the lamps are all lit.
     D.emit("over", '<g class="ink-shooting-star" fill="none" stroke="#f2f2f4" stroke-linecap="round">'
-           '<path d="M94 23 L109 16 M99 23 L107 19" stroke-width="1.1"/>'
-           '<circle cx="94" cy="23" r="1.4" fill="#f2f2f4" stroke="none"/></g>')
-    # Sea and promenade converge toward the far end of the boulevard.
-    D.cut(ripples([((8, 79), (152, 79)), ((12, 85), (72, 85)),
-                   ((17, 91), (62, 91)), ((7, 99), (48, 99))], rng,
-                  run=(5, 20), gap=(2, 5)), 100, 500, w=0.9, color=LINE)
-    for i, points in enumerate([[(9, 140), (112, 83), (153, 83)],
-                                [(25, 145), (115, 88), (154, 88)],
-                                [(58, 147), (121, 93), (155, 93)]]):
-        D.contour(points, 200 + i * 100, dur=700, w=1.4, closed=False)
-    # A row of globe lamps recedes along the seawall.
-    for i, (x, y, scale) in enumerate([(34, 125, 1), (69, 106, .7), (92, 94, .48), (108, 85, .31)]):
-        top = y - 43 * scale
-        D.contour([(x-3*scale, y), (x+3*scale, y)], 450+i*100, w=1.5*scale, closed=False)
-        D.contour([(x, y), (x, top+6*scale)], 450+i*100, dur=500, w=2*scale, closed=False)
-        D.contour(ellipse(x, top, 4.5*scale, 5*scale, 20), 550+i*100, dur=400, w=1.2*scale)
-        D.mass([ellipse(x, top, 3*scale, 3.5*scale, 18)], 900+i*100, LIT)
-    D.cut([((125, 74), (151, 74)), ((128, 70), (146, 70)),
-           ((13, 108), (29, 108)), ((17, 113), (25, 113))], 800, 300, w=.7, op=.65, color=LINE)
+           '<path d="M84 25 L99 18 M89 25 L97 21" stroke-width="1.1"/>'
+           '<circle cx="84" cy="25" r="1.4" fill="#f2f2f4" stroke="none"/></g>')
+    for i, (x, y, r) in enumerate(((20, 40, .6), (52, 22, .75), (80, 48, .55), (70, 10, .6), (146, 14, .7))):
+        D.emit("over", f'<circle class="ink-star" style="--star-delay:-{i * 710}ms" '
+               f'cx="{x}" cy="{y}" r="{r}" fill="#f2f2f4"/>')
+
+    # the seawall's two edges and the walk's far one, meeting out along the shore
+    def edge(p, q, y):
+        return p[0] + (q[0] - p[0]) * (p[1] - y) / (p[1] - q[1])
+    sea, lip, kerb = ((8, 141), (116, 82.5)), ((23, 144), (118, 84)), ((92, 146), (124, 84.5))
+
+    # an island low on the horizon, and the sea lying under it
+    isle = D.rough([(52, hz)] + [(52 + 62 * t, hz - 6.5 * math.sin(math.pi * t) ** .8 - 2.2 * math.sin(math.pi * min(1, t * 1.9)) ** 2)
+                                 for t in (i / 18 for i in range(1, 18))] + [(114, hz)], 0.2)
+    D.contour(isle, 120, dur=520, w=0.7, op=0.75)
+    D.mass([isle], 520, FAR)
+    D.cut(shadow_h([isle], rng, 0.8, 1.7, breaks=0.4), 700, 200, w=0.5, op=0.8)
+    D.cut(ripples([((5, hz), (155, hz))], rng, run=(20, 50), gap=(1.5, 4)), 60, 400, w=1.05, op=0.9, color=LINE)
+    rows = []
+    for k in range(12):
+        y = hz + 2.4 + 50 * (k / 11) ** 1.5
+        rows.append(((5 + k * .4, y), (edge(*sea, y) - 3, y)))
+    D.cut(ripples(rows, rng, run=(4, 15), gap=(2, 7)), 200, 700, w=0.8, op=0.7, color=LINE)
+
+    # the wall: a pale cap you could sit on, its joints, its face down to the water
+    cap = D.rough([sea[0], sea[1], lip[1], lip[0]], 0.18)
+    D.contour(cap, 260, dur=800, w=1.2)
+    D.mass([cap], 860, LIT)
+    joints = []
+    for t in (0.06, .2, .33, .45, .56, .66, .75, .83, .9):
+        a, b = [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in (sea, lip)]
+        joints.append((a, b))
+    D.cut(joints, 1000, 260, w=0.7, op=0.85)
+    D.dots(stipple_lit([cap], 170, rng, light=SHADOW, floor=0.06), 1200)
+    # the walk: paving in perspective, worn away toward the dark
+    paving = []
+    for k in range(13):
+        y = 86.5 + 57 * (k / 12) ** 1.7
+        x0, x1 = edge(*lip, y) + 1.5, edge(*kerb, y)
+        paving.append(((x0, y), (x1, y)))
+    D.cut(ripples(paving, rng, run=(5, 22), gap=(1.5, 5)), 700, 500, w=0.6, op=0.42, color=LINE)
+    D.contour(D.rough([kerb[0], kerb[1]], 0.2, closed=False), 420, dur=700, w=1.1, closed=False)
+    verge = [(98, 142), (122, 90), (150, 92), (152, 138)]
+    D.dots(stipple_lit([verge], 330, rng, light=(-0.9, 0.5), floor=0.05, rmin=.28, rmax=.8), 1300, op=0.75, color=DOT)
+
+    # a palm on the landward side, leaning back toward the water
+    palm(D, [(139 - 13 * t ** 1.5, 133 - 74 * t) for t in (i / 20 for i in range(21))], start=300, lean=2.5, size=0.74)
+    tufts = [((x, 134), (x + rng.uniform(-1.4, 1.4), 134 - rng.uniform(2, 4.5))) for x in (133, 134.5, 136, 142, 143.6, 145)]
+    D.cut(tufts, 1300, 160, w=0.7, color=LINE)
+
+    # The lamps, standing on the wall. Each is drawn dark; then they come on,
+    # nearest first, and stay on.
+    for i, (t, k) in enumerate(((.17, 1), (.46, .66), (.66, .44), (.83, .29))):
+        x = (sea[0][0] + lip[0][0]) / 2 + t * ((sea[1][0] + lip[1][0]) - (sea[0][0] + lip[0][0])) / 2
+        y = (sea[0][1] + lip[0][1]) / 2 + t * ((sea[1][1] + lip[1][1]) - (sea[0][1] + lip[0][1])) / 2
+        top = y - 50 * k
+        on = 2300 + i * 420
+        globe = ellipse(x, top, 4.6 * k, 4.9 * k, 24)
+        post = [(x - 1.15 * k, y), (x - .8 * k, top + 7 * k), (x + .8 * k, top + 7 * k), (x + 1.15 * k, y)]
+        base = [(x - 3 * k, y + .6), (x - 1.8 * k, y - 4 * k), (x + 1.8 * k, y - 4 * k), (x + 3 * k, y + .6)]
+        collar = rect(x - 2.7 * k, top + 4.6 * k, x + 2.7 * k, top + 7 * k)
+        for part, tone in ((post, LIGHT), (base, MID), (collar, LIT)):
+            D.mass([part], 900 + i * 90, tone)
+            D.contour(part, 420 + i * 100, dur=460, w=0.55 + .35 * k)
+        D.contour(globe, 520 + i * 100, dur=420, w=.7 + .45 * k)
+        D.mass([ellipse(x, top, 3.3 * k, 3.6 * k, 20)], on, 1.0)
+        glow(D, f"boulevard-{i}", x, top, 27 * k + 3, on, pool=(x + 5 * k, y + 1, 21 * k, 5.5 * k), strength=1.15)
+
+    D.fog(wave(4, 70, 112, 0.8, 38), 1600, w=0.95, op=0.36)
+    D.fog(wave(60, 156, 139, 0.9, 42, 1.4), 1700, w=0.9, op=0.36)
     return D
 
 
@@ -1766,31 +1886,66 @@ def drawing_welcome():
 
 
 def drawing_passed_note():
-    """Two hands passing a small folded note from one person to another."""
+    """Two hands meeting under a folded note, passing it from one to the other."""
     D = Drawing("ink", seed=433)
-    # The note is the bright center of the exchange.
-    note = D.rough([(76, 36), (124, 36), (124, 70), (76, 70)], 0.18)
-    D.mass([note], 700, LIGHT)
-    D.contour(note, 250, dur=650, w=1.4)
-    D.contour([(77, 38), (100, 55), (123, 38)], 650, dur=500, w=1.1, closed=False, color=BLACK)
-    D.contour([(77, 69), (92, 56)], 800, dur=300, w=.8, closed=False, color=BLACK)
-    D.contour([(123, 69), (108, 56)], 850, dur=300, w=.8, closed=False, color=BLACK)
-    # Palms face upward, with separated fingertips reaching beneath the note.
-    # Mirrored curves make the wrists, thumbs, palms and fingers readable at phone size.
-    for i, transform in enumerate(("", ' transform="translate(200 0) scale(-1 1)"')):
-        D.emit("line", f'<g{transform} fill="none" stroke="#f2f2f4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
-               f'<path class="ink-shiver" style="--d:{1150 + i * 90}ms" d="M12 62 C24 62 34 63 43 66 C47 64 49 60 51 57 '
-               'C52 55 55 55 56 57 C57 60 55 65 53 68 '
-               'C57 70 61 71 66 72 L75 72 C79 72 81 74 80 76 C79 78 76 78 73 78 L58 78 '
-               'L75 79 C78 79 79 81 77 83 C76 84 73 84 70 84 L56 83 '
-               'L70 85 C73 85 74 87 72 89 C70 90 67 90 64 90 L53 88 '
-               'L62 91 C65 92 65 94 63 95 C61 96 58 95 55 94 '
-               'L40 89 C34 87 29 82 24 80 L12 79"/>'
-               f'<path class="ink-shiver" style="--d:{1200 + i * 90}ms" d="M12 59 L12 82 M17 60 L17 81" stroke-width="1" opacity=".7"/>'
-               '</g>')
-    # A few quiet marks suggest the note has travelled between them.
-    D.cut([((53, 44), (62, 44)), ((138, 44), (147, 44)),
-           ((61, 37), (66, 39)), ((134, 39), (139, 37))], 1000, 300, w=.7, op=.7, color=LINE)
+    rng = D.rng
+    # The left hand, palm up: thumb, then four fingers, each running out and
+    # back to the root of the next. The right is its mirror, lit the same way.
+    runs = [[(24, 62), (34, 63), (43, 66)], [(47, 64), (49, 60), (51, 57)], [(52, 54.6), (56, 54.6), (56.6, 57.4)],
+            [(57, 60.5), (55, 65), (53, 68)], [(57, 70), (61, 71), (66, 72)], [(69, 72), (72, 72), (75, 72)],
+            [(79.4, 72), (80.8, 74), (80, 76)], [(79, 78), (76, 78), (73, 78)], [(76, 78.4), (78, 79), (78.6, 80.4)],
+            [(78.8, 83), (75, 84), (70, 84)], [(73.4, 85), (74.4, 86.4), (73.4, 88)], [(71.6, 90), (68, 90), (64, 90)],
+            [(66, 91.4), (65.6, 93.6), (63.6, 94.8)], [(61, 96), (58, 95), (55, 94)], [(46, 91), (40, 89), (35, 87)],
+            [(31, 85), (28, 81.6), (24, 80)], [(20, 79.4), (16, 79), (12, 79)]]
+    hand = [(12, 62)]
+    for c in runs:
+        hand += bezier(hand[-1], *c)
+    gaps = [((59, 77.6), (74, 78.2)), ((57, 83.2), (70.5, 84)), ((54, 88.4), (64.5, 90))]
+    crease = [((46, 70.5), (51, 74)), ((51, 74), (53, 79)), ((40, 74), (45, 79.5)), ((45, 79.5), (47, 84))]
+    sleeve = [(-12, 57), (16, 58.6), (16.6, 83), (-12, 86)]
+    cuff = [(14.6, 57.2), (20.4, 57.6), (20.8, 83.4), (15, 84)]
+    for i in range(2):
+        def at(pts):
+            moved = [(x + 16, y) for x, y in pts]
+            return [(200 - x, y) for x, y in moved] if i else moved
+        t = 120 + i * 120
+        D.open_group(f'class="ink-reach" style="--d:{t}ms;--rx:{18 if i else -18}px"')
+        h, sl, cu = D.rough(at(hand), 0.08), D.rough(at(sleeve), 0.2), D.rough(at(cuff), 0.15)
+        D.contour(h, t + 160, dur=900, w=1.25)
+        D.mass([h], t + 760, LIT)
+        D.cut([tuple(at(g)) for g in gaps], t + 980, 160, w=1.0, op=0.95)
+        D.cut([tuple(at(c)) for c in crease], t + 1080, 160, w=0.65, op=0.7)
+        D.cut(shadow_h([h], rng, 0.75, 2.4, breaks=0.4, upto=0.34, inset=0.9), t + 1060, 260, w=0.5, op=0.7)
+        D.dots(stipple_lit([h], 110, rng, light=SHADOW, floor=0.02), t + 1200)
+        D.contour(sl, t, dur=560, w=1.1)
+        D.mass([sl], t + 560, SHADE)
+        D.cut(shadow_h([sl], rng, 0.75, 1.7, breaks=0.3), t + 800, 260, w=0.6, op=0.9)
+        D.contour(cu, t + 60, dur=460, w=1.1)
+        D.mass([cu], t + 620, LIT)
+        D.cut(shadow_v([cu], rng, 0.7, 1.8, upto=0.5), t + 860, 120, w=0.5)
+        D.close_group()
+    # The note between them, the bright centre of it, lifting and settling
+    # as if neither has quite let go.
+    D.open_group('class="ink-hover" style="--d:1900ms"')
+    note = D.rough([(76, 37), (124, 37), (124, 71), (76, 71)], 0.18)
+    D.contour(note, 700, dur=650, w=1.35)
+    D.mass([note], 1150, LIT)
+    lower = [(77, 70), (100, 52), (123, 70)]
+    right = [(123.4, 38.5), (123.4, 69.5), (102, 53.5)]
+    D.cut(shadow_h([lower], rng, 0.8, 2.6, breaks=0.3, upto=0.6), 1500, 240, w=0.5, op=0.6)
+    D.cut(shadow_v([right], rng, 0.85, 2.4, breaks=0.3, upto=0.7), 1540, 240, w=0.5, op=0.6)
+    D.contour([(77, 69.6), (93, 57.5)], 1300, dur=300, w=.8, closed=False, color=BLACK)
+    D.contour([(123, 69.6), (107, 57.5)], 1340, dur=300, w=.8, closed=False, color=BLACK)
+    D.contour([(77, 38.4), (100, 58), (123, 38.4)], 1240, dur=500, w=1.1, closed=False, color=BLACK)
+    D.wear([note], 22, 1600)
+    # a small dark seal, holding it shut
+    seal = D.rough(blob(100, 57, 4.2, 9, rng, 40, 0.07), 0.1)
+    D.emit("over", f'<path class="ink-soak" style="--d:1650ms" d="{d_of(seal)}" fill="#26262a" stroke="{BLACK}" stroke-width=".7"/>')
+    D.emit("over", f'<path class="ink-soak" style="--d:1750ms" d="M100 59.2C97.2 57.2 97.6 55 99 55C99.6 55 100 55.5 100 55.9'
+                   f'C100 55.5 100.4 55 101 55C102.4 55 102.8 57.2 100 59.2Z" fill="{LINE}"/>')
+    D.close_group()
+    # A few quiet marks: it has just arrived.
+    D.cut([((82, 29), (80, 24)), ((100, 27.5), (100, 21.5)), ((118, 29), (120, 24))], 1800, 260, w=.9, op=.7, color=LINE)
     return D
 
 
@@ -1811,7 +1966,7 @@ DRAWINGS = {
     "doorway": (drawing_doorway, "0 0 170 190", "A door in the rock, standing open."),
     "wall": (drawing_wall, "0 0 160 150", "The low wall you sat on all summer, and your outline still on it."),
     "window-light": (drawing_window_light, "0 0 160 150", "A house at night, one window still lit."),
-    "boulevard": (drawing_boulevard, "0 0 160 150", "A line of lamps along the waterfront promenade."),
+    "boulevard": (drawing_boulevard, "0 0 160 150", "The boulevard after school, its lamps coming on along the seawall."),
     "welcome": (drawing_welcome, "0 0 160 150", "A mother and child waving hello."),
     "beach": (drawing_beach, "0 0 160 150", "A palm leaning over the sand, a banca pulled up, the moon on the sea."),
     "shopfront": (drawing_shopfront, "0 0 160 150", "Two people hugging in the shop, the shelves around them."),
@@ -1820,7 +1975,7 @@ DRAWINGS = {
 }
 
 # ---- the mark: "haunt", lettered by hand in the drawings' ink. On the splash
-# a little sheet ghost drifts across once, and the letters are what it leaves.
+# it writes itself in, left to right, under the lamp.
 
 def chaikin(pts, n=3):
     for _ in range(n):
@@ -1859,7 +2014,7 @@ def mark_lean(x, y):
 def wordmark(p="ink", start=0, pace=None):
     """The lettering: each stroke traced in order, as a hand would write it,
     with a dry second pass beside it so it reads as brush, not pen. With
-    `pace` (ms per unit across), each stroke starts when something moving
+    `pace` (ms per unit across), each stroke starts when a hand moving
     left to right at that speed from `start` reaches it, instead of in turn."""
     D = Drawing(p, seed=1913)
     rng = D.rng
@@ -1881,89 +2036,8 @@ def wordmark(p="ink", start=0, pace=None):
 MARK_VIEWBOX = "0 0 72 36"
 
 
-def sheet(u, trail, ripple, lift):
-    """The ghost's sheet at one moment, as one outline: the head round and
-    steady, the cloth below it streaming back by `trail` the deeper it hangs,
-    `ripple` running down it, `lift` drawing it out longer. The same number of
-    points every time, so the moments can be played one into the next."""
-    top, neck, hw = -7.6, -1.2, 4.6
-    hem_y = 6 + lift
-    def side(y, sign):
-        depth = max(0.0, (y - neck) / (hem_y - neck))
-        wave = math.sin(ripple + depth * 3.2 + (0 if sign > 0 else 0.9)) * 0.55 * depth
-        flare = 1 + 0.18 * depth                        # the sheet widens a little as it falls
-        return sign * hw * flare - trail * depth ** 1.6 + wave
-    pts = []
-    for i in range(13):                                 # the head, left to right over the top
-        a = math.pi + math.pi * i / 12
-        pts.append((hw * math.cos(a), neck + (neck - top) * math.sin(a)))
-    for i in range(1, 9):                               # down the right side
-        y = neck + (hem_y - neck) * i / 8
-        pts.append((side(y, 1), y))
-    right, left = pts[-1][0], side(hem_y, -1)
-    for i in range(1, 12):                              # the hem, right to left, its scallops travelling
-        k = i / 12
-        x = right + (left - right) * k
-        y = hem_y - (0.5 + 0.5 * math.sin(ripple * 1.6 + k * math.pi * 3)) * 1.7 - trail * 0.12 * k
-        pts.append((x, y))
-    for i in range(8, 0, -1):                           # and up the left side
-        y = neck + (hem_y - neck) * i / 8
-        pts.append((side(y, -1), y))
-    return "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in pts) + "Z"
-
-
-def passing_ghost(start, pace, x0=-10.0, x1=84.0):
-    """One little sheet ghost — round head, two eyes, no mouth, a sheet that
-    moves — writing the word as it goes, in one long glide: it rises over
-    the "h", sinks softly through the middle of the word, lifts over the "t"
-    and floats up and away. Its cloth streams out behind it and ripples as it
-    goes, drawn out long as it rises, gathering as it slows. The letters are
-    written as it passes over them, so the word is what it leaves behind.
-    SMIL, so BootScreen can seek it to the page's clock. Returns markup and
-    when it is gone, in ms."""
-    dur = (x1 - x0) * pace
-    begin = (start + x0 * pace) / 1000
-    D = f"{f(dur / 1000)}s"
-    B = f"{f(begin)}s"
-    path = [(-10, 22), (6, 11), (30, 18), (54, 13), (68, 8), (84, -2)]
-    times = ";".join(f(min(1, max(0, (x - x0) / (x1 - x0)))) for x, _ in path)
-    where = ";".join(f"{f(x)} {f(y)}" for x, y in path)
-    eases = ";".join(".42 0 .58 1" for _ in path[1:])
-    lean = []
-    for (xa, ya), (xb, yb) in zip(path, path[1:] + [path[-1]]):
-        lean.append(f(max(-8, min(8, 3 - (yb - ya) * 0.45))))
-
-    def height_at(x):                                   # the glide's height, for how it rises and falls
-        for (xa, ya), (xb, yb) in zip(path, path[1:]):
-            if xa <= x <= xb:
-                u = (x - xa) / (xb - xa)
-                return ya + (yb - ya) * (u * u * (3 - 2 * u))
-        return path[-1][1]
-
-    frames = []
-    n = 36
-    for i in range(n + 1):
-        u = i / n
-        x = x0 + (x1 - x0) * u
-        climb = height_at(x - 2) - height_at(x + 2)    # > 0 while rising
-        trail = 2.2 + 2.0 * math.sin(math.pi * u) + max(0, climb) * 0.35
-        lift = max(-0.6, min(2.2, climb * 0.45))
-        frames.append(sheet(u, trail, u * math.pi * 7, lift))
-    markup = (
-        f'<g opacity="0">'
-        f'<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.82;1" begin="{B}" dur="{D}" fill="freeze"/>'
-        f'<animateTransform attributeName="transform" type="translate" values="{where}" keyTimes="{times}" '
-        f'calcMode="spline" keySplines="{eases}" begin="{B}" dur="{D}" fill="freeze"/>'
-        f'<animateTransform attributeName="transform" type="rotate" additive="sum" values="{";".join(lean)}" '
-        f'keyTimes="{times}" calcMode="spline" keySplines="{eases}" begin="{B}" dur="{D}" fill="freeze"/>'
-        f'<path d="{frames[0]}" fill="#000" fill-opacity="0.55" stroke="{LINE}" stroke-width="1.5" stroke-linejoin="round">'
-        f'<animate attributeName="d" values="{";".join(frames)}" begin="{B}" dur="{D}" fill="freeze"/></path>'
-        f'<ellipse cx="-1.7" cy="-2.6" rx="0.75" ry="0.95" fill="{LINE}"/>'
-        f'<ellipse cx="1.7" cy="-2.6" rx="0.75" ry="0.95" fill="{LINE}"/></g>')
-    return markup, int(begin * 1000 + dur)
-
-MARK_PACE = 26     # ms per unit across: the ghost crosses the word in about two seconds
-MARK_START = 900   # ms: when the ghost would be at the word's left edge (x = 0)
+MARK_PACE = 26     # ms per unit across: the word is written in about two seconds
+MARK_START = 900   # ms: when the writing is at the word's left edge (x = 0)
 
 
 SPLASH_HEADER = """<!--
@@ -1988,7 +2062,6 @@ def main():
     for name, (make, vb, note) in DRAWINGS.items():
         (DRAWN / f"{name}.svg").write_text(add_boil(make().svg(vb, "drawn-ink", note), name))
     svg = scene_splash().render()
-    ghost_svg, ghost_gone = passing_ghost(MARK_START, MARK_PACE)
     brand = ROOT / "src" / "art" / "brand"
     brand.mkdir(parents=True, exist_ok=True)
     # still, for the map's top bar: written once, not drawn in on every visit
@@ -2003,7 +2076,7 @@ def main():
             + svg + "\n  </svg>\n"
             + '  <p class="boot-splash-mark" role="img" aria-label="Haunt">'
             + f'<svg class="boot-splash-mark-live" viewBox="{MARK_VIEWBOX}" aria-hidden="true" focusable="false">'
-            + wordmark("splash", MARK_START, pace=MARK_PACE).render() + ghost_svg + '</svg>'
+            + wordmark("splash", MARK_START, pace=MARK_PACE).render() + '</svg>'
             + f'<svg class="boot-splash-mark-still" viewBox="{MARK_VIEWBOX}" aria-hidden="true" focusable="false">'
             + wordmark("mark").render() + '</svg></p>\n'
             + "</div>\n")
@@ -2021,7 +2094,7 @@ def main():
     mark = wordmark("splash", MARK_START, pace=MARK_PACE).render()
     for m in re.finditer(r'class="splash-(\w[\w-]*)" style="--d:(\d+)ms(?:;--dur:(\d+)ms)?', mark):
         last = max(last, int(m.group(2)) + int(m.group(3) or 0))
-    print("splash drawing lands at", last, "ms; the ghost is gone by", ghost_gone, "ms")
+    print("splash drawing lands at", last, "ms")
 
 
 if __name__ == "__main__":
