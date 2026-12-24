@@ -328,6 +328,19 @@ class Drawing:
             if frame[k]:
                 self.emit(k, f"<g {attrs}>" + "".join(frame[k]) + "</g>")
 
+    def open_solid(self):
+        """Begin one whole object that hides what is behind it."""
+        self.open_group(None)
+
+    def close_solid(self):
+        """Lay the object down as a piece, contours and all, over whatever was
+        drawn before it, so nothing behind shows its outline through."""
+        frame = self.frames.pop()
+        self.attrs.pop()
+        for k in LAYERS:
+            for piece in frame[k]:
+                self.emit("line", piece)
+
     def rough(self, pts, amt=0.3, closed=True):
         return roughen(pts, self.rng, amt=amt, closed=closed)
 
@@ -1949,6 +1962,99 @@ def drawing_passed_note():
     return D
 
 
+def drawing_bottle():
+    """A bottle washed up on a foggy shore with a note rolled inside it, sea
+    stacks standing off the beach behind."""
+    D = Drawing("ink", seed=463)
+    rng = D.rng
+    for i, (x, y, r) in enumerate(((26, 22, .7), (58, 12, .75), (92, 27, .6), (112, 11, .65))):
+        D.emit("over", f'<circle class="ink-star" style="--star-delay:-{i * 690}ms" '
+               f'cx="{x}" cy="{y}" r="{r}" fill="#f2f2f4"/>')
+
+    # the sea, and the stacks out in it
+    hz = 62.0
+    D.cut(ripples([((8, hz), (192, hz))], rng, run=(22, 60), gap=(1.5, 4)), 60, 420, w=1.0, op=0.85, color=LINE)
+    stacks = [([(134, 64), (137, 52), (142, 43), (146, 31), (152, 24), (158, 22), (164, 28), (168, 39), (174, 48), (178, 64)], SHADE, 160),
+              ([(181, 64), (183, 52), (186, 44), (189, 50), (191, 64)], .5, 300),
+              ([(118, 64), (121, 55), (124, 51), (128, 56), (130, 64)], .5, 340)]
+    for pts, tone, t in stacks:
+        D.open_solid()
+        rock = D.rough(pts, 0.7)
+        D.emit("under", f'<path class="ink-soak" style="--d:{t}ms" d="{d_of(rock)}" fill="{BLACK}"/>')
+        D.contour(rock, t, dur=760, w=1.0, op=.9)
+        D.mass([rock], t + 520, tone)
+        D.cut(hatch([rock], 76, 0.7, 2.6, rng, breaks=.55, upto=.75), t + 760, 260, w=0.55, op=.9)
+        D.dots(stipple_lit([rock], int(9 * len(pts) * (2 if t < 200 else 1)), rng, light=SHADOW, floor=.1), t + 900)
+        D.close_solid()
+    rows = [((10 + k * 2, hz + 3.4 + k * 3.3), (190 - k * 2, hz + 3.4 + k * 3.3)) for k in range(6)]
+    D.cut(ripples(rows, rng, run=(4, 17), gap=(3, 9)), 260, 600, w=0.75, op=0.6, color=LINE)
+    D.fog(wave(104, 198, 58, .9, 44), 1500, w=1.5, op=.5)
+    D.fog(wave(112, 196, 49, .8, 38, 1.2), 1620, w=.9, op=.34)
+
+    # the edge of the last wave, sliding on the sand
+    foam = [(6 + 188 * i / 60, 88 + 2.4 * math.sin(i / 60 * 9) + 1.3 * math.sin(i / 60 * 23)) for i in range(61)]
+    D.emit("line", '<g class="ink-fog-drift" style="--d:1500ms">')
+    D.contour(foam, 500, dur=1000, w=1.5, closed=False, op=.95)
+    D.contour([(x, y + 3.2 + .8 * math.sin(x / 7)) for x, y in foam[4:52]], 700, dur=900, w=0.6, closed=False, op=.55)
+    D.emit("line", '</g>')
+    sand = [(12, 96), (188, 96), (182, 122), (20, 122)]
+    D.dots(stipple([sand], 420, rng, .26, .7), 1200, op=.6, color=DOT)
+    vignette_bars(D, 100, 124.5, 90, 4, 0)
+
+    # the bottle, big, tipped up out of the sand
+    ca, sa = math.cos(math.radians(-12)), math.sin(math.radians(-12))
+    at = lambda pts: [(86 + (x * ca - y * sa) * 1.22, 95.5 + (x * sa + y * ca) * 1.22) for x, y in pts]
+    half = [(-41, -9), (-39.6, -12.6), (-36, -14.5), (12, -14.5), (19, -13.4), (25, -10), (29, -6.4), (33, -5.4), (44, -5.2), (44, -6.9), (48.6, -6.9)]
+    glass = D.rough(at(half + [(x, -y) for x, y in half[::-1]]), 0.1)
+    D.open_solid()
+    D.emit("under", f'<path class="ink-soak" style="--d:600ms" d="{d_of(glass)}" fill="#0c0d10" stroke="{BLACK}" stroke-width="4"/>')
+    D.contour(glass, 700, dur=1100, w=1.5)
+    cork = D.rough(at([(48.8, -4.6), (56, -5.2), (56, 5.2), (48.8, 4.6)]), .1)
+    D.contour(cork, 1250, dur=300, w=1.0)
+    D.mass([cork], 1500, LIGHT)
+    D.dots(stipple_lit([cork], 26, rng, light=SHADOW, floor=.2), 1600)
+    # shade in the glass, along its belly, and the curve of its shoulder
+    belly = at([(-36, 13), (12, 13), (19, 12), (25, 8.6), (22, 7.6), (10, 9), (-37, 9)])
+    D.cut(hatch([belly], -12, 0.9, 0.9, rng, breaks=.4), 1500, 220, w=.5, op=.6, color=LINE)
+    D.cut([tuple(at([(44, -5)]) + at([(44, 5)]))], 1500, 80, w=.7, op=.7, color=LINE)
+    # the note, rolled and tied
+    roll = D.rough(at([(-27, -7.6), (13, -7.6), (14.8, -5), (15.4, 0), (14.8, 5), (13, 7.6), (-27, 7.6), (-28.6, 4), (-29, 0), (-28.6, -4)]), .1)
+    D.contour(roll, 1500, dur=620, w=1.0)
+    D.emit("fill", f'<path class="ink-soak" style="--d:1850ms" d="{d_of(roll)}" fill="#fff"/>')
+    D.cut(hatch([at([(-28, 2.6), (12, 2.6), (12, 7.4), (-27, 7.4)])], -12, 1.5, .9, rng, breaks=.3), 2050, 200, w=.5, op=.6)
+    curl = [(12.4 + 2.2 * u * math.cos(v), 6.4 * u * math.sin(v)) for v, u in ((k / 26 * 4.4 * math.pi, 1 - k / 30) for k in range(27))]
+    D.contour(at(curl), 2000, dur=500, w=.8, closed=False, color=BLACK)
+    D.contour(at([(-27, -2.6), (9.4, -2.6)]), 2050, dur=360, w=.7, closed=False, color=BLACK)
+    band = at([(-10, -7.8), (-6.4, -7.8), (-6.4, 7.8), (-10, 7.8)])
+    D.emit("over", f'<path class="ink-soak" style="--d:2150ms" d="{d_of(band)}" fill="#26262a"/>')
+    for sx in (-1, 1):
+        bow = at([(-8.2, -7), (-8.2 + sx * 4, -11), (-8.2 + sx * 5.4, -8.6), (-8.2, -7)])
+        D.emit("over", f'<path class="ink-soak" style="--d:2250ms" d="{d_of(bow)}" fill="#26262a" stroke="{LINE}" stroke-width=".6"/>')
+    # light along the top of the glass, over everything in it
+    for pts, w, t in (([(-34, -11.6), (2, -11.6)], 1.6, 2300), ([(6, -11.6), (11, -11.5)], 1.6, 2420), ([(33, -2.8), (41, -2.7)], 1.1, 2480)):
+        D.emit("over", f'<path class="ink-trace" style="--d:{t}ms;--dur:420ms" pathLength="1" d="{d_of(at(pts), False)}" '
+                       f'fill="none" stroke="#fff" stroke-width="{w}" stroke-linecap="round" opacity=".9"/>')
+    gx, gy = at([(22, -10.6)])[0]
+    D.emit("over", f'<g class="ink-soak" style="--d:2700ms"><path class="ink-star" d="M{f(gx)} {f(gy - 6)}Q{f(gx)} {f(gy)} {f(gx + 6)} {f(gy)}Q{f(gx)} {f(gy)} {f(gx)} {f(gy + 6)}'
+                   f'Q{f(gx)} {f(gy)} {f(gx - 6)} {f(gy)}Q{f(gx)} {f(gy)} {f(gx)} {f(gy - 6)}Z" fill="#fff"/></g>')
+    D.close_solid()
+
+    # the sand it has sunk into: banked along the whole of its underside, from
+    # over the heel up to the shoulder, and running out level past the neck
+    D.open_solid()
+    bank = D.rough([(12, 123.5), (20, 115), (30, 108), (41, 104.6), (52, 106), (66, 108.4), (80, 107), (94, 104), (106, 100.8),
+                    (117, 100), (128, 103), (142, 108.5), (160, 113), (178, 117.5), (189, 123.5)], .3)
+    D.emit("under", f'<path class="ink-soak" style="--d:900ms" d="{d_of(bank)}" fill="{BLACK}"/>')
+    D.contour(bank, 900, dur=900, w=0.9, closed=False, op=.9)
+    D.dots(stipple_lit([bank], 1150, rng, light=(-.25, -.97), floor=.1, power=1.9, rmin=.28, rmax=.8), 1350, op=.95, color=LINE)
+    # ripples the wind has left down the face of it
+    D.cut(ripples([((34, 114), (150, 114)), ((30, 118.6), (168, 118.6))], rng, run=(6, 18), gap=(8, 20)), 1500, 240, w=.7, op=.6, color=LINE)
+    # and a little of it thrown up on the glass
+    D.dots(stipple([[(40, 105), (118, 101), (117, 97.6), (92, 101), (66, 105), (44, 100)]], 46, rng, .28, .6), 1700, op=.9, color=LINE)
+    D.close_solid()
+    return D
+
+
 DRAWINGS = {
     "lamp-dark": (drawing_lamp_dark, "0 0 160 150", "The lamp gone out, fog right over it."),
     "key": (drawing_key, "0 0 160 92", "A skeleton key on a thread, with a paper tag."),
@@ -1959,6 +2065,7 @@ DRAWINGS = {
     "archway": (drawing_archway, "0 0 160 106", "A stone archway, an unwalked trail out of it."),
     "zone": (drawing_zone, "0 0 100 100", "A pin standing in its zone."),
     "jetty": (drawing_jetty, "0 40 200 120", "A jetty into the fog, a note pinned to its last post."),
+    "bottle": (drawing_bottle, "0 4 200 130", "A note in a bottle on a foggy shore, sea stacks behind."),
     "fogmap": (drawing_fogmap, "0 0 200 190", "A town at night from above, one part of it lost in fog inside a dashed ring."),
     "nameplate": (drawing_nameplate, "0 0 200 84", "A blank nameplate, waiting for a name."),
     "passed-note": (drawing_passed_note, "0 0 200 120", "Two hands passing a folded note."),

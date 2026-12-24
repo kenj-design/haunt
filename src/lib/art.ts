@@ -22,9 +22,10 @@ export const DRAWN = {
   ghostShop: 'welcome',
   ghostLeaving: 'bus-stop',
   ghostMark: 'carved-tree',
-  /** Onboarding 1 — save a place; and sign-in. A jetty into the fog, a note
-   *  pinned to its last post: somewhere real, something waiting out there. */
-  onboardOpen: 'jetty',
+  /** Onboarding 1 — save a place: a note in a bottle, washed up on a
+   *  foggy shore. */
+  onboardOpen: 'bottle',
+  /** Sign-in: a jetty into the fog, a note pinned to its last post. */
   signIn: 'jetty',
   /** Onboarding 2 — nobody gets the exact spot. */
   onboardPassed: 'fogmap',
