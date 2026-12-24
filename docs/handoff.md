@@ -191,6 +191,22 @@ where it belongs is still a design decision nobody has made.
 Not worth doing: the unwired zone picker. Dropping a haunt where you are standing
 is arguably correct — you leave a place by being at it.
 
+## Changes made offline
+
+`src/data/changes.ts` describes every write as data; `src/data/outbox.ts` keeps
+the unsent ones in IndexedDB, per account. `AppProvider.perform` sends now or
+keeps for later, and the screen shows the server's snapshot with the waiting
+changes laid over it, so there is never anything to roll back.
+
+- They go in order, after a fresh snapshot. `alreadyLanded` checks that snapshot
+  first, because a lost reply looks the same as a lost request. A new kind of
+  change needs all three: `sendChange`, `showChange`, `alreadyLanded`.
+- An arrival keeps the GPS reading from the moment it was tapped. The server
+  stamps it with the time it was sent, not made.
+- A refused change stays listed until it is retried or let go, and holds back
+  whatever depended on it.
+- Signing out leaves unsent changes on the phone for that account's return.
+
 ## Test data
 
 Accounts from verification runs: `@alpha`, `@beta`, `@gamma`, `@testghost`,

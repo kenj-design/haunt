@@ -74,6 +74,16 @@ function MiniLineage({ haunt }: { haunt: Haunt }) {
 }
 
 function ArrivalNoteContent({ haunt }: { haunt: Haunt }) {
+  const { waiting } = useApp()
+  // The note never leaves the server until it agrees you made it, so there is
+  // nothing on the phone to show yet. Say when there will be.
+  if (waiting.some(({ change }) => change.kind === 'arrive' && change.hauntId === haunt.id)) {
+    return (
+      <p className="mt-3 text-[14px] leading-[1.6] text-note-ink/80">
+        saved that you made it. the note opens once you’re back online.
+      </p>
+    )
+  }
   if (haunt.arrivalNoteKind === 'audio' && haunt.arrivalNoteAudioUrl) {
     return (
       <AudioNotePlayer

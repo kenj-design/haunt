@@ -18,6 +18,7 @@ import Notifications from './screens/Notifications'
 import PhoneFrame from './components/PhoneFrame'
 import SignIn from './screens/SignIn'
 import AccountCredentials from './screens/AccountCredentials'
+import WaitingChanges from './components/WaitingChanges'
 
 /*
  * Two screens are split out of the main bundle because of what they drag in,
@@ -270,7 +271,7 @@ function Router({ sheetOpen, setSheetOpen, pendingNearby, showPendingNearby }: {
 }
 
 function Shell() {
-  const { onboarded, needsCredentials, tab, offline } = useApp()
+  const { onboarded, needsCredentials, tab } = useApp()
   usePrefetchScreens()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [pendingNearby, setPendingNearby] = useState(false)
@@ -306,7 +307,7 @@ function Shell() {
               </div>
             </div>
             <TabBar openNearby={openNearby} closeNearby={closeNearby} />
-            {offline && <div className="offline-notice" role="status">offline · showing saved places</div>}
+            <WaitingChanges />
             <span className="pointer-events-none absolute bottom-1.5 left-1/2 z-50 hidden h-1 w-28 sm:block -translate-x-1/2 rounded-full bg-white/75" />
           </>
         )}

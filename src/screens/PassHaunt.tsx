@@ -17,7 +17,7 @@ import { BACK, usePhoneBack } from '../lib/phoneBack'
 import { Avatar, hauntArtworkStyle, HauntReferenceCard, PrimaryButton, ScreenHeader } from '../components/ui'
 
 export default function PassHaunt({ hauntId }: { hauntId: string }) {
-  const { haunts, friends, goBack, passHaunt, setTab, user, isBusy } = useApp()
+  const { haunts, friends, goBack, passHaunt, setTab, user, isBusy, waiting } = useApp()
   const haunt = haunts.find((h) => h.id === hauntId)
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [to, setTo] = useState<string | null>(null)
@@ -54,8 +54,9 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
         </div>
         <h1 className="mt-7 text-[30px] font-semibold tracking-[-0.045em] text-ink">passed to {to}</h1>
         <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
-          {haunt.name} is theirs to find now. They'll see the zone, your note, and nothing
-          more — until they make it.
+          {waiting.some(({ change }) => change.kind === 'pass' && change.hauntId === haunt.id)
+            ? `Saved on this phone. ${haunt.name} reaches them once you’re back online.`
+            : `${haunt.name} is theirs to find now. They'll see the zone, your note, and nothing more — until they make it.`}
         </p>
         <button
           onClick={() => setTab('map')}

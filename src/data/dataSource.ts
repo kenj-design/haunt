@@ -146,13 +146,22 @@ export interface HauntDataSource {
    * logging it is a choice. Production verifies this against a real position
    * rather than trusting the client's word.
    */
-  arriveAtHaunt(hauntId: string): Promise<Haunt>
+  arriveAtHaunt(hauntId: string, fix: UserLocation | null): Promise<Haunt>
+
+  /**
+   * Where the phone is right now, precisely enough to claim an arrival with.
+   *
+   * Separate from arriving so the reading is taken on the spot even when there
+   * is no connection to send it over. Throws if there is no position to be had;
+   * `null` means this backend does not check.
+   */
+  readArrivalFix(): Promise<UserLocation | null>
 
   /** Commits the visit: lineage entry, visitor count, keepsake, health dip. */
   logVisit(hauntId: string): Promise<VisitResult>
 
-  /** Creates a haunt from what the finder filled in. */
-  dropHaunt(draft: HauntDraft): Promise<DropResult>
+  /** Creates a haunt from what the finder filled in, under an id chosen by the app. */
+  dropHaunt(draft: HauntDraft, hauntId: string): Promise<DropResult>
 
   /** Opens a haunt the finder had kept private up to their circle. */
   shareHaunt(hauntId: string, story: string): Promise<Haunt>

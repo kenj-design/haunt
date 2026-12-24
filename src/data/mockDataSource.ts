@@ -32,7 +32,6 @@ import type {
   PassResult,
   VisitResult,
 } from './dataSource'
-import { localId } from '../lib/id'
 import { requestUserLocation } from '../lib/geo'
 
 /** Bump when the stored shape changes; an older payload is then ignored. */
@@ -197,6 +196,8 @@ export function createMockDataSource(options: MockDataSourceOptions = {}): Haunt
      * verification is a Supabase-only rule; see `0006_arrival.sql`. Anything
      * relying on it being enforced has to be tested against the real backend.
      */
+    readArrivalFix: () => Promise.resolve(null),
+
     arriveAtHaunt(hauntId) {
       return call(() => {
         const haunt = requireHaunt(hauntId)
@@ -260,10 +261,10 @@ export function createMockDataSource(options: MockDataSourceOptions = {}): Haunt
       })
     },
 
-    dropHaunt(draft) {
+    dropHaunt(draft, hauntId) {
       return call<DropResult>(() => {
         const haunt = newHauntFromDraft(draft, {
-          id: localId('drop', draft.name),
+          id: hauntId,
           finderHandle: store.user.handle,
         })
         const user: CurrentUser = {

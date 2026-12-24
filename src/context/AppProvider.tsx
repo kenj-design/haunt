@@ -8,8 +8,14 @@ import { createAuthGateway } from '../data/auth'
 import type { AuthGateway } from '../data/auth'
 import { createDataSource, toDataError } from '../data'
 import { readSnapshot, writeSnapshot, removeSnapshot, readCachedSession, writeCachedSession, removeCachedSession } from '../data/snapshotCache'
+import { alreadyLanded, isQuiet, sendChange, showChange } from '../data/changes'
+import type { Change, Patch } from '../data/changes'
+import { forgetChange, keepChange, markRefused, sortWaiting, waitingChanges } from '../data/outbox'
+import type { WaitingChange } from '../data/outbox'
 import type { AppSnapshot, HauntDataSource } from '../data'
+import { newHauntFromDraft } from '../domain'
 import type { Haunt, HauntDraft } from '../domain'
+import { requestUserLocation } from '../lib/geo'
 import type { UserLocation } from '../lib/geo'
 import { AppContext } from './appState'
 import { SPLASH_HOLD_MS, splashAnimates } from '../splash/timing'
@@ -91,6 +97,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null)
   const [offline, setOffline] = useState(!navigator.onLine)
 
+  /*
+   * What this phone has done that the server hasn't heard about.
+   *
+   * `snapshot` only ever holds what the server said. The changes still waiting
+   * are laid over it for display, so nothing here has to be rolled back: one
+   * that lands becomes part of the snapshot, and one refused simply lifts off.
+   */
+  const [waiting, setWaitingState] = useState<WaitingChange[]>([])
+  const waitingRef = useRef<WaitingChange[]>([])
+  const outboxAccountRef = useRef<string | null>(null)
+  const setWaiting = useCallback((next: WaitingChange[]) => {
+    waitingRef.current = next
+    setWaitingState(next)
+  }, [])
+  const view = useMemo(
+    () =>
+      snapshot &&
+      sortWaiting(waiting).ready.reduce<AppSnapshot>(
+        (current, item) => ({ ...current, ...showChange(item.change, current) }),
+        snapshot,
+      ),
+    [snapshot, waiting],
+  )
+
   const [pendingCount, setPendingCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [needsCredentials, setNeedsCredentials] = useState(false)
@@ -148,6 +178,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       cacheAccountRef.current = cacheAccount
+      // The mock backend has no accounts, but its one person still gets a queue.
+      outboxAccountRef.current = cacheAccount ?? 'local'
+      setWaiting(await waitingChanges(outboxAccountRef.current))
       dataSourceRef.current ??= await createDataSource()
       let loaded: AppSnapshot
       try {
@@ -184,6 +217,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // again can never work, so let go of it and show the way in.
         const account = cacheAccountRef.current
         cacheAccountRef.current = null
+        outboxAccountRef.current = null
+        setWaiting([])
         dataSourceRef.current = undefined
         await authGatewayRef.current.signOut().catch(() => undefined)
         if (account) await removeSnapshot(account)
@@ -197,7 +232,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBootError(failure.message)
       setStatus('error')
     }
-  }, [])
+  }, [setWaiting])
 
   useEffect(() => {
     void boot()
@@ -211,6 +246,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (status !== 'ready') return
     const markOffline = () => setOffline(true)
+
+    /**
+     * Sends what is waiting, oldest first, starting from a fresh snapshot so
+     * anything that already landed is recognised instead of sent twice.
+     */
+    const sendWaiting = async (source: HauntDataSource, fresh: AppSnapshot) => {
+      const account = outboxAccountRef.current
+      if (!account) return
+      let server = fresh
+      for (;;) {
+        // Read again each time: another change may have been made meanwhile.
+        const saved = await waitingChanges(account)
+        if (account !== outboxAccountRef.current) return
+        setWaiting(saved)
+        const [next] = sortWaiting(saved).ready
+        if (!next) return
+        const settle = async (patch?: Patch) => {
+          await forgetChange(next.id)
+          if (account !== outboxAccountRef.current) return
+          if (patch) setSnapshot((current) => (current ? { ...current, ...patch(current) } : current))
+          setWaiting(waitingRef.current.filter((item) => item.id !== next.id))
+        }
+        if (alreadyLanded(next.change, server)) {
+          await settle()
+          continue
+        }
+        try {
+          const { patch } = await sendChange(source, next.change)
+          server = { ...server, ...patch(server) }
+          await settle(patch)
+        } catch (cause) {
+          const failure = toDataError(cause, "couldn't send that")
+          // Still no connection, or no longer signed in: keep it for next time.
+          if (failure.code === 'network' || !navigator.onLine) {
+            setOffline(true)
+            return
+          }
+          if (failure.code === 'signed-out') return
+          if (isQuiet(next.change)) await settle()
+          else {
+            const gone =
+              failure.code === 'not-found' &&
+              (next.change.kind === 'arrive' || next.change.kind === 'visit')
+            await markRefused(next.id, gone ? 'that place isn’t there any more' : failure.message)
+          }
+        }
+      }
+    }
+
+    /** One tab at a time, or two would each send the same change. */
+    const alone = async (work: () => Promise<void>) => {
+      if (!navigator.locks) return work()
+      await navigator.locks.request('haunt-outbox', { ifAvailable: true }, async (lock) => {
+        if (lock) await work()
+      })
+    }
+
     const refresh = async () => {
       if (!navigator.onLine) return
       if (refreshingRef.current || pendingRef.current) {
@@ -228,6 +320,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (revision === revisionRef.current && account === cacheAccountRef.current && !pendingRef.current) {
           setSnapshot(fresh)
           setOffline(!navigator.onLine)
+          if (sortWaiting(waitingRef.current).ready.length > 0) {
+            await alone(() => sendWaiting(source, fresh))
+          }
         } else if (account === cacheAccountRef.current) {
           refreshNeededRef.current = true
         }
@@ -242,7 +337,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     refreshRef.current = () => { void refresh() }
     const foreground = () => { if (document.visibilityState === 'visible') void refresh() }
-    const timer = window.setInterval(() => { if (navigator.onLine && offline) void refresh() }, 30000)
+    const timer = window.setInterval(() => {
+      const unsent = sortWaiting(waitingRef.current).ready.length > 0
+      if (navigator.onLine && (offline || unsent)) void refresh()
+    }, 30000)
+    // Left over from last time: send as soon as the app is open again.
+    if (sortWaiting(waitingRef.current).ready.length > 0) void refresh()
     window.addEventListener('offline', markOffline)
     window.addEventListener('online', refresh)
     document.addEventListener('visibilitychange', foreground)
@@ -253,7 +353,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', refresh)
       document.removeEventListener('visibilitychange', foreground)
     }
-  }, [status, offline])
+  }, [status, offline, setWaiting])
 
   useEffect(() => {
     if (splashDrawn) return
@@ -307,6 +407,105 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     },
     [],
+  )
+
+  /**
+   * Makes a change: sent now if it can be, kept on the phone if it can't.
+   *
+   * Once anything is waiting, whatever comes after waits behind it. Order
+   * matters: a visit logged to a place that has not been created yet has to
+   * arrive second.
+   */
+  const perform = useCallback(
+    async (
+      prepare: Change | (() => Promise<Change>),
+      failureMessage: string,
+    ): Promise<{ haunt?: Haunt } | null> => {
+      revisionRef.current += 1
+      pendingRef.current += 1
+      setPendingCount((count) => count + 1)
+      setError(null)
+      let kept = false
+      try {
+        const change = typeof prepare === 'function' ? await prepare() : prepare
+        const account = outboxAccountRef.current
+        const source = dataSourceRef.current
+        if (!account || !source) throw new Error('nothing to send this to yet')
+
+        // Trying again to arrive somewhere replaces the attempt that was refused.
+        if (change.kind === 'arrive') {
+          const { refused, held } = sortWaiting(waitingRef.current)
+          const stale = [...refused, ...held].filter(
+            ({ change: old }) => 'hauntId' in old && old.hauntId === change.hauntId,
+          )
+          for (const item of stale) await forgetChange(item.id)
+          if (stale.length > 0) {
+            setWaiting(waitingRef.current.filter((item) => !stale.includes(item)))
+          }
+        }
+
+        if (navigator.onLine && sortWaiting(waitingRef.current).ready.length === 0) {
+          try {
+            const { patch, haunt } = await sendChange(source, change)
+            setSnapshot((current) => (current ? { ...current, ...patch(current) } : current))
+            setOffline(false)
+            return { haunt }
+          } catch (cause) {
+            const failure = toDataError(cause, failureMessage)
+            if (failure.code !== 'network' && navigator.onLine) {
+              if (!isQuiet(change)) setError(failure.message)
+              return null
+            }
+          }
+          setOffline(true)
+        } else if (!navigator.onLine) setOffline(true)
+
+        try {
+          const saved = await keepChange(account, change)
+          setWaiting([...waitingRef.current.filter((item) => item.id !== saved.id), saved])
+          kept = true
+          return {}
+        } catch {
+          setError("you're offline, and this phone wouldn't save that for later")
+          return null
+        }
+      } catch (cause) {
+        setError(toDataError(cause, failureMessage).message)
+        return null
+      } finally {
+        pendingRef.current -= 1
+        if (!pendingRef.current && (refreshNeededRef.current || kept)) refreshRef.current()
+        setPendingCount((count) => count - 1)
+      }
+    },
+    [setWaiting],
+  )
+
+  const retryChange = useCallback(
+    async (id: string) => {
+      await markRefused(id, undefined).catch(() => undefined)
+      setWaiting(
+        waitingRef.current.map((item) => (item.id === id ? { ...item, refused: undefined } : item)),
+      )
+      refreshRef.current()
+    },
+    [setWaiting],
+  )
+
+  const discardChange = useCallback(
+    async (id: string) => {
+      const target = waitingRef.current.find((item) => item.id === id)
+      if (!target) return
+      const hauntId = 'hauntId' in target.change ? target.change.hauntId : null
+      const { held } = sortWaiting(waitingRef.current)
+      const leaving = [
+        target,
+        ...held.filter(({ change }) => 'hauntId' in change && change.hauntId === hauntId),
+      ]
+      for (const item of leaving) await forgetChange(item.id).catch(() => undefined)
+      setWaiting(waitingRef.current.filter((item) => !leaving.some(({ id: gone }) => gone === item.id)))
+    },
+    [setWaiting],
   )
 
   // --- navigation -----------------------------------------------------------
@@ -403,7 +602,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return
     }
     // The data source caches rows for the account that just left, so it is
-    // rebuilt on the next sign-in rather than reused.
+    // rebuilt on the next sign-in rather than reused. Changes still waiting are
+    // the exception: they exist nowhere else, so they stay on the phone, out of
+    // sight, until that same account signs in again.
+    outboxAccountRef.current = null
+    setWaiting([])
     const oldAccount = cacheAccountRef.current
     cacheAccountRef.current = null
     revisionRef.current += 1
@@ -485,6 +688,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLocation(result.location)
       return result.location !== null
     } catch (cause) {
+      const failure = toDataError(cause, "couldn't get your location")
+      if (failure.code === 'network' || !navigator.onLine) {
+        // The phone knows where it is without any help. Only the distances need
+        // the server, and leaving a place offline depends on this.
+        setOffline(true)
+        const here = await requestUserLocation({
+          enableHighAccuracy: true,
+          timeout: 8_000,
+          maximumAge: 60_000,
+        })
+        if (here) setLocation(here)
+        return here !== null
+      }
       setError(toDataError(cause, "couldn't get your location").message)
       return false
     } finally {
@@ -496,29 +712,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // --- haunts ---------------------------------------------------------------
 
-  const replaceHaunt = (haunt: Haunt, current: AppSnapshot) => ({
-    haunts: current.haunts.map((existing) => (existing.id === haunt.id ? haunt : existing)),
-  })
-
   const arrive = useCallback(
-    (hauntId: string) =>
-      mutate(() => source().arriveAtHaunt(hauntId), replaceHaunt, "couldn't mark you as here"),
-    [mutate, source],
+    async (hauntId: string) =>
+      (await perform(
+        // The reading is taken now, on the spot, whenever it ends up being sent.
+        async () => ({ kind: 'arrive', hauntId, fix: await source().readArrivalFix() }),
+        "couldn't mark you as here",
+      )) !== null,
+    [perform, source],
   )
 
   const logVisit = useCallback(
-    (hauntId: string) =>
-      mutate(
-        () => source().logVisit(hauntId),
-        ({ haunt, keepsake, user }, current) => ({
-          ...replaceHaunt(haunt, current),
-          user,
-          keepsakes: keepsake ? [keepsake, ...current.keepsakes] : current.keepsakes,
-          missedVisitId: current.missedVisitId === hauntId ? null : current.missedVisitId,
-        }),
-        "couldn't log that visit",
-      ),
-    [mutate, source],
+    async (hauntId: string) =>
+      (await perform({ kind: 'visit', hauntId }, "couldn't log that visit")) !== null,
+    [perform],
   )
 
   /*
@@ -529,87 +736,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * unmount the shroud mid-flood. The haunt comes back so that screen can name
    * the place it just made.
    */
+  const finderHandle = snapshot?.user.handle ?? ''
   const dropHaunt = useCallback(
     async (draft: HauntDraft): Promise<Haunt | null> => {
-      let dropped: Haunt | null = null
-      const landed = await mutate(
-        () => source().dropHaunt(draft),
-        ({ haunt, user }, current) => ({ haunts: [...current.haunts, haunt], user }),
-        "couldn't leave that haunt",
-        ({ haunt }) => {
-          dropped = haunt
-          // Flashes whenever the map is next opened, so a new haunt is findable
-          // without having to open it now.
-          setFocusHauntId(haunt.id)
-        },
-      )
-      return landed ? dropped : null
+      const hauntId = crypto.randomUUID()
+      const done = await perform({ kind: 'drop', hauntId, draft }, "couldn't leave that haunt")
+      if (!done) return null
+      // Flashes whenever the map is next opened, so a new haunt is findable
+      // without having to open it now.
+      setFocusHauntId(hauntId)
+      return done.haunt ?? newHauntFromDraft(draft, { id: hauntId, finderHandle })
     },
-    [mutate, source],
+    [perform, finderHandle],
   )
 
   const shareHaunt = useCallback(
-    (hauntId: string, story: string) =>
-      mutate(
-        () => source().shareHaunt(hauntId, story),
-        replaceHaunt,
-        "couldn't share that haunt",
-      ),
-    [mutate, source],
+    async (hauntId: string, story: string) =>
+      (await perform({ kind: 'share', hauntId, story }, "couldn't share that haunt")) !== null,
+    [perform],
   )
 
   const passHaunt = useCallback(
-    (hauntId: string, toHandle: string, note: string) =>
-      mutate(
-        () => source().passHaunt(hauntId, toHandle, note),
-        ({ haunt, user }, current) => ({ ...replaceHaunt(haunt, current), user }),
-        "couldn't pass that haunt",
-      ),
-    [mutate, source],
+    async (hauntId: string, toHandle: string, note: string) =>
+      (await perform({ kind: 'pass', hauntId, toHandle, note }, "couldn't pass that haunt")) !== null,
+    [perform],
   )
 
   // --- people ---------------------------------------------------------------
 
   const sendFriendRequest = useCallback(
-    (handle: string) =>
-      mutate(
-        () => source().sendFriendRequest(handle),
-        ({ requests, friend }, current) => ({
-          friendRequests: requests,
-          // Non-null when the ask answered a request already waiting from them.
-          friends:
-            friend && !current.friends.some((existing) => existing.handle === friend.handle)
-              ? [...current.friends, friend]
-              : current.friends,
-        }),
-        "couldn't ask to know them",
-      ),
-    [mutate, source],
+    async (handle: string) =>
+      (await perform({ kind: 'ask', handle }, "couldn't ask to know them")) !== null,
+    [perform],
   )
 
   const acceptRequest = useCallback(
-    (handle: string) =>
-      mutate(
-        () => source().acceptFriendRequest(handle),
-        (friend, current) => ({
-          friends: [...current.friends, friend],
-          friendRequests: current.friendRequests.filter((r) => r.handle !== handle),
-        }),
-        "couldn't accept that request",
-      ),
-    [mutate, source],
+    async (handle: string) =>
+      (await perform({ kind: 'accept', handle }, "couldn't accept that request")) !== null,
+    [perform],
   )
 
   const ignoreRequest = useCallback(
-    (handle: string) =>
-      mutate(
-        () => source().ignoreFriendRequest(handle),
-        (_result, current) => ({
-          friendRequests: current.friendRequests.filter((r) => r.handle !== handle),
-        }),
-        "couldn't dismiss that request",
-      ),
-    [mutate, source],
+    async (handle: string) =>
+      (await perform({ kind: 'ignore', handle }, "couldn't dismiss that request")) !== null,
+    [perform],
   )
 
   /**
@@ -628,54 +798,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // --- prompts --------------------------------------------------------------
 
-  const markNotificationsRead = useCallback(
-    () =>
-      mutate(
-        () => source().markNotificationsRead(),
-        () => ({ notificationsUnread: false }),
-        "couldn't update your news",
-      ),
-    [mutate, source],
-  )
+  const markNotificationsRead = useCallback(async () => {
+    return (await perform({ kind: 'read' }, "couldn't update your news")) !== null
+  }, [perform])
 
+  const missedVisitId = view?.missedVisitId ?? null
   const dismissMissedVisit = useCallback(async () => {
-    const hauntId = snapshot?.missedVisitId
-    if (!hauntId) return false
-    return mutate(
-      () => source().dismissMissedVisit(hauntId),
-      () => ({ missedVisitId: null }),
-      "couldn't dismiss that prompt",
+    if (!missedVisitId) return false
+    return (
+      (await perform({ kind: 'dismiss', hauntId: missedVisitId }, "couldn't dismiss that prompt")) !==
+      null
     )
-  }, [mutate, source, snapshot?.missedVisitId])
+  }, [perform, missedVisitId])
 
   const confirmMissedVisit = useCallback(async () => {
-    const hauntId = snapshot?.missedVisitId
-    if (!hauntId) return false
-    return mutate(
-      () => source().arriveAtHaunt(hauntId),
-      (haunt, current) => ({ ...replaceHaunt(haunt, current), missedVisitId: null }),
-      "couldn't mark you as here",
-      () => navigate({ name: 'haunt', hauntId }),
-    )
-  }, [mutate, source, navigate, snapshot?.missedVisitId])
+    if (!missedVisitId) return false
+    const landed = await arrive(missedVisitId)
+    if (landed) navigate({ name: 'haunt', hauntId: missedVisitId })
+    return landed
+  }, [arrive, navigate, missedVisitId])
 
   // --- assembly -------------------------------------------------------------
 
   const value = useMemo<AppState | null>(() => {
-    if (!snapshot) return null
+    if (!view) return null
     return {
-      user: snapshot.user,
-      friends: snapshot.friends,
-      haunts: snapshot.haunts,
-      keepsakes: snapshot.keepsakes,
-      notifications: snapshot.notifications,
-      friendRequests: snapshot.friendRequests,
-      onboarded: previewOnboarding ? false : snapshot.onboarded,
+      user: view.user,
+      friends: view.friends,
+      haunts: view.haunts,
+      keepsakes: view.keepsakes,
+      notifications: view.notifications,
+      friendRequests: view.friendRequests,
+      onboarded: previewOnboarding ? false : view.onboarded,
       screen: stack[stack.length - 1],
       tab,
       focusHauntId,
-      missedVisitId: snapshot.missedVisitId,
-      notificationsUnread: snapshot.notificationsUnread,
+      missedVisitId: view.missedVisitId,
+      notificationsUnread: view.notificationsUnread,
       location,
       needsCredentials,
       accountUsername,
@@ -684,6 +843,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signOut,
       isBusy: pendingCount > 0,
       offline,
+      waiting,
+      retryChange,
+      discardChange,
       error,
       dismissError,
       completeOnboarding,
@@ -706,7 +868,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearFocusHaunt,
     }
   }, [
-    snapshot,
+    view,
     previewOnboarding,
     stack,
     tab,
@@ -714,6 +876,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     location,
     pendingCount,
     offline,
+    waiting,
+    retryChange,
+    discardChange,
     error,
     dismissError,
     needsCredentials,

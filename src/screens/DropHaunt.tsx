@@ -711,6 +711,8 @@ function Aftermath({
   onPass: () => void
 }) {
   const photos = haunt.photoUrls
+  const { waiting } = useApp()
+  const unsent = waiting.some(({ change }) => 'hauntId' in change && change.hauntId === haunt.id)
   return (
     <div className="drop-aftermath no-scrollbar absolute inset-0 z-[60] flex flex-col items-center justify-center overflow-y-auto px-9 py-8 text-center">
       {photos.length > 0 ? (
@@ -742,8 +744,10 @@ function Aftermath({
         left in the fog
       </h1>
       <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
-        <span className="text-ink">{haunt.name}</span> is here.
-        Friends see its name in a {haunt.zone.radiusM} m area. Others see fog.
+        <span className="text-ink">{haunt.name}</span>{' '}
+        {unsent
+          ? 'is saved on this phone. It goes on the map for others once you’re back online.'
+          : `is here. Friends see its name in a ${haunt.zone.radiusM} m area. Others see fog.`}
       </p>
       {haunt.arrivalNoteKind && (
         <p className="mt-2 text-[12px] leading-relaxed text-ink-3">

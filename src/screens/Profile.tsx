@@ -48,6 +48,7 @@ export default function Profile({
     sendFriendRequest,
     signOut,
     isBusy,
+    waiting,
   } = useApp()
   const [askHandle, setAskHandle] = useState('')
   // Signing out throws away every place cached on this device, so it asks once
@@ -357,6 +358,8 @@ export default function Profile({
                   <p className="mt-0.5 text-[10px] leading-[1.4] text-ink-3">
                     Your places stay where they are. Coming back takes your username
                     and password — there is no other way in.
+                    {waiting.length > 0 &&
+                      ' What hasn’t been sent yet stays on this phone and goes when you sign back in here.'}
                   </p>
                   <div className="mt-3 flex items-center gap-2">
                     <button

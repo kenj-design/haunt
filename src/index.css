@@ -4298,5 +4298,19 @@ textarea.glass-control:focus,
 
 .offline-notice { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; z-index: 80; transform: translateX(-50%); padding: 7px 12px; border: 1px solid rgba(242,242,244,.45); border-radius: 9px 11px 8px 10px; background: #101114; color: #e4e4e6; font-size: 11px; white-space: nowrap; pointer-events: none; }
 
+.offline-notice-low { top: auto; bottom: calc(8px + var(--safe-bottom)); z-index: 58; }
+/* Room to scroll the last button clear of it. */
+:has(> .offline-notice-low) .screen-in { padding-bottom: calc(4.5rem + var(--safe-bottom)); }
+.offline-notice-button { min-height: 32px; pointer-events: auto; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(242,242,244,.35); text-underline-offset: 3px; }
+/* Taller to the thumb than to the eye. */
+.offline-notice-button::after { position: absolute; inset: -8px; content: ''; }
+.offline-notice-button:focus-visible { outline: 2px solid #f2f2f4; outline-offset: 3px; }
+.waiting-card { display: flex; max-height: 100%; flex-direction: column; padding-bottom: 20px; }
+.waiting-list { margin: -4px 0 18px; overflow-y: auto; text-align: left; }
+.waiting-list li { padding: 11px 2px; border-top: 1px solid rgba(235,235,238,.16); color: #e4e4e6; font-size: 13px; line-height: 1.45; }
+.waiting-list small { display: block; margin-top: 2px; color: #a9a9af; font-size: 11px; }
+.waiting-actions { display: flex; gap: 18px; }
+.waiting-actions button { min-height: 40px; color: #f2f2f4; font-size: 12px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
 /* Keep pinch and pan gestures on the map, without disabling page zoom elsewhere. */
 .haunt-map .maplibregl-canvas, .zone-picker-map .leaflet-container { touch-action: none; }

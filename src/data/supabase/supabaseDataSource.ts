@@ -76,12 +76,15 @@ const POSITION_TTL_MS = 60_000
  * `P0002` for something that isn't theirs to see. An RLS rejection also surfaces
  * as `42501`, which is the same answer from the app's point of view.
  */
+/** Each browser words a dead connection its own way; Safari's is "Load failed". */
+const NETWORK_FAILURE = /fetch|network|connection|load failed/i
+
 function toDataErrorFrom(error: PostgrestError | Error, fallback: string): DataError {
   if (!('code' in error)) {
     return new DataError('network', fallback, { cause: error })
   }
   const message = error.message || fallback
-  if ((!error.code && /fetch|network|connection/i.test(message)) || !navigator.onLine) {
+  if ((!error.code && NETWORK_FAILURE.test(message)) || !navigator.onLine) {
     return new DataError('network', fallback, { cause: error })
   }
   switch (error.code) {
@@ -345,15 +348,19 @@ export function createSupabaseDataSource(
       return loadSnapshot(null)
     },
 
-    async arriveAtHaunt(hauntId: string): Promise<Haunt> {
+    async readArrivalFix() {
       // Deliberately not the cached fix: this is the reading the server checks
       // against the zone, so it has to be current and as accurate as available.
       const position = await preciseNow()
       if (!position) {
-        throw new DataError(
-          'not-permitted',
-          'haunt needs your location to know you made it',
-        )
+        throw new DataError('not-permitted', 'haunt needs your location to know you made it')
+      }
+      return position
+    },
+
+    async arriveAtHaunt(hauntId: string, position: Position | null): Promise<Haunt> {
+      if (!position) {
+        throw new DataError('not-permitted', 'haunt needs your location to know you made it')
       }
 
       const { error } = await supabase.rpc('arrive_at_haunt', {
@@ -366,8 +373,6 @@ export function createSupabaseDataSource(
       // flattening it into a generic failure.
       if (error) throw toDataErrorFrom(error, "couldn't mark you as here")
 
-      // The fresh fix is better than whatever was cached, so distances get it too.
-      cachedPosition = { value: position, at: Date.now() }
       return readHaunt(hauntId)
     },
 
@@ -388,7 +393,7 @@ export function createSupabaseDataSource(
       return { haunt, keepsake, user }
     },
 
-    async dropHaunt(draft: HauntDraft): Promise<DropResult> {
+    async dropHaunt(draft: HauntDraft, hauntId: string): Promise<DropResult> {
       const userId = await requireUserId()
       const draftPosition =
         typeof draft.zone.lat === 'number' && typeof draft.zone.lng === 'number'
@@ -402,9 +407,8 @@ export function createSupabaseDataSource(
         )
       }
 
-      // Name the haunt's id up front so media lands at its final path before the
+      // The id comes in ready-made so media lands at its final path before the
       // row exists; storage policies key on that path.
-      const hauntId = crypto.randomUUID()
       const { paths: photoPaths, uploadedPaths } = await uploadPhotos(
         supabase,
         userId,
@@ -416,8 +420,11 @@ export function createSupabaseDataSource(
         p_payload: { ...toDropPayload(draft, position, photoPaths), id: hauntId },
       })
       if (error) {
-        await removeUploadedPhotos(supabase, uploadedPaths)
-        throw toDataErrorFrom(error, "couldn't leave that haunt")
+        const failure = toDataErrorFrom(error, "couldn't leave that haunt")
+        // A lost connection does not say whether the place was made. If it was,
+        // these are its photos; if not, the next attempt writes over them.
+        if (failure.code !== 'network') await removeUploadedPhotos(supabase, uploadedPaths)
+        throw failure
       }
 
       const [haunt, user] = await Promise.all([
@@ -544,7 +551,12 @@ async function uploadPhotos(
         .from(MEDIA_BUCKET)
         .upload(path, blob, { contentType, upsert: true })
 
-      if (error) throw new DataError('unknown', "couldn't upload that photo", { cause: error })
+      if (error) {
+        const lost = !navigator.onLine || NETWORK_FAILURE.test(error.message)
+        throw new DataError(lost ? 'network' : 'unknown', "couldn't upload that photo", {
+          cause: error,
+        })
+      }
       paths.push(path)
       uploadedPaths.push(path)
     }

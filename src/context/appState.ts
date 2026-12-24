@@ -18,6 +18,7 @@ import type {
   Keepsake,
   Notification,
 } from '../domain'
+import type { WaitingChange } from '../data/outbox'
 import type { UserLocation } from '../lib/geo'
 
 export type Screen =
@@ -73,6 +74,12 @@ export interface AppState {
   isBusy: boolean
   /** The last snapshot may be stale while the connection is unavailable. */
   offline: boolean
+  /** Made on this phone and not yet on the server, oldest first. */
+  waiting: WaitingChange[]
+  /** Sends a refused change again. */
+  retryChange: (id: string) => Promise<void>
+  /** Gives up on a refused change, and on anything that depended on it. */
+  discardChange: (id: string) => Promise<void>
   /** The last action failure, in words a person can read. */
   error: string | null
   dismissError: () => void
