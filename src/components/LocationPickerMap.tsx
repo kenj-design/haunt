@@ -17,11 +17,27 @@ export interface PickedLocation {
 }
 
 const PICKER_MIN_ZOOM = 2
-const PICKER_DEFAULT_ZOOM = 18
+const PICKER_CLOSEST_ZOOM = 18
+/** How much of the 224px-tall map the zone may fill when it is framed. */
+const FRAMED_ZONE_PX = 130
+
+/** The closest zoom that still shows the whole zone with ground around it. */
+function framingZoom(radiusM: number, latitude: number): number {
+  let zoom = PICKER_CLOSEST_ZOOM
+  while (
+    zoom > PICKER_MIN_ZOOM &&
+    zoneDiameterPx(radiusM, latitude, zoom, { min: 0, max: Infinity }) > FRAMED_ZONE_PX
+  ) {
+    zoom -= 0.5
+  }
+  return zoom
+}
+
 const RADIUS_PX_BOUNDS = { min: 4, max: 2000 }
 
 /**
- * Manual fallback for people who decline browser location.
+ * Choosing the spot by hand: the fallback for people who decline browser
+ * location, and the way to leave a place you are not standing in.
  *
  * There is no geographic fence here: a person can pan anywhere in the world
  * and tap the map to choose the centre of the fogged zone.
@@ -38,11 +54,13 @@ export default function LocationPickerMap({
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const locationRef = useRef(location)
+  const radiusRef = useRef(radius)
   const onChangeRef = useRef(onChange)
   const syncRef = useRef<() => void>(() => undefined)
   const [markerPoint, setMarkerPoint] = useState({ left: 0, top: 0 })
   const [radiusPixels, setRadiusPixels] = useState(120)
 
+  radiusRef.current = radius
   locationRef.current = location
   onChangeRef.current = onChange
 
@@ -69,7 +87,7 @@ export default function LocationPickerMap({
       const selected = locationRef.current
       map = L.map(container, {
         center: selected ? [selected.lat, selected.lng] : MAP_CENTER,
-        zoom: PICKER_DEFAULT_ZOOM,
+        zoom: framingZoom(radiusRef.current, selected?.lat ?? MAP_CENTER[0]),
         minZoom: PICKER_MIN_ZOOM,
         maxZoom: MAP_MAX_ZOOM,
         zoomControl: false,
@@ -124,9 +142,24 @@ export default function LocationPickerMap({
     }
   }, [])
 
+  // Going back to "where I am" can move the zone clean off the map.
   useEffect(() => {
+    const map = mapRef.current
+    if (map && location && !map.getBounds().contains([location.lat, location.lng])) {
+      map.setView([location.lat, location.lng], map.getZoom(), { animate: false })
+    }
     syncRef.current()
-  }, [location, radius])
+  }, [location])
+
+  // A resized zone is kept in frame, so the slider always shows what it did.
+  useEffect(() => {
+    const map = mapRef.current
+    if (map) {
+      const centre = locationRef.current ?? map.getCenter()
+      map.setView([centre.lat, centre.lng], framingZoom(radius, centre.lat), { animate: false })
+    }
+    syncRef.current()
+  }, [radius])
 
   const zoomMap = (direction: 1 | -1) => {
     const map = mapRef.current

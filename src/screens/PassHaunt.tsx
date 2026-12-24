@@ -12,6 +12,8 @@
 import { useState } from 'react'
 import { Send } from 'lucide-react'
 import { useApp } from '../context/appState'
+import GonePlace from '../components/GonePlace'
+import { BACK, usePhoneBack } from '../lib/phoneBack'
 import { Avatar, hauntArtworkStyle, HauntReferenceCard, PrimaryButton, ScreenHeader } from '../components/ui'
 
 export default function PassHaunt({ hauntId }: { hauntId: string }) {
@@ -20,7 +22,8 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [to, setTo] = useState<string | null>(null)
   const [note, setNote] = useState('')
-  if (!haunt) return null
+  usePhoneBack(step === 2, () => setStep(1), BACK.step)
+  if (!haunt) return <GonePlace />
 
   /*
    * Anyone already on the chain has been here — the finder, whoever founded it
@@ -119,7 +122,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
               )
             })}
             {eligibleFriends.length === 0 && (
-              <p className="rounded-[16px] border border-line bg-surface px-4 py-6 text-center text-[13px] text-ink-3">
+              <p className="premium-card px-4 py-6 text-center text-[13px] text-ink-3">
                 {friends.length === 0
                   ? 'there’s no one to pass this to yet'
                   : 'everyone you know has already been here'}
@@ -133,9 +136,16 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
             </p>
           )}
           <div className="mt-8">
-            <PrimaryButton disabled={!to} onClick={() => setStep(2)}>
-              continue
-            </PrimaryButton>
+            {eligibleFriends.length > 0 ? (
+              <PrimaryButton disabled={!to} onClick={() => setStep(2)}>
+                continue
+              </PrimaryButton>
+            ) : (
+              /* Nobody to choose, so a button waiting on a choice never lights. */
+              <PrimaryButton onClick={() => setTab('profile')}>
+                {friends.length === 0 ? 'find a friend' : 'ask someone new'}
+              </PrimaryButton>
+            )}
           </div>
         </div>
       )}

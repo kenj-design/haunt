@@ -253,7 +253,7 @@ export default function Profile({
               Friends <span className="text-ink-3">· {friends.length}</span>
             </p>
             {friends.length === 0 ? (
-              <div className="mt-3 flex flex-col items-center rounded-[22px] border border-line bg-surface px-4 py-7">
+              <div className="mt-3 flex flex-col items-center premium-card px-4 py-7">
                 <Stamp slot="friendsEmpty" className="w-[168px]" />
                 <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
                   no one yet. haunts travel through people, so this is where the map
@@ -277,6 +277,42 @@ export default function Profile({
                 ))}
               </div>
             )}
+          </div>
+
+          <div className="mt-8 px-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[14px] font-medium tracking-[-0.015em] text-ink-2">Keepsakes</p>
+              <span className="text-[11px] text-ink-3">{keepsakes.length}</span>
+            </div>
+            {keepsakes.length === 0 && (
+              <div className="mt-3 flex flex-col items-center premium-card px-4 py-7">
+                <Stamp slot="keepsakesEmpty" className="w-[168px]" />
+                <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
+                  nothing kept yet. each place you log a visit to leaves one here.
+                </p>
+              </div>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              {keepsakes.map((keepsake) => (
+                <button
+                  key={keepsake.id}
+                  type="button"
+                  onClick={() => navigate({ name: 'haunt', hauntId: keepsake.hauntId })}
+                  className="keepsake-ink pressable"
+                >
+                  <svg className="keepsake-ink-art" viewBox="0 0 120 70" fill="none" aria-hidden="true">
+                    <path d="M23 53 C30 52 36 54 43 53 M48 55 C62 54 76 56 91 54 M33 59 Q59 57 85 59" />
+                    <path d="M60 8 C73 8 83 18 83 31 C83 44 73 53 60 53 C47 53 37 44 37 31 C37 18 47 8 60 8 Z" />
+                    <path d="M60 15 C54 15 50 20 50 26 C50 32 56 38 60 44 C64 38 70 32 70 26 C70 20 66 15 60 15 Z M60 21 a4 4 0 1 0 0 8 a4 4 0 1 0 0 -8" />
+                    <path d="M41 17 L44 14 M45 15 L48 12 M74 43 L77 40 M76 46 L80 42 M18 49 L25 48 M95 49 L101 48" />
+                  </svg>
+                  <span className="keepsake-ink-copy">
+                    <span className="keepsake-ink-name">{keepsake.name}</span>
+                    <span className="keepsake-ink-date">{keepsake.collectedAt}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Only shown on a backend that has user accounts. */}
@@ -395,42 +431,6 @@ export default function Profile({
                 <span className="shrink-0 text-[11px] text-ink-3">open →</span>
               </button>
             )}
-          </div>
-
-          <div className="mt-8 px-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="text-[14px] font-medium tracking-[-0.015em] text-ink-2">Keepsakes</p>
-              <span className="text-[11px] text-ink-3">{keepsakes.length}</span>
-            </div>
-            {keepsakes.length === 0 && (
-              <div className="mt-3 flex flex-col items-center rounded-[22px] border border-line bg-surface px-4 py-7">
-                <Stamp slot="keepsakesEmpty" className="w-[168px]" />
-                <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
-                  nothing kept yet. each place you log a visit to leaves one here.
-                </p>
-              </div>
-            )}
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              {keepsakes.map((keepsake) => (
-                <button
-                  key={keepsake.id}
-                  type="button"
-                  onClick={() => navigate({ name: 'haunt', hauntId: keepsake.hauntId })}
-                  className="keepsake-ink pressable"
-                >
-                  <svg className="keepsake-ink-art" viewBox="0 0 120 70" fill="none" aria-hidden="true">
-                    <path d="M23 53 C30 52 36 54 43 53 M48 55 C62 54 76 56 91 54 M33 59 Q59 57 85 59" />
-                    <path d="M60 8 C73 8 83 18 83 31 C83 44 73 53 60 53 C47 53 37 44 37 31 C37 18 47 8 60 8 Z" />
-                    <path d="M60 15 C54 15 50 20 50 26 C50 32 56 38 60 44 C64 38 70 32 70 26 C70 20 66 15 60 15 Z M60 21 a4 4 0 1 0 0 8 a4 4 0 1 0 0 -8" />
-                    <path d="M41 17 L44 14 M45 15 L48 12 M74 43 L77 40 M76 46 L80 42 M18 49 L25 48 M95 49 L101 48" />
-                  </svg>
-                  <span className="keepsake-ink-copy">
-                    <span className="keepsake-ink-name">{keepsake.name}</span>
-                    <span className="keepsake-ink-date">{keepsake.collectedAt}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
           </div>
         </>
       ) : (

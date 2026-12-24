@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, KeyRound } from 'lucide-react'
 import { PrimaryButton } from '../components/ui'
 import Stamp from '../components/Stamp'
+import { BACK, usePhoneBack } from '../lib/phoneBack'
 import { formatRecoveryCode, isRecoveryCodeComplete, normalizeRecoveryCode } from '../lib/recoveryCode'
 import { isValidUsername } from '../lib/username'
 
@@ -80,6 +81,8 @@ export default function SignIn({
     setConfirmation('')
   }
 
+  usePhoneBack(mode !== 'sign-in' && !busy, () => changeMode('sign-in'), BACK.step)
+
   return (
     <div className="ink-surface onboarding-shell relative flex h-full flex-col overflow-hidden bg-black px-5 pt-[max(28px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <header className="relative z-20 flex min-h-11 items-center">
@@ -144,11 +147,11 @@ export default function SignIn({
           </>
         ) : (
           <>
-            <div className="onboarding-art onboarding-art-small">
+            <div className={`onboarding-art ${mode === 'sign-up' ? 'onboarding-art-small' : 'onboarding-art-lamp'}`}>
               {mode === 'sign-up' ? (
                 <Stamp slot="onboardName" eager tilt={1.5} className="w-[132px]" />
               ) : (
-                <Stamp slot="signIn" eager className="w-[200px]" />
+                <Stamp slot="signIn" eager className="onboarding-lamp" />
               )}
             </div>
             <h1 className="text-[32px] font-semibold leading-[1.06] tracking-[-0.05em] text-white">

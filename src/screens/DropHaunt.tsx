@@ -19,7 +19,7 @@
  * so the map fills up without anything leaking. The few words a finder writes
  * for friends are still added afterwards, on Haunt Detail.
  */
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import {
   Check,
   ChevronDown,
@@ -37,6 +37,7 @@ import samplePhoto from '../assets/memories/reservoir-steps-wide.jpg'
 import { VibePill } from '../components/ui'
 import ShareStory from '../components/ShareStory'
 import DrawnButton from '../components/DrawnButton'
+import LeaveDraft from '../components/LeaveDraft'
 import SymbolDrawScreen from '../components/SymbolDrawScreen'
 import { inviteLabel } from '../lib/invite'
 import { stringSeed } from '../lib/seed'
@@ -44,19 +45,23 @@ import ArrivalNoteComposer from '../components/ArrivalNoteComposer'
 import { HAUNT_SYMBOLS, HauntSymbol } from '../components/HauntSymbol'
 import { HoldToRelease } from '../components/ShroudRitual'
 import { DistortionWave } from 'distortion-waves'
-/* Leaflet, and only for the people whose browser refused a location. Most
-   drops never render this, so it should not be in the first load. */
+/* Leaflet, and only for someone choosing the spot by hand. Most drops never
+   render this, so it should not be in the first load. */
 const LocationPickerMap = lazy(() => import('../components/LocationPickerMap'))
 import { GRADIENT_SWATCHES, VIBE_TAGS } from '../domain'
 import type { Haunt, HauntDraft, NormalizedPoint } from '../domain'
 import { zonePreviewTileUrl } from '../lib/geo'
+import { BACK, usePhoneBack } from '../lib/phoneBack'
 
 const MAX_PHOTOS = 3
 const MAX_VIBES = 3
 const MAX_NAME_LENGTH = 50
 const MIN_ZONE_RADIUS_M = 10
 const MAX_ZONE_RADIUS_M = 400
-const DEFAULT_ZONE_RADIUS_M = 20
+/** Fog about three hundred metres across, which is what onboarding promises. */
+const DEFAULT_ZONE_RADIUS_M = 150
+/** Below this the fog is barely wider than the place, and the form says so. */
+const TIGHT_ZONE_RADIUS_M = 50
 
 /**
  * How long the screen stays wholly under fog before the confirmation surfaces.
@@ -153,7 +158,17 @@ export default function DropHaunt() {
   const [askGroup, setAskGroup] = useState(false)
   const [zonePoint] = useState(DEFAULT_ZONE_POINT)
   const [manualLocation, setManualLocation] = useState<{ lat: number; lng: number } | null>(null)
-  const selectedLocation = location ?? manualLocation
+  // A spot chosen by hand wins: someone may be leaving a place from their sofa.
+  const selectedLocation = manualLocation ?? location
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
+  const started =
+    name.trim() !== '' ||
+    photoUrls.length > 0 ||
+    vibes.length > 0 ||
+    arrivalNote.trim() !== '' ||
+    arrivalNoteAudioUrl !== null ||
+    customSymbol.length > 0 ||
+    whosHere.length > 0
 
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
@@ -234,13 +249,16 @@ export default function DropHaunt() {
 
   const canSubmit = name.trim().length > 0 && selectedLocation !== null
 
-  const goBackFromDrop = (_event: MouseEvent<HTMLButtonElement>) => {
-    if (askGroup) {
-      setAskGroup(false)
-      return
-    }
-    goBack()
+  const stay = useCallback(() => setConfirmingLeave(false), [])
+  const goBackFromDrop = () => {
+    // Mid-drop the haunt is already on its way; there is nothing to walk out on.
+    if (isBusy) return
+    if (started) setConfirmingLeave(true)
+    else goBack()
   }
+  usePhoneBack((started || isBusy) && dropped === null, goBackFromDrop, BACK.step)
+  usePhoneBack(drawingSymbol, () => setDrawingSymbol(false))
+  usePhoneBack(confirmingLeave, stay)
 
   const drop = async (): Promise<boolean> => {
     if (!canSubmit || isBusy) return false
@@ -311,7 +329,7 @@ export default function DropHaunt() {
         className="drop-screen drop-screen-notes screen-in no-scrollbar h-full overflow-y-auto pb-[calc(1.25rem+var(--safe-bottom))]"
         /* Under fog the form is still there and still scrollable, which would let
            a stray touch or a tab press wander into a screen nobody can see. */
-        inert={dropped !== null || drawingSymbol}
+        inert={dropped !== null || drawingSymbol || confirmingLeave}
         data-dropped={dropped !== null || undefined}
       >
         <header className="drop-ink-header">
@@ -497,7 +515,7 @@ export default function DropHaunt() {
 
           <section className="notes-section notes-zone-section" aria-labelledby="zone-heading">
             <div className="notes-zone-row">
-              {location && (
+              {selectedLocation && !(zoneEditing || !location) && (
                 <span
                   className="notes-zone-thumb"
                   style={zoneTileStyle({ ...zonePoint, lat: selectedLocation?.lat, lng: selectedLocation?.lng })}
@@ -508,9 +526,13 @@ export default function DropHaunt() {
               )}
               <span className="notes-zone-copy">
                 <span id="zone-heading" className="notes-zone-title">
-                  {location ? 'near you' : selectedLocation ? 'place selected' : 'choose a place'} · {radius} m radius
+                  {manualLocation ? 'place chosen' : location ? 'where you are' : 'choose a place'} · {radius} m radius
                 </span>
-                <span className="notes-zone-subtext">friends see the area, not the exact spot</span>
+                <span className="notes-zone-subtext">
+                  {radius < TIGHT_ZONE_RADIUS_M
+                    ? 'this tight, friends can nearly see the exact spot'
+                    : 'friends see the area, not the exact spot'}
+                </span>
               </span>
               <button
                 type="button"
@@ -521,7 +543,7 @@ export default function DropHaunt() {
                 {zoneEditing ? 'done' : 'change'}
               </button>
             </div>
-            {!location && (
+            {(!location || zoneEditing) && (
               <>
                 <Suspense
                   fallback={
@@ -529,11 +551,20 @@ export default function DropHaunt() {
                   }
                 >
                   <LocationPickerMap
-                    location={manualLocation}
+                    location={selectedLocation}
                     radius={radius}
                     onChange={setManualLocation}
                   />
                 </Suspense>
+                {location && manualLocation && (
+                  <button
+                    type="button"
+                    className="notes-inline-edit pressable mt-1"
+                    onClick={() => setManualLocation(null)}
+                  >
+                    use where I am instead
+                  </button>
+                )}
               </>
             )}
             {zoneEditing && (
@@ -577,7 +608,11 @@ export default function DropHaunt() {
             </button>
             {askGroup && (
               <div className="notes-group-panel">
-                <p className="notes-group-helper">choose who was there</p>
+                <p className="notes-group-helper">
+                  {friends.length === 0
+                    ? 'no friends here yet, so this one is just yours'
+                    : 'choose who was there'}
+                </p>
                 <div className="notes-group-list">
                   {friends.map((friend) => {
                     const selected = whosHere.includes(friend.handle)
@@ -639,6 +674,7 @@ export default function DropHaunt() {
           </div>
         </main>
       </div>
+      {confirmingLeave && <LeaveDraft onStay={stay} onDiscard={goBack} />}
       {drawingSymbol && (
         <SymbolDrawScreen
           initial={customSymbol}
@@ -739,9 +775,7 @@ function Aftermath({
         <ShareStory
           card={{
             title: haunt.name,
-            caption: ['DUMAGUETE', haunt.vibeTags.slice(0, 3).join(' / ')]
-              .filter(Boolean)
-              .join(' · '),
+            caption: haunt.vibeTags.slice(0, 3).join(' / '),
             footer: inviteFooter,
             seed: stringSeed(haunt.id),
           }}

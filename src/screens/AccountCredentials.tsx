@@ -158,7 +158,7 @@ export default function AccountCredentials({
                 setPassword(event.target.value)
                 setSaved(null)
               }}
-              placeholder={setup ? 'password · eight characters or more' : 'new password · leave empty to keep yours'}
+              placeholder={setup ? 'password · eight characters or more' : 'new password · empty keeps yours'}
               className="w-full bg-transparent text-[15px] text-white placeholder:text-white/24"
             />
           </label>

@@ -3373,6 +3373,15 @@ input[type="range"] {
   margin-bottom: 18px;
 }
 
+/* Sign-in's lamp is taller than it is wide, so its height is what gives way on
+   a short phone: the ground has to stay clear of the headline under it. */
+.onboarding-art-lamp {
+  --lamp-height: clamp(88px, 36vh - 128px, 180px);
+  height: var(--lamp-height);
+  margin-bottom: 20px;
+}
+.onboarding-lamp { width: calc(var(--lamp-height) * 160 / 150); }
+
 /* The wrapper the onboarding stamps sit in. It used to run its own clip-path
    wipe on a timer; the stamp draws itself now, once it has actually loaded,
    so this only holds the box. */
@@ -4026,8 +4035,9 @@ input[type="range"] {
 .keepsake-ink-date { color: #a1a1a7; font-size: 10px; line-height: 1.3; }
 .keepsake-ink:focus-visible { outline: 2px solid #f2f2f4; outline-offset: 3px; }
 
-/* The expanded nearby sheet covers navigation and takes it out of the focus order. */
-body:has(.map-sheet[data-sheet-open='true']) .app-tab-surface { z-index: 10; visibility: hidden; pointer-events: none; }
+/* The expanded nearby sheet, or a selected place's card, covers navigation and takes it out of the focus order. */
+body:has(.map-sheet[data-sheet-open='true']) .app-tab-surface,
+body:has(.selected-place-card:not(.is-closing)) .app-tab-surface { z-index: 10; visibility: hidden; pointer-events: none; }
 
 :root { --ink-scribble: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%2036%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23f2f2f4%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20opacity%3D%22.22%22%20stroke-width%3D%22.9%22%20d%3D%22M5%2021%20Q15%2016%2028%2014%20M17%2025%20Q31%2019%2046%2016%20M30%2026%20Q43%2021%2059%2017%20M48%2027%20Q62%2022%2075%2020%20M65%2026%20Q78%2022%2092%2019%20M10%2029%20Q17%2026%2024%2025%20M39%2031%20Q53%2027%2064%2025%20M76%2029%20L87%2026%22%2F%3E%3Cpath%20opacity%3D%22.13%22%20stroke-width%3D%22.7%22%20d%3D%22M9%2015%20Q20%2017%2032%2016%20M38%2012%20Q53%2014%2067%2012%20M56%2029%20Q67%2031%2078%2029%20M70%2013%20L91%2015%20M24%2012%20l8%20-2%20M6%2026%20l6%20-2%22%2F%3E%3Cpath%20opacity%3D%22.2%22%20stroke-width%3D%22.6%22%20d%3D%22M13%2022%20l3%20-1%20M37%2020%20l4%20-1%20M63%2021%20l4%20-2%20M80%2023%20l4%20-1%20M30%2029%20l3%20-1%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
 .app-tab-floater-item.is-active,
@@ -4036,7 +4046,8 @@ body:has(.map-sheet[data-sheet-open='true']) .app-tab-surface { z-index: 10; vis
 .profile-ink .notes-group-person.is-selected { background: #232326 var(--ink-scribble) center / 100% 100% no-repeat; }
 .ink-surface .ink-choice[aria-pressed='true'] { background: #232326 var(--ink-scribble) center / 100% 100% no-repeat; }
 .ink-surface .premium-card, .ink-surface .glass-panel, .ink-surface .haunt-reference-card { position: relative; border-color: transparent; }
-.ink-surface .premium-card::before, .ink-surface .glass-panel::before, .ink-surface .haunt-reference-card::before {
+.map-ink-shell .premium-card { position: relative; border: 0; border-radius: 10px 12px 9px 11px; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.map-ink-shell .premium-card::before, .ink-surface .premium-card::before, .ink-surface .glass-panel::before, .ink-surface .haunt-reference-card::before {
   content: ''; position: absolute; inset: 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20200%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M8%203%20C42%202%2067%204%2099%203%20S164%202%20192%204%20Q197%204%20197%2010%20C196%2028%20198%2042%20197%2059%20S198%2082%20196%2091%20Q196%2096%20191%2096%20C160%2095%20136%2098%20103%2096%20S43%2098%209%2096%20Q3%2096%203%2091%20C4%2072%202%2058%203%2040%20S2%2019%204%209%20Q4%204%208%203%20Z%22%20fill%3D%22none%22%20stroke%3D%22%23e5e5e8%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fsvg%3E") center / 100% 100% no-repeat;
 }
 .keepsake-ink { border-color: transparent; }
@@ -4061,6 +4072,23 @@ body:has(.map-sheet[data-sheet-open='true']) .app-tab-surface { z-index: 10; vis
 .tab-soft-entry { animation: tab-soft-entry 360ms ease-in-out both; }
 @keyframes tab-soft-entry { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tab-soft-entry { animation: none; } }
+
+/* Asked over the drop screen before a started haunt is thrown away. */
+.leave-draft { position: absolute; inset: 0; z-index: 70; display: flex; align-items: flex-end; padding: 16px 12px calc(16px + var(--safe-bottom)); background: rgba(4, 5, 7, .72); }
+.leave-draft-card { width: 100%; padding: 24px 20px 10px; border: 1px solid rgba(235,235,238,.5); border-radius: 15px 18px 14px 17px; background: #0b0c0f; text-align: center; outline: none; }
+.leave-draft-card h2 { color: #f2f2f4; font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
+.leave-draft-card p { margin: 6px 0 20px; color: #a9a9af; font-size: 13px; line-height: 1.5; }
+.leave-draft-discard { min-height: 44px; width: 100%; margin-top: 4px; color: #bdbdc2; font-size: 13px; cursor: pointer; }
+.leave-draft-discard:focus-visible { outline: 2px solid #f2f2f4; outline-offset: -4px; border-radius: 12px; }
+
+/* Round things stay round: the squared-off ink cards above also catch round
+   buttons and badges, so give those back a hand-drawn circle. */
+.profile-ink button.glass-control.rounded-full { border-color: rgba(235,235,238,.5); border-radius: 48% 52% 47% 53% / 52% 47% 53% 48%; }
+.ink-surface .glass-panel.rounded-full, .drop-aftermath .glass-panel.rounded-full { border: 1px solid rgba(235,235,238,.6); border-radius: 48% 52% 47% 53% / 52% 47% 53% 48%; background: transparent; box-shadow: none; }
+.ink-surface .glass-panel.rounded-full::before { display: none; }
+
+.drop-screen-notes .notes-group-done { border-color: rgba(242,242,244,.5); border-radius: 20px 23px 19px 22px; background: #232326 var(--ink-scribble) center / 100% 100% no-repeat; color: #f2f2f4; }
+.zone-picker-map .leaflet-tile-pane { filter: grayscale(1); }
 
 .ink-person-action { position: relative; border: 0; background: transparent; color: #ededf0; box-shadow: none; }
 .ink-person-action::before {

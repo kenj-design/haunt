@@ -10,6 +10,7 @@
  */
 import { Users } from 'lucide-react'
 import { useApp } from '../context/appState'
+import GonePlace from '../components/GonePlace'
 import { Avatar, HauntReferenceCard, ScreenHeader } from '../components/ui'
 import Stamp from '../components/Stamp'
 import { isGroupFounded } from '../domain'
@@ -17,7 +18,7 @@ import { isGroupFounded } from '../domain'
 export default function Lineage({ hauntId }: { hauntId: string }) {
   const { haunts, goBack } = useApp()
   const haunt = haunts.find((h) => h.id === hauntId)
-  if (!haunt) return null
+  if (!haunt) return <GonePlace />
 
   // A group founding is shown as one card, with the rest of the chain below it.
   const foundedTogether = isGroupFounded(haunt)

@@ -543,6 +543,22 @@ def draw_lamp(D, start, lit=True, ink_at=None, cut_at=None):
 
 # ---- the pictures -------------------------------------------------------------
 
+def drawing_lamp_lit():
+    """A lamp lighting a bench on a patch of ground, fog coming in low: the
+    light left on for you. Once the splash; its dark twin is lamp-dark."""
+    D = Drawing("ink", seed=11)
+    glow(D, "lamp", 104, 48, 40, 1720, pool=(94, 131, 46, 10), strength=1.15)
+    draw_ground(D, 84, 131, 54, 7, 135.5, 64, 0, 1200)
+    draw_bench(D, 560, ink_at=900, cut_at=1120)
+    draw_lamp(D, 340, lit=True, ink_at=840, cut_at=1080)
+    glow(D, "lamp-point", 104, 48, 6, 1820, layer="over", strength=1.7)
+    D.fog(wave(10, 150, 121, 0.9, 38), 1500, w=1.05, op=0.5)
+    D.fog(wave(16, 146, 123.4, 0.8, 41, 1.2), 1560, w=0.75, op=0.34)
+    D.fog(wave(22, 146, 127.8, 0.8, 44, 2.0), 1650, w=0.95, op=0.42)
+    D.fog(wave(56, 132, 88.5, 0.7, 36, 0.4), 1800, w=0.75, op=0.24)
+    return D
+
+
 def drawing_lamp_dark():
     """The same lamp, gone out, with the fog right up over it."""
     D = Drawing("ink", seed=23)
@@ -2024,6 +2040,7 @@ def drawing_bottle():
 
 
 DRAWINGS = {
+    "lamp-lit": (drawing_lamp_lit, "0 0 160 150", "A lamp lighting a bench, fog coming in low."),
     "lamp-dark": (drawing_lamp_dark, "0 0 160 150", "The lamp gone out, fog right over it."),
     "key": (drawing_key, "0 0 160 92", "A skeleton key on a thread, with a paper tag."),
     "empty-ground": (drawing_empty_ground, "0 0 160 110", "Ground with nothing on it yet, fog going over."),

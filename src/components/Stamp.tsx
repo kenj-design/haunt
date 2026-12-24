@@ -42,18 +42,29 @@ const DrawingMarkup = memo(function DrawingMarkup({ svg }: { svg: string }) {
   return <span className="contents" dangerouslySetInnerHTML={{ __html: svg }} />
 })
 
-export default function Stamp({
-  slot,
-  className = '',
-  /** Degrees of tilt. A page never lands square. */
-  tilt = -1.4,
-}: {
+type StampProps = {
   slot: ArtSlot
   className?: string
   tilt?: number
   /** Accepted for older call sites; drawings are fetched as soon as they mount. */
   eager?: boolean
-}) {
+}
+
+/**
+ * Keyed on the slot: one place on a page can change its picture (sign-in turning
+ * into sign-up), and a different picture is a fresh sheet that draws itself in,
+ * not the old one held over.
+ */
+export default function Stamp(props: StampProps) {
+  return <Press key={props.slot} {...props} />
+}
+
+function Press({
+  slot,
+  className = '',
+  /** Degrees of tilt. A page never lands square. */
+  tilt = -1.4,
+}: StampProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const drawingKey = `../art/drawn/${DRAWN[slot]}.svg`
   const [svg, setSvg] = useState<string | null>(() => loadedDrawings.get(drawingKey) ?? null)

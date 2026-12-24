@@ -33,6 +33,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { useApp } from '../context/appState'
+import GonePlace from '../components/GonePlace'
 import {
   Avatar,
   hauntArtworkStyle,
@@ -254,7 +255,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
     }
   }, [coverPhoto])
 
-  if (!haunt) return null
+  if (!haunt) return <GonePlace />
   const audience =
     haunt.audience === 'self'
       ? { icon: Lock, label: 'only you', note: 'this haunt is kept close' }
@@ -412,13 +413,6 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                     <p className="text-[11px] font-semibold text-ink">{audience.label}</p>
                     <p className="mt-0.5 text-[9px] text-ink-3">{audience.note}</p>
                   </div>
-                  <button
-                      type="button"
-                      onClick={() => navigate({ name: 'pass', hauntId: haunt.id })}
-                      className="pressable ml-auto shrink-0 rounded-full border border-white/[0.11] bg-white/[0.06] px-3 py-2 text-[9px] font-semibold text-white/72 transition-colors hover:bg-white/[0.1] hover:text-white"
-                    >
-                      pass it →
-                  </button>
                 </div>
               )}
               {/* Until there are words for it. A haunt is shared from the moment
@@ -566,9 +560,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                   <ShareStory
                     card={{
                       title: haunt.name,
-                      caption: ['DUMAGUETE', haunt.vibeTags.slice(0, 3).join(' / ')]
-                        .filter(Boolean)
-                        .join(' · '),
+                      caption: haunt.vibeTags.slice(0, 3).join(' / '),
                       footer: inviteLabel(user.handle),
                       seed: stringSeed(haunt.id),
                     }}

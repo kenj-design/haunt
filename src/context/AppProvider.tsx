@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import BootScreen from '../components/BootScreen'
 import PhoneFrame from '../components/PhoneFrame'
 import SignIn from '../screens/SignIn'
+import { BACK, usePhoneBack } from '../lib/phoneBack'
 import { createAuthGateway } from '../data/auth'
 import type { AuthGateway } from '../data/auth'
 import { createDataSource, toDataError } from '../data'
@@ -207,6 +208,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTabState(next)
     setStack([{ name: next }])
   }, [])
+
+  // The phone's back button: out of a screen, then from the profile to the map,
+  // and only from the map out of the app.
+  usePhoneBack(
+    stack.length > 1 || tab !== 'map',
+    () => (stack.length > 1 ? goBack() : setTab('map')),
+    BACK.screen,
+  )
 
   const clearFocusHaunt = useCallback(() => setFocusHauntId(null), [])
 

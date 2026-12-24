@@ -18,7 +18,7 @@ import type { Notification } from '../domain'
 function iconFor(notification: Notification) {
   switch (notification.kind) {
     case 'visit':
-      return <Footprints size={15} strokeWidth={1.5} className="text-[#6fd4ac]" />
+      return <Footprints size={15} strokeWidth={1.5} className="text-ink-2" />
     case 'pass':
       return <Mail size={15} strokeWidth={1.5} className="text-note-ink" />
     case 'anon':
@@ -51,7 +51,7 @@ export default function Notifications() {
     <div className="ink-surface screen-in h-full overflow-y-auto no-scrollbar pb-[calc(2.5rem+var(--safe-bottom))]">
       <ScreenHeader title="Quiet News" serif onBack={goBack} />
       {notifications.length === 0 && (
-        <div className="mx-4 mt-6 flex flex-col items-center rounded-[22px] border border-line bg-surface px-5 py-9">
+        <div className="mx-4 mt-6 flex flex-col items-center premium-card px-5 py-9">
           <Stamp slot="newsEmpty" className="w-[168px]" />
           <p className="mt-4 text-center text-[13px] leading-relaxed text-ink-3">
             nothing yet. this fills in when someone reaches one of your places, or

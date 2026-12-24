@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { ArrowLeft, ArrowRight, Asterisk, MapPin, Volume2, X } from 'lucide-react'
 import type { Haunt } from '../domain'
+import { usePhoneBack } from '../lib/phoneBack'
 
 /** A small, private scrapbook of the places this person has left behind. */
 export default function MemoryCollage({
@@ -66,6 +67,8 @@ export default function MemoryCollage({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [expanded])
+
+  usePhoneBack(expanded && !folding, () => closePage())
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary) return

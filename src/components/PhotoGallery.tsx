@@ -11,6 +11,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { usePhoneBack } from '../lib/phoneBack'
 
 export default function PhotoGallery({
   photos,
@@ -39,6 +40,8 @@ export default function PhotoGallery({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  usePhoneBack(true, onClose)
 
   const label = photos.length === 1 ? 'photo left here' : `${photos.length} photos left here`
 

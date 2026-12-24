@@ -60,6 +60,9 @@ export function hauntArtworkStyle(
   return {
     backgroundColor: '#111114',
     backgroundImage: `linear-gradient(to top, ${scrim}), url(${image})`,
+    // Someone's own photo keeps its colour. The satellite tile standing in for
+    // one is ours, so it is printed in the app's black and white.
+    backgroundBlendMode: haunt.photoUrls[0] ? undefined : 'normal, luminosity',
     backgroundPosition: 'center',
     backgroundSize: 'cover',
   }

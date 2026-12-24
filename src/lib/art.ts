@@ -25,8 +25,8 @@ export const DRAWN = {
   /** Onboarding 1 — save a place: a note in a bottle, washed up on a
    *  foggy shore. */
   onboardOpen: 'bottle',
-  /** Sign-in: a jetty into the fog, a note pinned to its last post. */
-  signIn: 'jetty',
+  /** Sign-in: a lamp over a bench, the light left on for you. */
+  signIn: 'lamp-lit',
   /** Onboarding 2 — nobody gets the exact spot. */
   onboardPassed: 'fogmap',
   /** Onboarding 3 — location: a pin in its zone, the area shared. */

@@ -22,6 +22,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useApp } from '../context/appState'
 import { hauntArtworkStyle } from '../components/ui'
 import HauntShader from '../components/HauntShader'
+import DrawnButton from '../components/DrawnButton'
 import Stamp from '../components/Stamp'
 import { isHauntActive } from '../domain'
 import type { Haunt } from '../domain'
@@ -36,6 +37,7 @@ import {
   hauntLatLng,
 } from '../lib/geo'
 import { MAP_ATTRIBUTION, hauntMapStyle } from '../lib/mapStyle'
+import { usePhoneBack } from '../lib/phoneBack'
 import { stringSeed } from '../lib/seed'
 import wordmark from '../art/brand/wordmark.svg?raw'
 
@@ -611,6 +613,10 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
     }
   }
 
+  usePhoneBack(sheetOpen, () => setSheetOpen(false))
+  usePhoneBack(selectedHaunt !== undefined && !selectedPlaceClosing, closeSelectedPlace)
+  usePhoneBack(clusterChooser !== null, () => setClusterChooser(null))
+
   const openCluster = (haunts: Haunt[], position: MarkerPosition, trigger: HTMLButtonElement) => {
     const map = mapRef.current
     if (!map) return
@@ -974,6 +980,9 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
       (h.audience !== 'self' || h.finderHandle === user.handle) &&
       (h.visibility === 'friend' || h.finderHandle === user.handle),
   )
+  // Your own come last: this list is for finding somewhere to go.
+  const isOwnPlace = (haunt: Haunt) => haunt.finderHandle === user.handle
+  const nearby = [...visible.filter((h) => !isOwnPlace(h)), ...visible.filter(isOwnPlace)]
   const hauntById = new Map(mappableHaunts.map((haunt) => [haunt.id, haunt] as const))
   const clusterViews = clusterGroups.flatMap((ids) => {
     const members = ids
@@ -1259,22 +1268,18 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
           className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-6 transition-opacity duration-200 [transition-timing-function:var(--ease-out)] ${sheetOpen || dragY !== null ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
           {visible.length === 0 && (
-            <div className="mt-2 flex flex-col items-center rounded-[22px] border border-white/[0.07] bg-white/[0.03] px-5 py-8">
+            <div className="mt-2 flex flex-col items-center premium-card px-5 py-8">
               <Stamp slot="mapEmpty" className="w-[150px]" />
               <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
                 nothing close by yet. leave one where you are, or wait for a friend
                 to pass you theirs.
               </p>
-              <button
-                type="button"
-                onClick={() => navigate({ name: 'drop' })}
-                className="pressable mt-4 cursor-pointer rounded-full border border-white/[0.16] bg-white/[0.08] px-4 py-2.5 text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.13]"
-              >
-                leave a haunt
-              </button>
+              <div className="mt-5 w-full">
+                <DrawnButton onClick={() => navigate({ name: 'drop' })}>leave a haunt</DrawnButton>
+              </div>
             </div>
           )}
-          {visible.map((h) => (
+          {nearby.map((h) => (
             <button
               key={h.id}
               onClick={() => navigate({ name: 'haunt', hauntId: h.id })}

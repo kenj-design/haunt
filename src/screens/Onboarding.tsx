@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../context/appState'
 import Stamp from '../components/Stamp'
+import { BACK, usePhoneBack } from '../lib/phoneBack'
 import DrawnButton from '../components/DrawnButton'
 import ShareStory from '../components/ShareStory'
 import { inviteLabel, inviteLink } from '../lib/invite'
@@ -259,6 +260,7 @@ export default function Onboarding() {
     else if (step === 1) setIntro(PROLOGUE.length - 1)
     else setStep((current) => Math.max(1, current - 1))
   }
+  usePhoneBack(intro !== 0, goBack, BACK.step)
   const page = intro !== null ? PROLOGUE[intro] : null
 
   return (
@@ -401,9 +403,9 @@ export default function Onboarding() {
               Nobody gets the exact spot.
             </h1>
             <p className="mt-5 text-[16px] leading-[1.6] text-white/86">
-              A place shows on the map as fog a few hundred metres wide. The name and
-              the note stay shut until you are actually standing in it. No feed, no
-              ratings, no strangers browsing your places.
+              A place shows on the map as fog, usually a few hundred metres wide.
+              Friends see its name; everyone else sees only the fog. The note stays
+              shut until you are actually standing in it.
             </p>
             <div className="onboarding-actions">
               <DrawnButton onClick={() => setStep(3)}>got it</DrawnButton>
@@ -602,13 +604,20 @@ export default function Onboarding() {
                   ? `ask ${invites.length} ${invites.length === 1 ? 'person' : 'people'}`
                   : 'continue'}
               </DrawnButton>
-              <button
-                type="button"
-                onClick={() => setStep(6)}
-                className="pressable min-h-10 w-full cursor-pointer text-[12px] text-white/38 transition-colors duration-200 hover:text-white/64"
-              >
-                skip for now
-              </button>
+              {/* Only once there is something to skip. It used to sit under a
+                  "continue" that did the same thing, and still sent the asks. */}
+              {invites.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInvites([])
+                    setStep(6)
+                  }}
+                  className="pressable min-h-10 w-full cursor-pointer text-[12px] text-white/38 transition-colors duration-200 hover:text-white/64"
+                >
+                  don’t ask anyone yet
+                </button>
+              )}
             </div>
           </OnboardingStep>
         )}
