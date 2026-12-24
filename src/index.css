@@ -3846,7 +3846,7 @@ input[type="range"] {
 .drop-screen-notes .notes-vibe-grid .vibe-orb:focus-visible,
 .drop-screen-notes .notes-inline-edit:focus-visible,
 .drop-screen-notes .notes-group-person:focus-visible { outline: 2px solid #f2f2f4; outline-offset: 3px; }
-.drop-screen-notes .notes-zone-thumb { border-radius: 3px; filter: grayscale(1); box-shadow: none; }
+.drop-screen-notes .notes-zone-thumb { border-radius: 3px; box-shadow: none; }
 .drop-screen-notes .notes-inline-edit { color: #d8d8dc; text-decoration: underline; text-decoration-color: rgba(242, 242, 244, .48); text-underline-offset: 4px; }
 .drop-screen-notes .notes-zone-editor,
 .drop-screen-notes .notes-group-panel { border-color: rgba(242, 242, 244, .26); border-radius: 8px 10px 7px 9px; background: rgba(242, 242, 244, .025); }
@@ -3936,7 +3936,6 @@ input[type="range"] {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath d='M8 3 C42 2 67 4 99 3 S164 2 192 4 Q197 4 197 10 C196 28 198 42 197 59 S198 82 196 91 Q196 96 191 96 C160 95 136 98 103 96 S43 98 9 96 Q3 96 3 91 C4 72 2 58 3 40 S2 19 4 9 Q4 4 8 3 Z' fill='none' stroke='%23e5e5e8' stroke-opacity='.48' stroke-width='.8'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
-.profile-ink [role='img'] { filter: grayscale(1); }
 .profile-ink button[aria-label^='accept '] { color: #f2f2f4; border-color: rgba(242,242,244,.65); background: repeating-linear-gradient(165deg, #29292c 0 4px, #48484c 5px, #29292c 6px 9px); }
 .profile-ink .glass-header .glass-control { border-radius: 48% 52% 47% 53% / 52% 47% 53% 48%; }
 
@@ -4088,7 +4087,6 @@ body:has(.selected-place-card:not(.is-closing)) .app-tab-surface { z-index: 10; 
 .ink-surface .glass-panel.rounded-full::before { display: none; }
 
 .drop-screen-notes .notes-group-done { border-color: rgba(242,242,244,.5); border-radius: 20px 23px 19px 22px; background: #232326 var(--ink-scribble) center / 100% 100% no-repeat; color: #f2f2f4; }
-.zone-picker-map .leaflet-tile-pane { filter: grayscale(1); }
 
 .ink-person-action { position: relative; border: 0; background: transparent; color: #ededf0; box-shadow: none; }
 .ink-person-action::before {
