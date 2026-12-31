@@ -66,7 +66,16 @@ style are imported from there, not copied, so **a change in `src/domain`,
 - The fog that closes over the screen is `src/leave/engulfShader.ts`. The hold
   takes its full time even with reduced motion on, or a touch would leave a haunt.
 
+## Friends, passing and the profile
+
+- Friends are added by exact handle. The sign-in username is separate: changing
+  it doesn't change the handle friends see.
+- Every change goes through `send()` in `src/state/AppState.tsx`. Two quick taps
+  are sent once, and after a failure the next try first checks whether the change
+  already landed, so a friend is never told twice.
+- Invites link to the web app, since the phone app isn't in the stores. Set
+  `EXPO_PUBLIC_WEB_URL` to point them somewhere else.
+
 ## Not here yet
 
-Adding a story, passing one on, friends, the profile and its
-keepsakes, the full welcome, and offline use. The web app still does all of these.
+The full welcome and offline use. The web app still does both.

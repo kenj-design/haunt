@@ -30,6 +30,7 @@ import { Sign } from '../map/HauntArt'
 import type { Shroud } from '../map/HauntArt'
 import { useFogClock } from '../map/useFogClock'
 import type { Screens } from '../navigation'
+import { whoCanGo } from '../people/rules'
 import { useApp } from '../state/AppState'
 import { color, column, mono } from '../theme'
 
@@ -345,6 +346,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
             <Aftermath
               haunt={left}
               photos={photos}
+              onPass={whoCanGo(left, friends).length > 0 ? () => navigation.replace('Pass', { id: left.id }) : undefined}
               onOpen={() => navigation.replace('Haunt', { id: left.id })}
               onMap={() => navigation.popTo('Map', { show: left.id })}
             />

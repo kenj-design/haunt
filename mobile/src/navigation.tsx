@@ -2,21 +2,31 @@
 import { DarkTheme, NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import FriendScreen from './screens/FriendScreen'
 import HauntScreen from './screens/HauntScreen'
 import LeaveScreen from './screens/LeaveScreen'
 import LineageScreen from './screens/LineageScreen'
 import MapScreen from './screens/MapScreen'
+import NewsScreen from './screens/NewsScreen'
+import PassScreen from './screens/PassScreen'
 import PhotosScreen from './screens/PhotosScreen'
+import ProfileScreen from './screens/ProfileScreen'
+import SignInDetailsScreen from './screens/SignInDetailsScreen'
 import { useApp } from './state/AppState'
 import { color } from './theme'
 
 export type Screens = {
   /** `show` opens a place's card on the map, such as one just left. */
-  Map: { show?: string } | undefined
+  Map: { show?: string; nearby?: boolean } | undefined
   Leave: undefined
   /** `opening` when the note was unsealed on the way in, so the fog still lifts. */
   Haunt: { id: string; opening?: boolean }
   Lineage: { id: string }
+  Pass: { id: string }
+  Profile: undefined
+  Friend: { handle: string }
+  News: undefined
+  SignInDetails: undefined
   Photos: { photos: string[]; index: number }
 }
 export type Navigation = NativeStackNavigationProp<Screens>
@@ -37,6 +47,12 @@ export function Navigator() {
         <Stack.Screen name="Leave" component={LeaveScreen} />
         <Stack.Screen name="Haunt" component={HauntScreen} />
         <Stack.Screen name="Lineage" component={LineageScreen} />
+        <Stack.Screen name="Pass" component={PassScreen} />
+        {/* A tab, not a step deeper, so it doesn't slide in. */}
+        <Stack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'fade' }} />
+        <Stack.Screen name="Friend" component={FriendScreen} />
+        <Stack.Screen name="News" component={NewsScreen} />
+        <Stack.Screen name="SignInDetails" component={SignInDetailsScreen} />
         <Stack.Screen name="Photos" component={PhotosScreen} options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
       </Stack.Navigator>
     </NavigationContainer>

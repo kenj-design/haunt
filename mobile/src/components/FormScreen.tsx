@@ -5,16 +5,20 @@ import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text,
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
 import { color, column } from '../theme'
+import { BackIcon } from './icons'
+import { RoundButton } from './ui'
 
 export default function FormScreen({
   art,
   title,
   body,
+  onBack,
   children,
 }: {
   art: string
   title: string
   body: string
+  onBack?: () => void
   children: ReactNode
 }) {
   const insets = useSafeAreaInsets()
@@ -36,9 +40,14 @@ export default function FormScreen({
         contentContainerStyle={[
           column,
           styles.content,
-          { paddingTop: Math.max(28, insets.top), paddingBottom: Math.max(24, insets.bottom) },
+          { paddingTop: Math.max(28, insets.top) + (onBack ? 58 : 0), paddingBottom: Math.max(24, insets.bottom) },
         ]}
       >
+        {onBack && (
+          <View style={[styles.back, { top: insets.top + 6 }]}>
+            <RoundButton label="back" onPress={onBack}><BackIcon size={18} /></RoundButton>
+          </View>
+        )}
         <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <SvgXml xml={art} height={artHeight} width="100%" />
         </View>
@@ -54,6 +63,7 @@ export default function FormScreen({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bg },
+  back: { position: 'absolute', left: 16 },
   content: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 20 },
   art: { alignItems: 'center', marginBottom: 22 },
   title: { color: color.ink, fontSize: 32, lineHeight: 35, fontWeight: '600', letterSpacing: -1.4 },

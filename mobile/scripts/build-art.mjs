@@ -11,6 +11,10 @@ const ART = {
   lamp: 'drawn/lamp-lit',
   nameplate: 'drawn/nameplate',
   archway: 'drawn/archway',
+  envelope: 'drawn/envelope',
+  frames: 'drawn/frames',
+  bench: 'drawn/bench-tree',
+  key: 'drawn/key',
 }
 
 const source = new URL('../../src/art/', import.meta.url)
@@ -36,6 +40,9 @@ for (const [name, near] of Object.entries(CSS_ART)) {
   const at = css.indexOf(near)
   const found = at >= 0 && css.slice(at).match(/url\("data:image\/svg\+xml,([^"]+)"\)/)
   if (!found) throw new Error(`${near} is no longer drawn in src/index.css`)
-  lines.push(`export const ${name} = ${JSON.stringify(decodeURIComponent(found[1]))}`)
+  let art = decodeURIComponent(found[1])
+  // Boxes can be far taller than the drawing, and stretching would thicken its line.
+  if (name === 'cardLine') art = art.replace('stroke-width=".8"', 'stroke-width="1" vector-effect="non-scaling-stroke"')
+  lines.push(`export const ${name} = ${JSON.stringify(art)}`)
 }
 await writeFile(new URL('../src/art/generated.ts', import.meta.url), lines.join('\n') + '\n')

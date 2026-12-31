@@ -1,5 +1,5 @@
 /** Pieces more than one screen uses. */
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentRef, ReactNode, Ref } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import type { TextInputProps } from 'react-native'
@@ -39,9 +39,16 @@ export type FieldRef = ComponentRef<typeof TextInput>
 export function Field({
   prefix,
   ref,
+  onSubmitEditing,
   ...input
 }: TextInputProps & { prefix?: string; ref?: Ref<FieldRef> }) {
   const [focused, setFocused] = useState(false)
+  // Return can arrive before the last letter has been drawn, and a form would
+  // then send itself without it. A frame later it has the whole text.
+  const submit = useRef(onSubmitEditing)
+  useLayoutEffect(() => {
+    submit.current = onSubmitEditing
+  })
   return (
     <View style={[styles.field, focused && styles.fieldFocused]}>
       {prefix && <Text style={styles.prefix}>{prefix}</Text>}
@@ -54,6 +61,7 @@ export function Field({
         autoCorrect={false}
         spellCheck={false}
         {...input}
+        onSubmitEditing={onSubmitEditing && ((event) => requestAnimationFrame(() => submit.current?.(event)))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={styles.input}

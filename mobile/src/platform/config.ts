@@ -4,6 +4,9 @@
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
 
+/** Where an invitation leads: the web app, which works on any phone. */
+export const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://haunt-alpha.vercel.app'
+
 export const config = {
   dataSource: 'supabase',
   mock: { latencyMs: 0, failureRate: 0 },

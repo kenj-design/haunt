@@ -44,6 +44,16 @@ interface AppValue {
    */
   leaveHaunt: (draft: HauntDraft, hauntId: string) => Promise<Haunt>
   dismissMissedVisit: (hauntId: string) => Promise<void>
+  passHaunt: (hauntId: string, toHandle: string, note: string) => Promise<void>
+  addStory: (hauntId: string, story: string) => Promise<void>
+  /** Asks by exact handle. If they had already asked, it makes you friends. */
+  askToKnow: (handle: string) => Promise<void>
+  answerRequest: (handle: string, accept: boolean) => Promise<void>
+  markNewsRead: () => Promise<void>
+  /** An empty new password keeps the one they have. */
+  changeSignIn: (username: string, password: string, currentPassword: string) => Promise<void>
+  /** Reads everything again. Resolves false if that didn't work. */
+  refresh: () => Promise<boolean>
 }
 
 const Context = createContext<AppValue | null>(null)
@@ -57,6 +67,10 @@ export function useApp(): AppValue {
 /** The words for a failure. Only a lost connection needs different ones here. */
 const spoken = (failure: ReturnType<typeof toDataError>) =>
   failure.code === 'network' ? new Error('no connection. try again in a moment') : failure
+
+/** What a change is about, whatever its words: a retry may carry an edited note. */
+const subjectOf = (change: Change) =>
+  [change.kind, 'hauntId' in change && change.hauntId, 'toHandle' in change && change.toHandle, 'handle' in change && change.handle].join(' ')
 
 const statusFor = (snapshot: AppSnapshot): Status => (snapshot.onboarded ? 'ready' : 'needs-handle')
 
@@ -73,6 +87,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** Goes up around every change, so a refresh begun before one can't undo it. */
   const edits = useRef(0)
 
+  /** Changes whose sending failed: they may have gone through all the same. */
+  const doubtful = useRef(new Set<string>())
+  const underway = useRef(new Map<string, ReturnType<typeof sendOnce>>())
+
   const connect = useCallback(() => {
     backend.current ??= { auth: createSupabaseAuthGateway(), data: createSupabaseDataSource() }
     return backend.current
@@ -83,6 +101,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await connect().auth.signOut().catch(() => undefined)
     forgetSession()
     clearCachedPosition()
+    doubtful.current.clear()
+    underway.current.clear()
     setSnapshot(null)
     setUsername(null)
     setLocation(null)
@@ -135,14 +155,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return result.location !== null
   }, [connect])
 
-  /** Sends one change and folds in what the server says happened. */
-  const send = useCallback(async (change: Change) => {
+  /**
+   * Sends one change and folds in what the server says happened.
+   *
+   * A lost answer looks the same as a lost request, so after any failure the next
+   * try asks the server first. Otherwise a retry could tell a friend twice.
+   */
+  const sendOnce = useCallback(async (change: Change) => {
     const current = visit.current
     const { data } = connect()
+    const subject = subjectOf(change)
     edits.current += 1
     try {
+      if (doubtful.current.has(subject)) {
+        const fresh = await data.loadSnapshot()
+        if (alreadyLanded(change, fresh)) {
+          doubtful.current.delete(subject)
+          if (current === visit.current) setSnapshot(fresh)
+          return 'hauntId' in change ? fresh.haunts.find(({ id }) => id === change.hauntId) : undefined
+        }
+      }
       const { patch, haunt } = await sendChange(data, change)
       if (current === visit.current) setSnapshot((now) => now && { ...now, ...patch(now) })
+      doubtful.current.delete(subject)
       return haunt
     } catch (cause) {
       const failure = toDataError(cause, "that didn't go through")
@@ -155,55 +190,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return
         }
       }
+      if (current === visit.current) doubtful.current.add(subject)
       throw spoken(failure)
     } finally {
       edits.current += 1
     }
   }, [connect])
 
-  /** A place whose sending failed: it may have been made all the same. */
-  const doubtful = useRef<string | null>(null)
-  const leaveHaunt = useCallback(async (draft: HauntDraft, hauntId: string) => {
-    if (doubtful.current === hauntId) {
-      const current = visit.current
-      const fresh = await connect().data.loadSnapshot().catch((cause) => {
-        throw spoken(toDataError(cause, "couldn't leave that haunt"))
-      })
-      const landed = fresh.haunts.find(({ id }) => id === hauntId)
-      if (landed && current === visit.current) {
-        setSnapshot(fresh)
-        doubtful.current = null
-        return landed
+  /** Two quick taps are one change: the second waits for the first's answer. */
+  const send = useCallback((change: Change) => {
+    const subject = subjectOf(change)
+    const already = underway.current.get(subject)
+    if (already) return already
+    const sending = sendOnce(change).finally(() => underway.current.delete(subject))
+    underway.current.set(subject, sending)
+    return sending
+  }, [sendOnce])
+
+  // Position is only read here if it was already allowed: no surprise prompts.
+  const refresh = useCallback(async () => {
+    const current = visit.current
+    const before = edits.current
+    try {
+      const permission = await Location.getForegroundPermissionsAsync()
+      if (permission.granted) {
+        await locate()
+        return true
       }
+      const fresh = await connect().data.loadSnapshot()
+      if (current === visit.current && before === edits.current) setSnapshot(fresh)
+      return true
+    } catch (cause) {
+      // What is already on the map is better than an error over it, unless the
+      // session has ended: then nothing here would work again until signing in.
+      const { code } = toDataError(cause, '')
+      if (code === 'signed-out' && current === visit.current) await leave()
+      return false
     }
-    doubtful.current = hauntId
-    const haunt = await send({ kind: 'drop', hauntId, draft })
-    doubtful.current = null
-    return haunt!
-  }, [connect, send])
+  }, [connect, leave, locate])
 
   // Coming back to the app is when friends' new places should have appeared.
-  // Position is only read here if it was already allowed: no surprise prompts.
   useEffect(() => {
     if (status !== 'ready') return
-    const refresh = async () => {
-      const current = visit.current
-      const before = edits.current
-      try {
-        const permission = await Location.getForegroundPermissionsAsync()
-        if (permission.granted) {
-          await locate()
-          return
-        }
-        const fresh = await connect().data.loadSnapshot()
-        if (current === visit.current && before === edits.current) setSnapshot(fresh)
-      } catch (cause) {
-        // What is already on the map is better than an error over it, unless the
-        // session has ended: then nothing here would work again until signing in.
-        const { code } = toDataError(cause, '')
-        if (code === 'signed-out' && current === visit.current) await leave()
-      }
-    }
     void Location.getForegroundPermissionsAsync().then((permission) => {
       if (permission.granted) void refresh()
     }, () => undefined)
@@ -211,7 +239,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (state === 'active') void refresh()
     })
     return () => listener.remove()
-  }, [status, connect, leave, locate])
+  }, [status, refresh])
 
   const value = useMemo<AppValue>(
     () => ({
@@ -241,10 +269,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await send({ kind: 'arrive', hauntId, fix })
       },
       logVisit: async (hauntId) => void (await send({ kind: 'visit', hauntId })),
-      leaveHaunt,
+      leaveHaunt: async (draft, hauntId) => (await send({ kind: 'drop', hauntId, draft }))!,
       dismissMissedVisit: async (hauntId) => void (await send({ kind: 'dismiss', hauntId })),
+      passHaunt: async (hauntId, toHandle, note) => void (await send({ kind: 'pass', hauntId, toHandle, note })),
+      addStory: async (hauntId, story) => void (await send({ kind: 'share', hauntId, story })),
+      askToKnow: async (handle) => void (await send({ kind: 'ask', handle })),
+      answerRequest: async (handle, accept) => void (await send({ kind: accept ? 'accept' : 'ignore', handle })),
+      markNewsRead: async () => void (await send({ kind: 'read' })),
+      changeSignIn: async (name, password, currentPassword) => {
+        const { auth } = connect()
+        // The server may not check this one when only the username changes, so
+        // signing in with it is what proves whose phone this is.
+        if (username) {
+          await auth.signInWithUsernamePassword(username, currentPassword).catch((cause) => {
+            const failure = toDataError(cause, '')
+            throw failure.code === 'unknown' ? new Error('that isn’t your current password') : failure
+          })
+        }
+        const session = await auth.setCredentials(name, password, currentPassword)
+        setUsername(session.username)
+      },
+      refresh,
     }),
-    [status, bootError, snapshot, username, location, locate, load, connect, leave, send, leaveHaunt],
+    [status, bootError, snapshot, username, location, locate, load, connect, leave, send, refresh],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

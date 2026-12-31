@@ -5,7 +5,7 @@
  * camera moves, and which places are too close together to tell apart.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, BackHandler, Linking, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Alert, BackHandler, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Camera, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native'
 import type { CameraRef, MapRef, StyleSpecification, ViewState } from '@maplibre/maplibre-react-native'
 import * as Haptics from 'expo-haptics'
@@ -33,6 +33,7 @@ import type { Box, CameraView } from '../map/camera'
 import { gather, isHidden, mappable, nearbyList, tapped, zoomThroughTilt } from '../map/places'
 import { useFogClock } from '../map/useFogClock'
 import type { Navigation, Screens } from '../navigation'
+import { hasNews } from '../people/rules'
 import { useApp } from '../state/AppState'
 import { blockedBySettings, offerSettings } from '../state/useArrival'
 import { color, floatMargin } from '../theme'
@@ -52,19 +53,13 @@ const mapStyle = hauntMapStyle() as StyleSpecification
 
 /**
  * OpenStreetMap's license asks for a credit people can read. It may leave after
- * five seconds, as long as it can still be found: it stays in the account menu.
+ * five seconds, as long as it can still be found: it stays on the profile.
  */
 const CREDIT = '© OpenStreetMap · © OpenMapTiles'
 const CREDIT_MS = 5000
-const showCredit = () =>
-  Alert.alert('About the map', 'Haunt draws its own map from OpenStreetMap data, © OpenStreetMap contributors, prepared by OpenMapTiles and OpenFreeMap.', [
-    { text: 'OpenStreetMap license', onPress: () => void Linking.openURL('https://www.openstreetmap.org/copyright') },
-    { text: 'OpenMapTiles', onPress: () => void Linking.openURL('https://www.openmaptiles.org/') },
-    { text: 'Done', style: 'cancel' },
-  ])
 
 export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
-  const { location, locate, signOut } = useApp()
+  const { location, locate } = useApp()
   const insets = useSafeAreaInsets()
   const screen = useWindowDimensions()
   const viewer = snapshot.user.handle
@@ -72,7 +67,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const camera = useRef<CameraRef>(null)
   const focused = useIsFocused()
   const navigation = useNavigation<Navigation>()
-  const { show } = useRoute<RouteProp<Screens, 'Map'>>().params ?? {}
+  const { show, nearby } = useRoute<RouteProp<Screens, 'Map'>>().params ?? {}
   const clock = useFogClock(focused)
 
   const [card, setCard] = useState<{ ids: string[]; source: { x: number; y: number } | null; closing: boolean } | null>(null)
@@ -180,6 +175,12 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
     pick(haunt)
   }, [byId, focused, navigation, pick, ready, show])
 
+  useEffect(() => {
+    if (!nearby) return
+    navigation.setParams({ nearby: undefined })
+    setSheetOpen(true)
+  }, [navigation, nearby])
+
   const open = useCallback((group: Haunt[]) => {
     if (group.length === 1) return pick(group[0])
     void Haptics.selectionAsync()
@@ -225,13 +226,6 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
       setLocating(false)
     }
   }
-
-  const account = () =>
-    Alert.alert(viewer, undefined, [
-      { text: 'About the map', onPress: showCredit },
-      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-      { text: 'Cancel', style: 'cancel' },
-    ])
 
   return (
     <View style={styles.fill}>
@@ -311,7 +305,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
       )}
 
       <View style={[styles.dock, { bottom: Math.max(16, insets.bottom) }]} pointerEvents="box-none">
-        {!credited && <Animated.Text exiting={FadeOut.duration(600)} style={styles.credit}>{CREDIT}</Animated.Text>}
+        {!credited && <Animated.Text exiting={FadeOut.duration(600)} style={styles.credit} maxFontSizeMultiplier={1.4}>{CREDIT}</Animated.Text>}
         <View style={styles.tools}>
           <RoundButton label="find me" onPress={() => void findMe()}>
             {locating ? <ActivityIndicator size="small" color={color.ink2} /> : <LocateIcon />}
@@ -319,9 +313,10 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
           <RoundButton label="leave a haunt" onPress={leave}><PlusIcon tint={color.ink} /></RoundButton>
         </View>
         <TabBar
+          news={hasNews(snapshot)}
           active={sheetOpen ? 'nearby' : 'map'}
           onPress={(tab) => {
-            if (tab === 'account') account()
+            if (tab === 'account') navigation.navigate('Profile')
             else setSheetOpen(tab === 'nearby')
           }}
         />

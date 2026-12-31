@@ -16,9 +16,11 @@ import { color, column } from '../theme'
 import { PhotoFan } from './Photos'
 import type { Photo } from './Photos'
 
-export function Aftermath({ haunt, photos, onOpen, onMap }: {
+export function Aftermath({ haunt, photos, onPass, onOpen, onMap }: {
   haunt: Haunt
   photos: Photo[]
+  /** Left out when there is nobody to pass it to. */
+  onPass?: () => void
   onOpen: () => void
   onMap: () => void
 }) {
@@ -44,7 +46,8 @@ export function Aftermath({ haunt, photos, onOpen, onMap }: {
           </Text>
           {haunt.arrivalNoteKind && <Text style={styles.small}>your note opens on arrival</Text>}
           <View style={styles.next}>
-            <InkButton onPress={onOpen}>see haunt</InkButton>
+            {onPass && <InkButton onPress={onPass}>pass it on</InkButton>}
+            <InkButton quiet={!!onPass} onPress={onOpen}>see haunt</InkButton>
             <InkButton quiet onPress={onMap}>back to the map</InkButton>
           </View>
         </View>

@@ -19,6 +19,7 @@ import { ArrowIcon, CalendarIcon, CheckIcon, FootprintsIcon, LockIcon, PeopleIco
 import { Avatar, Header, InkButton, Line, Panel, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { FormNote } from '../components/ui'
+import { AddStory } from '../haunt/AddStory'
 import { Hero } from '../haunt/Hero'
 import { Note } from '../haunt/Note'
 import { PlaceHealth } from '../haunt/PlaceHealth'
@@ -64,7 +65,7 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
           </Animated.View>
         )}
       </Header>
-      <ScrollView contentContainerStyle={[column, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[column, { paddingBottom: insets.bottom + 32 }]}>
         <Hero haunt={haunt} hidden={hidden} clock={clock} onOpen={(photos, index) => navigation.navigate('Photos', { photos, index })} />
         <View style={styles.body}>
           {hidden ? (
@@ -92,7 +93,7 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
                   <Text style={styles.toldText}>“{haunt.passerNote}”</Text>
                 </Animated.View>
               )}
-              <Actions haunt={haunt} onLater={navigation.goBack} />
+              <Actions haunt={haunt} onLater={navigation.goBack} onPass={() => navigation.navigate('Pass', { id: haunt.id })} />
 
               {haunt.lifespan === 'single' && <Line Icon={PersonIcon}>This haunt vanishes after one person makes it.</Line>}
               {haunt.lifespan === 'dated' && (
@@ -101,6 +102,7 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
               {status === 'visited' && isGroupFounded(haunt) && (
                 <Line Icon={PeopleIcon}>founded together by <Text style={styles.handle}>{haunt.founders.join(', ')}</Text></Line>
               )}
+              {own && status === 'visited' && !haunt.story && <AddStory haunt={haunt} />}
               {own && <Audience haunt={haunt} />}
               {own && status === 'visited' && <PlaceHealth health={haunt.health} />}
               <PressableRow label="the haunting: everyone this place has passed through" onPress={() => navigation.navigate('Lineage', { id: haunt.id })}>
@@ -127,7 +129,7 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
 }
 
 /** The one thing to do here next. */
-function Actions({ haunt, onLater }: { haunt: Haunt; onLater: () => void }) {
+function Actions({ haunt, onLater, onPass }: { haunt: Haunt; onLater: () => void; onPass: () => void }) {
   const { logVisit } = useApp()
   const { attempt, busy, error } = useArrival()
   const [saving, setSaving] = useState(false)
@@ -149,7 +151,12 @@ function Actions({ haunt, onLater }: { haunt: Haunt; onLater: () => void }) {
   }
 
   if (haunt.status === 'visited') {
-    return saved ? <FormNote error={null} hint="visit logged. the keepsake is yours" /> : null
+    return (
+      <View>
+        {saved && <FormNote error={null} hint="visit logged. the keepsake is yours" />}
+        <InkButton onPress={onPass}>pass this haunt</InkButton>
+      </View>
+    )
   }
   if (haunt.status === 'arrived') {
     return (
