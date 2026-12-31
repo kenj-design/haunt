@@ -4,6 +4,7 @@ import { DarkTheme, NavigationContainer, useNavigationContainerRef } from '@reac
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useAlerts } from './alerts/useAlerts'
+import { InviteDialog } from './invites/InviteDialog'
 import { useInvites } from './invites/useInvites'
 import AlertsScreen from './screens/AlertsScreen'
 import BlockedScreen from './screens/BlockedScreen'
@@ -56,26 +57,29 @@ export function Navigator({ leaveFirst }: { leaveFirst: boolean }) {
   const container = useNavigationContainerRef<Screens>()
   const [ready, setReady] = useState(false)
   useAlerts(container, ready)
-  useInvites(container, ready)
+  const { asking, open, dismiss } = useInvites(container, ready)
   return (
-    <NavigationContainer ref={container} onReady={() => setReady(true)} theme={theme} initialState={leaveFirst ? { index: 1, routes: [{ name: 'Map' }, { name: 'Leave' }] } : undefined}>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Map" component={Map} />
-        <Stack.Screen name="Leave" component={LeaveScreen} />
-        <Stack.Screen name="Haunt" component={HauntScreen} />
-        <Stack.Screen name="Lineage" component={LineageScreen} />
-        <Stack.Screen name="Pass" component={PassScreen} />
-        {/* A tab, not a step deeper, so it doesn't slide in. */}
-        <Stack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'fade' }} />
-        <Stack.Screen name="Friend" component={FriendScreen} />
-        <Stack.Screen name="News" component={NewsScreen} />
-        <Stack.Screen name="SignInDetails" component={SignInDetailsScreen} />
-        <Stack.Screen name="Alerts" component={AlertsScreen} />
-        <Stack.Screen name="Blocked" component={BlockedScreen} />
-        <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
-        <Stack.Screen name="Report" component={ReportScreen} />
-        <Stack.Screen name="Photos" component={PhotosScreen} options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <>
+      <NavigationContainer ref={container} onReady={() => setReady(true)} theme={theme} initialState={leaveFirst ? { index: 1, routes: [{ name: 'Map' }, { name: 'Leave' }] } : undefined}>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Map" component={Map} />
+          <Stack.Screen name="Leave" component={LeaveScreen} />
+          <Stack.Screen name="Haunt" component={HauntScreen} />
+          <Stack.Screen name="Lineage" component={LineageScreen} />
+          <Stack.Screen name="Pass" component={PassScreen} />
+          {/* A tab, not a step deeper, so it doesn't slide in. */}
+          <Stack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'fade' }} />
+          <Stack.Screen name="Friend" component={FriendScreen} />
+          <Stack.Screen name="News" component={NewsScreen} />
+          <Stack.Screen name="SignInDetails" component={SignInDetailsScreen} />
+          <Stack.Screen name="Alerts" component={AlertsScreen} />
+          <Stack.Screen name="Blocked" component={BlockedScreen} />
+          <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
+          <Stack.Screen name="Report" component={ReportScreen} />
+          <Stack.Screen name="Photos" component={PhotosScreen} options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        </Stack.Navigator>
+      </NavigationContainer>
+      <InviteDialog asking={asking} onOpen={() => void open()} onDismiss={dismiss} />
+    </>
   )
 }

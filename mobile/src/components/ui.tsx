@@ -4,38 +4,11 @@ import type { ComponentRef, ReactNode, Ref } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import type { TextInputProps } from 'react-native'
 import { color } from '../theme'
-
-export function Button({
-  children,
-  onPress,
-  disabled = false,
-  quiet = false,
-}: {
-  children: string
-  onPress: () => void
-  disabled?: boolean
-  quiet?: boolean
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        !quiet && styles.solid,
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text style={quiet ? styles.quietLabel : styles.solidLabel}>{children}</Text>
-    </Pressable>
-  )
-}
+import { Panel } from './ink'
 
 export type FieldRef = ComponentRef<typeof TextInput>
 
+/** Drawn like every other box, so a form doesn't look like it came from another app. */
 export function Field({
   prefix,
   ref,
@@ -58,11 +31,11 @@ export function Field({
     submit.current = onSubmitEditing
   })
   return (
-    <View style={[styles.field, focused && styles.fieldFocused, filled && styles.fieldFilled]}>
+    <Panel bright={focused} style={[styles.field, filled && styles.fieldFilled]}>
       {prefix && <Text style={styles.prefix}>{prefix}</Text>}
       <TextInput
         ref={ref}
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor={color.hint}
         selectionColor={color.unvisited}
         keyboardAppearance="dark"
         autoCapitalize="none"
@@ -75,7 +48,7 @@ export function Field({
         onBlur={() => setFocused(false)}
         style={[styles.input, filled && styles.inputFilled]}
       />
-    </View>
+    </Panel>
   )
 }
 
@@ -110,29 +83,14 @@ export function RoundButton({
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  solid: { backgroundColor: color.ink },
-  disabled: { opacity: 0.35 },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
-  solidLabel: { color: color.bg, fontSize: 16, fontWeight: '600' },
-  quietLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 14 },
-  field: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    backgroundColor: 'rgba(24,26,32,0.8)',
-    paddingHorizontal: 16,
-  },
-  fieldFocused: { borderColor: 'rgba(226,228,232,0.3)' },
+  field: { minHeight: 54, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 },
   fieldFilled: { backgroundColor: '#d9d9de' },
   inputFilled: { color: '#000' },
-  prefix: { color: 'rgba(255,255,255,0.45)', fontSize: 16, marginRight: 6 },
+  prefix: { color: color.ink3, fontSize: 16, marginRight: 6 },
   input: { flex: 1, color: color.ink, fontSize: 16, paddingVertical: 14 },
   note: { minHeight: 38, paddingTop: 10 },
   noteText: { color: 'rgba(255,255,255,0.55)', fontSize: 13, textAlign: 'center' },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   round: {
     width: 44,
     height: 44,

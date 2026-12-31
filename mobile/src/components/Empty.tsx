@@ -1,13 +1,13 @@
 import { StyleSheet, Text } from 'react-native'
-import { SvgXml } from 'react-native-svg'
 import { color } from '../theme'
+import { InkArt } from './InkArt'
 import { Panel } from './ink'
 
 /** A drawing and a line of words, where a list has nothing in it yet. */
 export function Empty({ art, children }: { art: string; children: string }) {
   return (
     <Panel style={styles.panel}>
-      <SvgXml xml={art} width={164} height={118} />
+      <InkArt art={art} width={168} height={128} tilt={-1.4} />
       <Text style={styles.words}>{children}</Text>
     </Panel>
   )

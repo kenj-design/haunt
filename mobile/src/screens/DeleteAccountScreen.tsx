@@ -5,7 +5,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { usePreventRemove } from '@react-navigation/native'
 import { archway } from '../art/generated'
 import FormScreen from '../components/FormScreen'
-import { Button, Field, FormNote } from '../components/ui'
+import { InkButton } from '../components/ink'
+import { Field, FormNote } from '../components/ui'
 import type { Screens } from '../navigation'
 import { useApp } from '../state/AppState'
 
@@ -44,7 +45,7 @@ export default function DeleteAccountScreen({ navigation }: NativeStackScreenPro
     >
       <Field accessibilityLabel="your password" placeholder="your password" secureTextEntry autoComplete="current-password" textContentType="password" editable={!busy} value={password} onChangeText={(text) => { setPassword(text); setError(null) }} returnKeyType="go" onSubmitEditing={ask} />
       <FormNote error={error} hint="your password, to prove this is you" />
-      <Button disabled={password.length < 8 || busy} onPress={ask}>{busy ? 'deleting…' : 'delete my account'}</Button>
+      <InkButton busy={busy} disabled={password.length < 8} onPress={ask}>delete my account</InkButton>
     </FormScreen>
   )
 }

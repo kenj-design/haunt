@@ -158,7 +158,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
             onChangeText={setName}
             maxLength={LONGEST_NAME}
             placeholder="name this place"
-            placeholderTextColor="rgba(255,255,255,0.42)"
+            placeholderTextColor={color.hint}
             accessibilityLabel="name this place"
             selectionColor={color.unvisited}
             keyboardAppearance="dark"
@@ -185,7 +185,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
               multiline
               scrollEnabled={false}
               placeholder="write a note…"
-              placeholderTextColor="rgba(235,235,238,0.48)"
+              placeholderTextColor={color.hint}
               accessibilityLabel="note, opens on arrival"
               selectionColor={color.unvisited}
               keyboardAppearance="dark"

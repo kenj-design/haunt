@@ -8,10 +8,11 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as art from '../art/welcome'
+import { InkArt } from '../components/InkArt'
 import { InkButton } from '../components/ink'
 import { column } from '../theme'
-import { InkArt } from './InkArt'
 import { PAGES, sentences, timing } from './pages'
 import { welcome } from './styles'
 
@@ -27,8 +28,9 @@ function Reveal({ at, settled, over, children }: { at: number; settled: boolean;
   return <Animated.View style={[over && StyleSheet.absoluteFill, style]}>{children}</Animated.View>
 }
 
-export function Prologue({ page, artHeight, onNext }: { page: number; artHeight: number; onNext: () => void }) {
-  const { art: picture, tilt, lean, title, body } = PAGES[page]
+export function Prologue({ page, artHeight, artWidth, onNext }: { page: number; artHeight: number; artWidth: number; onNext: () => void }) {
+  const { art: picture, tilt, title, body } = PAGES[page]
+  const insets = useSafeAreaInsets()
   const lines = sentences(body)
   const at = timing(!!picture, lines.length)
   const last = page === PAGES.length - 1
@@ -48,13 +50,13 @@ export function Prologue({ page, artHeight, onNext }: { page: number; artHeight:
   }
 
   return (
-    <ScrollView alwaysBounceVertical={false} contentContainerStyle={[column, welcome.content]}>
+    <ScrollView alwaysBounceVertical={false} contentContainerStyle={[column, welcome.content, { paddingTop: insets.top + 12 }]}>
       <Pressable
         accessible={false}
         onPress={tap}
         style={[styles.page, !picture && styles.bare]}
       >
-        {picture && <View style={[welcome.art, { height: artHeight }]}><InkArt art={art[picture]} height={artHeight} tilt={tilt} lean={lean} /></View>}
+        {picture && <View style={welcome.art}><InkArt art={art[picture]} height={artHeight} width={artWidth} tilt={tilt} /></View>}
         <View accessible accessibilityLabel={`${title} ${body}`}>
           <Reveal at={at.title} settled={settled}><Text style={welcome.words}>{title}</Text></Reveal>
           {/* Each sentence is laid out as part of the whole paragraph, with the rest unseen. */}
@@ -71,14 +73,11 @@ export function Prologue({ page, artHeight, onNext }: { page: number; artHeight:
         <View style={[welcome.actions, !picture && styles.close]}>
           <Reveal at={at.hint} settled={settled}>
             {last ? (
-              <InkButton onPress={onNext}>keep yours</InkButton>
+              <InkButton alive onPress={onNext}>keep yours</InkButton>
             ) : (
               <Text accessibilityRole="button" accessibilityLabel="keep going" onPress={tap} style={styles.hint}>tap to keep going</Text>
             )}
           </Reveal>
-          <View style={styles.dots} accessible accessibilityLabel={`page ${page + 1} of ${PAGES.length}`}>
-            {PAGES.map((_, index) => <View key={index} style={[styles.dot, index === page && styles.dotOn]} />)}
-          </View>
         </View>
       </Pressable>
     </ScrollView>
@@ -92,7 +91,4 @@ const styles = StyleSheet.create({
   unseen: { color: 'transparent' },
   close: { marginTop: 56 },
   hint: { paddingVertical: 18, color: 'rgba(255,255,255,0.5)', fontSize: 13, textAlign: 'center' },
-  dots: { marginTop: 10, flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)' },
-  dotOn: { width: 12, backgroundColor: 'rgba(255,255,255,0.55)' },
 })

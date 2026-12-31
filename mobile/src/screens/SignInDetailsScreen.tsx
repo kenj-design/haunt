@@ -5,7 +5,8 @@ import * as Haptics from 'expo-haptics'
 import { isValidUsername, normalizeUsername } from '@haunt/lib/username'
 import { key } from '../art/generated'
 import FormScreen from '../components/FormScreen'
-import { Button, Field, FormNote } from '../components/ui'
+import { InkButton } from '../components/ink'
+import { Field, FormNote } from '../components/ui'
 import type { Screens } from '../navigation'
 import { cleanHandle } from '../people/rules'
 import { useApp } from '../state/AppState'
@@ -56,18 +57,19 @@ export default function SignInDetailsScreen({ navigation }: NativeStackScreenPro
   return (
     <FormScreen
       art={key}
+      tilt={-1.2}
       title="Change how you sign in."
       body="This is not the name friends see. Keep the password somewhere safe: with no email address on the account, nobody can send you a new one."
       onBack={navigation.goBack}
     >
       <Field accessibilityLabel="current password" placeholder="current password" secureTextEntry autoComplete="current-password" textContentType="password" value={current} onChangeText={edit(setCurrent)} />
-      <Field accessibilityLabel="username" placeholder="yourname" autoComplete="username" textContentType="username" value={username} onChangeText={(text) => edit(setUsername)(cleanHandle(text))} />
+      <Field prefix="@" accessibilityLabel="username" placeholder="yourname" autoComplete="username" textContentType="username" value={username} onChangeText={(text) => edit(setUsername)(cleanHandle(text))} />
       <Field accessibilityLabel="new password" placeholder="new password, or empty to keep yours" secureTextEntry autoComplete="new-password" textContentType="newPassword" value={password} onChangeText={edit(setPassword)} />
       {fresh && (
         <Field accessibilityLabel="confirm new password" placeholder="confirm new password" secureTextEntry autoComplete="new-password" textContentType="newPassword" value={again} onChangeText={edit(setAgain)} returnKeyType="go" onSubmitEditing={() => void save()} />
       )}
       <FormNote error={error} hint={hint} />
-      <Button disabled={!ready || busy} onPress={() => void save()}>{busy ? 'saving…' : 'save'}</Button>
+      <InkButton busy={busy} disabled={!ready} onPress={() => void save()}>save</InkButton>
     </FormScreen>
   )
 }

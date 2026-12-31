@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
+import { BackHandler, Pressable, StyleSheet, Text } from 'react-native'
 import { isValidUsername } from '@haunt/lib/username'
 import { lamp, nameplate } from '../art/generated'
 import FormScreen from '../components/FormScreen'
-import { Button, Field, FormNote } from '../components/ui'
+import { MailIcon } from '../components/icons'
+import { InkButton } from '../components/ink'
+import { Field, FormNote } from '../components/ui'
 import type { FieldRef } from '../components/ui'
-import { InviteCard, PasteInvite } from '../invites/InviteCard'
+import { InviteCard, useHeldInvite } from '../invites/InviteCard'
+import { InviteScreen } from '../invites/InviteScreen'
 import { useApp } from '../state/AppState'
+import { color } from '../theme'
 
 const cleanName = (text: string) => text.replace(/[^a-zA-Z0-9._]/g, '').slice(0, 30)
 
 export default function SignIn() {
   const { signIn, createAccount, signedOutNote } = useApp()
+  const { held, invite, over } = useHeldInvite()
+  // A link that opened the app is the first thing to see.
+  const [atInvite, setAtInvite] = useState(held)
+  useEffect(() => {
+    if (held) setAtInvite(true)
+  }, [held])
   const [creating, setCreating] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -56,24 +67,43 @@ export default function SignIn() {
     }
   }
 
-  const switchMode = () => {
-    setCreating(!creating)
+  const show = (making: boolean) => {
+    setAtInvite(false)
+    if (making === creating) return
+    setCreating(making)
     setError(null)
     setPassword('')
     setConfirmation('')
   }
 
+  const deeper = atInvite || creating
+  const back = () => {
+    show(false)
+    // Making an account began at the invite, so that is where back goes.
+    if (!atInvite && held) setAtInvite(true)
+  }
+  const goBack = useRef(back)
+  goBack.current = back
+  useEffect(() => {
+    if (!deeper) return
+    const pressed = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBack.current()
+      return true
+    })
+    return () => pressed.remove()
+  }, [deeper])
+
+  if (atInvite) return <InviteScreen held={held} invite={invite} over={over} onBack={back} onJoin={() => show(true)} onSignIn={() => show(false)} />
+
   return (
     <FormScreen
       art={creating ? nameplate : lamp}
+      tilt={creating ? 1.5 : -1.4}
       title={creating ? 'Make an account.' : 'Some places find you.'}
-      body={
-        creating
-          ? 'A username and a password, and nothing else. Keep the password somewhere safe. With no email address on the account, nobody can send you a new one.'
-          : signedOutNote ?? 'Your username and password. No email address, no phone number.'
-      }
+      body={creating ? 'Keep your password safe. There’s no email, so nobody can send you a new one.' : signedOutNote ?? undefined}
+      onBack={creating && !busy ? back : undefined}
     >
-      <InviteCard />
+      {held && <InviteCard invite={invite} />}
       <Field
         prefix="@"
         accessibilityLabel="username"
@@ -114,13 +144,27 @@ export default function SignIn() {
         />
       )}
       <FormNote error={error} hint={hint} />
-      <Button disabled={!ready || busy} onPress={() => void submit()}>
-        {creating ? (busy ? 'creating…' : 'create account') : busy ? 'signing in…' : 'sign in'}
-      </Button>
-      <Button quiet disabled={busy} onPress={switchMode}>
-        {creating ? 'already have an account? sign in' : 'new here? create an account'}
-      </Button>
-      <PasteInvite />
+      <InkButton alive busy={busy} disabled={!ready} onPress={() => void submit()}>{creating ? 'create account' : 'sign in'}</InkButton>
+      {!creating && <InkButton quiet disabled={busy} onPress={() => show(true)}>create an account</InkButton>}
+      {!creating && !held && (
+        // The one solid button here: for someone who was sent a place, it is the way in.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="I have an invite"
+          disabled={busy}
+          onPress={() => setAtInvite(true)}
+          style={({ pressed }) => [styles.invite, pressed && styles.pressed]}
+        >
+          <MailIcon size={19} tint={color.bg} weight={1.9} />
+          <Text style={styles.inviteText}>I have an invite</Text>
+        </Pressable>
+      )}
     </FormScreen>
   )
 }
+
+const styles = StyleSheet.create({
+  invite: { marginTop: 6, minHeight: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: color.ink },
+  inviteText: { color: color.bg, fontSize: 16, fontWeight: '600' },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
+})

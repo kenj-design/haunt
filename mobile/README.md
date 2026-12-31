@@ -98,7 +98,10 @@ app, `../src/screens/InvitePage.tsx`, which offers the app, the store or the bro
 - It shows until an account has a handle: six pages, then six steps. The words are
   in `src/welcome/pages.ts`.
 - The drawings come from the web app. `scripts/build-art.mjs` turns them into
-  `src/art/welcome.ts`, so change them there and run it again.
+  `src/art/generated.ts` and `welcome.ts`, so change them there and run it again.
+- Each mark keeps its timing. `src/art/motion.ts` is the phone's version of the
+  `ink-*` animations in the web app's `src/index.css`, and `src/components/InkArt.tsx`
+  plays them. A new kind of movement on the web fails `pnpm art` until it is added.
 
 ## Offline
 

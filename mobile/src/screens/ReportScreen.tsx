@@ -100,7 +100,7 @@ export default function ReportScreen({ route, navigation }: NativeStackScreenPro
           <TextInput
             accessibilityLabel="anything that would help, optional"
             placeholder="anything that would help (optional)"
-            placeholderTextColor="rgba(255,255,255,0.4)"
+            placeholderTextColor={color.hint}
             selectionColor={color.unvisited}
             keyboardAppearance="dark"
             multiline
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   reasonText: { flex: 1, color: color.ink2, fontSize: 14, lineHeight: 20 },
   mark: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
   marked: { borderWidth: 6, borderColor: '#fff' },
-  details: { minHeight: 96, padding: 16, color: color.ink, fontSize: 15, lineHeight: 21, textAlignVertical: 'top' },
+  details: { minHeight: 96, padding: 16, color: color.ink, fontSize: 16, lineHeight: 24, textAlignVertical: 'top' },
   send: { gap: 8 },
   done: { justifyContent: 'center' },
   middle: { alignItems: 'center', gap: 14, paddingHorizontal: 32 },

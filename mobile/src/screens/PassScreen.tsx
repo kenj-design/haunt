@@ -224,7 +224,7 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
                   maxLength={LONGEST}
                   editable={!busy}
                   placeholder="what should they know before they go?"
-                  placeholderTextColor="rgba(235,235,238,0.48)"
+                  placeholderTextColor={color.hint}
                   accessibilityLabel={byLink ? 'note for them' : `note for ${to}`}
                   selectionColor={color.unvisited}
                   keyboardAppearance="dark"

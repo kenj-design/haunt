@@ -3,33 +3,38 @@ import { useEffect, useRef } from 'react'
 import type { ComponentRef, ReactNode } from 'react'
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { SvgXml } from 'react-native-svg'
 import { color, column } from '../theme'
 import { BackIcon } from './icons'
+import { InkArt } from './InkArt'
 import { RoundButton } from './ui'
 
 export default function FormScreen({
   art,
+  tilt = 0,
   title,
+  big = false,
   body,
   onBack,
   children,
 }: {
   art: string
+  tilt?: number
   title: string
-  body: string
+  /** For a screen that is mostly its headline. */
+  big?: boolean
+  body?: string
   onBack?: () => void
   children: ReactNode
 }) {
   const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
   // With the keyboard up, the button matters more than the drawing.
   const page = useRef<ComponentRef<typeof ScrollView>>(null)
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () => page.current?.scrollToEnd({ animated: true }))
     return () => shown.remove()
   }, [])
-  const artHeight = Math.max(88, Math.min(180, height * 0.36 - 128))
+  const artHeight = Math.max(88, Math.min(260, height * 0.42 - 128))
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -48,13 +53,12 @@ export default function FormScreen({
             <RoundButton label="back" onPress={onBack}><BackIcon size={18} /></RoundButton>
           </View>
         )}
-        <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <SvgXml xml={art} height={artHeight} width="100%" />
-        </View>
-        <Text style={styles.title} accessibilityRole="header">
+        {/* Keyed, so a page that changes its picture draws the new one from nothing. */}
+        <View style={styles.art}><InkArt key={art} art={art} height={artHeight} width={Math.min(width - 72, 300)} tilt={tilt} /></View>
+        <Text style={[styles.title, big && styles.big]} accessibilityRole="header">
           {title}
         </Text>
-        <Text style={styles.body}>{body}</Text>
+        {!!body && <Text style={styles.body}>{body}</Text>}
         <View style={styles.form}>{children}</View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -65,8 +69,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bg },
   back: { position: 'absolute', left: 16 },
   content: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 20 },
-  art: { alignItems: 'center', marginBottom: 22 },
+  // Room to spare goes round the drawing, so the page is full from top to bottom.
+  art: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
   title: { color: color.ink, fontSize: 32, lineHeight: 35, fontWeight: '600', letterSpacing: -1.4 },
+  big: { fontSize: 44, lineHeight: 47, fontWeight: '700', letterSpacing: -2 },
   body: { marginTop: 12, color: 'rgba(255,255,255,0.58)', fontSize: 15, lineHeight: 22 },
   form: { marginTop: 24, gap: 10 },
 })

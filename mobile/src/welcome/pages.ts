@@ -1,8 +1,7 @@
 /** Why Haunt exists, one small ghost at a time, and when each part arrives. */
 import type * as art from '../art/welcome'
-import type { Lean } from './InkArt'
 
-export const PAGES: { art?: keyof typeof art; tilt?: number; lean?: Lean; title: string; body: string }[] = [
+export const PAGES: { art?: keyof typeof art; tilt?: number; title: string; body: string }[] = [
   { title: 'Some places keep a little of you.', body: 'This is about those.' },
   {
     art: 'wall',
@@ -30,8 +29,6 @@ export const PAGES: { art?: keyof typeof art; tilt?: number; lean?: Lean; title:
   },
   {
     art: 'carving',
-    // The heart someone cut into it.
-    lean: { x: 77.5, y: 99, scale: 2.7 },
     tilt: 1.5,
     title: 'A haunting doesn’t have to be sad.',
     body: 'It’s proof you were here. A mark you left on the world, however small — and somebody, somewhere, who would know it when they saw it.',

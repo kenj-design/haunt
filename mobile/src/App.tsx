@@ -4,7 +4,9 @@ import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import { Button } from './components/ui'
+import { lampDark } from './art/generated'
+import { InkArt } from './components/InkArt'
+import { InkButton } from './components/ink'
 import { Navigator } from './navigation'
 import SignIn from './screens/SignIn'
 import Welcome from './screens/Welcome'
@@ -36,8 +38,10 @@ function Screens() {
   if (status === 'error') {
     return (
       <View style={styles.center}>
+        <View style={styles.art}><InkArt art={lampDark} height={200} tilt={-1.4} /></View>
+        <Text style={styles.title} accessibilityRole="header">the map stayed dark</Text>
         <Text style={styles.message}>{bootError}</Text>
-        <Button onPress={retry}>try again</Button>
+        <InkButton onPress={retry}>try again</InkButton>
       </View>
     )
   }
@@ -77,5 +81,7 @@ export default function App() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', gap: 20, padding: 32, backgroundColor: color.bg },
+  art: { alignItems: 'center' },
+  title: { marginTop: 8, color: color.ink, fontSize: 22, fontWeight: '600', letterSpacing: -0.6, textAlign: 'center' },
   message: { color: color.ink2, fontSize: 16, lineHeight: 23, textAlign: 'center' },
 })

@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 import type { Haunt } from '@haunt/domain'
 import { CloseIcon } from '../components/icons'
+import { emptyGround } from '../art/generated'
+import { InkArt } from '../components/InkArt'
 import { InkButton } from '../components/ink'
 import { RoundButton } from '../components/ui'
 import { color, floatMargin } from '../theme'
@@ -77,9 +79,10 @@ export function NearbySheet({
       </GestureDetector>
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         {haunts.length === 0 && (
-          <View>
+          <View style={styles.none}>
+            {open && <InkArt art={emptyGround} width={168} height={128} tilt={-1.4} />}
             <Text style={styles.empty}>nothing close by yet. leave one where you are, or wait for a friend to pass you theirs.</Text>
-            <InkButton onPress={onLeave}>leave a haunt</InkButton>
+            <View style={styles.wide}><InkButton onPress={onLeave}>leave a haunt</InkButton></View>
           </View>
         )}
         {haunts.map((haunt) => (
@@ -108,5 +111,7 @@ const styles = StyleSheet.create({
   titleRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: 'rgba(255,255,255,0.93)', fontSize: 17, fontWeight: '500' },
   list: { paddingHorizontal: 10, paddingBottom: 28 },
+  none: { alignItems: 'center', paddingTop: 16 },
+  wide: { alignSelf: 'stretch', paddingHorizontal: 10 },
   empty: { padding: 28, color: 'rgba(255,255,255,0.58)', fontSize: 14, lineHeight: 21, textAlign: 'center' },
 })

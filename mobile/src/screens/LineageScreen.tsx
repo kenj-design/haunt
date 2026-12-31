@@ -7,10 +7,10 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { SvgXml } from 'react-native-svg'
 import { isGroupFounded } from '@haunt/domain'
 import type { LineageEntry } from '@haunt/domain'
 import { archway } from '../art/generated'
+import { InkArt } from '../components/InkArt'
 import { GonePlace } from '../components/GonePlace'
 import { Header } from '../components/Header'
 import { Avatar, Panel } from '../components/ink'
@@ -80,7 +80,7 @@ export default function LineageScreen({ route, navigation }: NativeStackScreenPr
           ))}
           {haunt.lineage.length === 0 && (
             <View style={styles.empty}>
-              <SvgXml xml={archway} width={164} height={109} />
+              <InkArt art={archway} height={112} tilt={-1.4} />
               <Text style={styles.small}>this chain hasn’t started yet</Text>
             </View>
           )}

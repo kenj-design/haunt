@@ -15,6 +15,8 @@ export const color = {
   unvisited: '#c8c4ee',
   fof: '#dfbea4',
   card: '#0b0c0f',
+  /** What a box says before anything is typed in it. */
+  hint: 'rgba(235,235,238,0.46)',
   inkLine: 'rgba(234,234,237,0.5)',
   glass: 'rgba(17,19,24,0.86)',
   glassLine: 'rgba(255,255,255,0.13)',

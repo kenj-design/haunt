@@ -56,7 +56,7 @@ export function AddStory({ haunt }: { haunt: Haunt }) {
               maxLength={LONGEST}
               editable={!busy}
               placeholder="what makes this place special?"
-              placeholderTextColor="rgba(235,235,238,0.48)"
+              placeholderTextColor={color.hint}
               accessibilityLabel="story about this place"
               selectionColor={color.unvisited}
               keyboardAppearance="dark"

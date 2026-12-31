@@ -9,11 +9,13 @@ import type { ComponentRef, ReactNode } from 'react'
 import { AccessibilityInfo, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isValidUsername } from '@haunt/lib/username'
+import { nameplate, passedNote } from '../art/generated'
 import * as art from '../art/welcome'
 import { AddPersonIcon, BackIcon, CheckIcon, CloseIcon, ShareIcon } from '../components/icons'
+import { InkArt } from '../components/InkArt'
 import { Avatar, InkButton, Panel } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { Field, FormNote, RoundButton } from '../components/ui'
@@ -23,7 +25,6 @@ import { useApp } from '../state/AppState'
 import { blockedBySettings } from '../state/useArrival'
 import { color, column, mono } from '../theme'
 import { Atmosphere } from '../welcome/Atmosphere'
-import { InkArt } from '../welcome/InkArt'
 import { PAGES } from '../welcome/pages'
 import { Prologue } from '../welcome/Prologue'
 import { welcome } from '../welcome/styles'
@@ -41,7 +42,7 @@ const reason = (cause: unknown) => (cause instanceof Error ? cause.message : 'th
 export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => void }) {
   const { location, locate, claimHandle, askToKnow, signOut } = useApp()
   const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
+  const { width, height } = useWindowDimensions()
   const [at, setAt] = useState(OPENING)
   const [name, setName] = useState('')
   /** Whether that name is already theirs: going back doesn't claim it twice. */
@@ -128,67 +129,61 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
     })()
   }
 
-  const large = Math.max(120, Math.min(240, height * 0.29))
-  const small = Math.max(72, Math.min(112, height * 0.13))
+  // The drawing takes what the words leave, and a big phone gets a big picture.
+  const wide = Math.min(width - 28, 420)
+  const large = Math.max(130, Math.min(400, height * 0.42))
+  const middle = Math.max(100, Math.min(260, height * 0.27))
+  // Above a keyboard, the box and its button matter more.
+  const small = Math.max(64, Math.min(150, height * 0.16))
 
   return (
     <View style={styles.page}>
       <Atmosphere />
-      <View style={[styles.bar, { paddingTop: insets.top + 6, paddingRight: Math.max(16, insets.right) }]}>
-        {at > OPENING ? <RoundButton label="back" onPress={back}><BackIcon size={18} /></RoundButton> : <View />}
-        {at < FIRST ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="skip the introduction" hitSlop={8} onPress={() => go(FIRST)} style={styles.skip}>
-            <Text style={welcome.small}>skip</Text>
-          </Pressable>
-        ) : (
-          <Text style={styles.count} accessibilityLabel={`step ${at} of ${STEPS}`}>{at}/{STEPS}</Text>
-        )}
-      </View>
       <GestureDetector gesture={swipe}>
         <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Animated.View
             key={at}
             entering={(at < FIRST ? FadeIn.duration(900) : FadeInDown.duration(280)).delay(at < FIRST ? 200 : 60)}
             exiting={FadeOut.duration(at < FIRST ? 220 : 60)}
-            style={[styles.fill, { paddingBottom: Math.max(20, insets.bottom) }]}
+            style={styles.fill}
           >
-            {at < FIRST && <Prologue page={at - OPENING} artHeight={large} onNext={() => go(at + 1)} />}
+            {at < FIRST && <Prologue page={at - OPENING} artHeight={large} artWidth={wide} onNext={() => go(at + 1)} />}
 
             {at === 1 && (
               <Step
-                art={<InkArt art={art.bottle} height={large * 0.8} tilt={-1.9} />}
+                art={<InkArt art={art.bottle} height={large} width={wide} tilt={-1.9} />}
                 title={'Save a place.\nGive it to a friend.'}
                 body="A haunt is a place that stays with you — a bench, a rooftop, a stretch of shore. Keep yours on a private map, leave a note at one, and whoever you pass it to has to go there to read it."
               >
-                <InkButton onPress={() => go(2)}>start haunting</InkButton>
+                <InkButton alive onPress={() => go(2)}>start haunting</InkButton>
               </Step>
             )}
 
             {at === 2 && (
               <Step
-                art={<InkArt art={art.fogmap} height={large} tilt={1.7} />}
+                art={<InkArt art={art.fogmap} height={large} width={wide} tilt={1.7} />}
                 title="Nobody gets the exact spot."
                 body="A place shows on the map as fog, usually a few hundred metres wide. Friends see its name; everyone else sees only the fog. The note stays shut until you are actually standing in it."
               >
-                <InkButton onPress={() => go(3)}>got it</InkButton>
+                <InkButton alive onPress={() => go(3)}>got it</InkButton>
               </Step>
             )}
 
             {at === 3 && (
               <Step
-                art={<InkArt art={art.zone} height={small} tilt={-1.4} />}
+                art={<InkArt art={art.zone} height={middle} width={wide} tilt={-1.4} />}
                 title="Let Haunt find the places around you."
                 body="Haunt needs to know where you are to show what is near you, and to notice when you have walked into a fogged zone. Your exact position stays private — friends only ever see the area around a place."
                 note={error && <Text style={[welcome.small, welcome.after]} accessibilityLiveRegion="polite">{error}</Text>}
               >
-                <InkButton busy={busy} onPress={() => void findMe()}>{location ? 'location is on' : 'use my location'}</InkButton>
+                <InkButton alive busy={busy} onPress={() => void findMe()}>{location ? 'location is on' : 'use my location'}</InkButton>
                 {!location && <InkButton quiet disabled={busy} onPress={() => go(NAMING)}>not now</InkButton>}
               </Step>
             )}
 
             {at === NAMING && (
               <Step
-                art={<InkArt art={art.nameplate} height={small * 0.62} tilt={1.5} />}
+                art={<InkArt art={nameplate} height={small} width={wide * 0.7} tilt={1.5} />}
                 title="What should friends call you?"
                 body="This is how you show up when a place is passed along. Your login username is private and can be different."
                 note={
@@ -211,14 +206,14 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
                   </View>
                 }
               >
-                <InkButton busy={busy} disabled={!valid} onPress={() => void claim()}>claim this name</InkButton>
+                <InkButton alive busy={busy} disabled={!valid} onPress={() => void claim()}>claim this name</InkButton>
                 {!claimed && <InkButton quiet disabled={busy} onPress={() => void signOut()}>sign out</InkButton>}
               </Step>
             )}
 
             {at === 5 && (
               <Step
-                art={<InkArt art={art.passedNote} height={small * 0.85} tilt={-1.6} />}
+                art={<InkArt art={passedNote} height={small} width={wide * 0.7} tilt={-1.6} />}
                 title="Start alone. Bring a friend when you’re ready."
                 body="A place only travels if there is someone to hand it to. Send your link, or add someone already here by their handle. Or skip this — nothing waits on it."
                 note={
@@ -261,7 +256,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
                   </View>
                 }
               >
-                <InkButton onPress={() => go(6)}>{invites.length ? `ask ${invites.length} ${invites.length === 1 ? 'person' : 'people'}` : 'continue'}</InkButton>
+                <InkButton alive onPress={() => go(6)}>{invites.length ? `ask ${invites.length} ${invites.length === 1 ? 'person' : 'people'}` : 'continue'}</InkButton>
                 {invites.length > 0 && (
                   <InkButton quiet onPress={() => {
                     setInvites([])
@@ -273,7 +268,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
 
             {at === 6 && (
               <Step
-                art={<InkArt art={art.doorway} height={large} tilt={-1.2} />}
+                art={<InkArt art={art.doorway} height={large} width={wide} tilt={-1.2} />}
                 chip={
                   <View style={styles.chip}>
                     <CheckIcon size={13} tint="#dedee2" weight={2} />
@@ -283,19 +278,47 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
                 title="That is the whole app."
                 body="Leave a place you already know, or open the map and see what is near you that somebody else kept."
               >
-                <InkButton onPress={() => finish(true)}>leave my first haunt</InkButton>
+                <InkButton alive onPress={() => finish(true)}>leave my first haunt</InkButton>
                 <InkButton quiet onPress={() => finish(false)}>explore the map first</InkButton>
               </Step>
             )}
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureDetector>
+      {/* Where someone is, at the foot, so the page above has the whole screen. The keyboard covers it. */}
+      <View style={[column, styles.foot, { paddingBottom: Math.max(10, insets.bottom) }]}>
+        <View style={styles.side}>
+          {at > OPENING && (
+            <Pressable accessibilityRole="button" accessibilityLabel="back" hitSlop={8} onPress={back} style={styles.back}>
+              <BackIcon size={22} tint="rgba(255,255,255,0.6)" />
+            </Pressable>
+          )}
+        </View>
+        <Dots at={at < FIRST ? at - OPENING : at - FIRST} of={at < FIRST ? PAGES.length : STEPS} label={at < FIRST ? 'page' : 'step'} />
+        <View style={[styles.side, styles.end]}>
+          {/* The last page's own button goes to the same place. */}
+          {at < FIRST - 1 && (
+            <Pressable accessibilityRole="button" accessibilityLabel="skip the introduction" hitSlop={8} onPress={() => go(FIRST)} style={styles.skip}>
+              <Text style={styles.skipText}>skip</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    </View>
+  )
+}
+
+function Dots({ at, of, label }: { at: number; of: number; label: string }) {
+  return (
+    <View style={styles.dots} accessible accessibilityLabel={`${label} ${at + 1} of ${of}`}>
+      {Array.from({ length: of }, (_, index) => <Animated.View key={index} layout={LinearTransition.duration(320)} style={[styles.dot, index < at && styles.past, index === at && styles.on]} />)}
     </View>
   )
 }
 
 function Step({ art: picture, chip, title, body, note, children }: { art: ReactNode; chip?: ReactNode; title: string; body: string; note?: ReactNode; children: ReactNode }) {
   const page = useRef<ComponentRef<typeof ScrollView>>(null)
+  const insets = useSafeAreaInsets()
   // With the keyboard up, the button matters more than the drawing.
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () => page.current?.scrollToEnd({ animated: true }))
@@ -308,7 +331,7 @@ function Step({ art: picture, chip, title, body, note, children }: { art: ReactN
       // Adding someone makes the page longer, which would push the button back under the keyboard.
       onContentSizeChange={() => Keyboard.isVisible() && page.current?.scrollToEnd({ animated: true })}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[column, welcome.content]}
+      contentContainerStyle={[column, welcome.content, { paddingTop: insets.top + 12 }]}
     >
       <View style={welcome.art}>{picture}</View>
       {chip}
@@ -323,9 +346,18 @@ function Step({ art: picture, chip, title, body, note, children }: { art: ReactN
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   page: { flex: 1, backgroundColor: '#050609' },
-  bar: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  skip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
-  count: { color: 'rgba(255,255,255,0.5)', fontFamily: mono, fontSize: 12 },
+  // The same edges as the words and the button above.
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 18, paddingHorizontal: 22 },
+  side: { width: 60, height: 44 },
+  end: { alignItems: 'flex-end' },
+  // The arrow starts a quarter of the way into its own square.
+  back: { width: 44, height: 44, justifyContent: 'center', marginLeft: -6 },
+  skip: { height: 44, justifyContent: 'center' },
+  skipText: { color: 'rgba(255,255,255,0.6)', fontSize: 15 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)' },
+  past: { backgroundColor: 'rgba(255,255,255,0.45)' },
+  on: { width: 20, backgroundColor: 'rgba(255,255,255,0.85)' },
   form: { marginTop: 20, gap: 10 },
   share: { color: color.ink, fontSize: 14, fontWeight: '600' },
   adding: { flexDirection: 'row', alignItems: 'center', gap: 10 },

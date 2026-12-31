@@ -1,26 +1,45 @@
 /** Hand-drawn pieces: the web app's `ink-surface` look. */
+import { useEffect } from 'react'
 import type { ComponentType, ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import type { SharedValue } from 'react-native-reanimated'
 import { SvgXml } from 'react-native-svg'
 import type { LineageRole } from '@haunt/domain'
-import { buttonLine, cardLine, pillLine, scribble } from '../art/generated'
+import { buttonFrames, buttonLine, cardLine, pillLine, scribble } from '../art/generated'
 import { color } from '../theme'
 
 /** Stretched to whatever it sits in, as the web's backgrounds are. */
+const brightLine = cardLine.replace(/ (?:stroke-)?opacity=("|')[^"']*\1/g, '')
 const Drawn = ({ xml }: { xml: string }) => (
   <View style={StyleSheet.absoluteFill} pointerEvents="none">
     <SvgXml xml={xml} width="100%" height="100%" />
   </View>
 )
 
-export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Panel({ children, bright = false, style }: { children: ReactNode; /** Being typed in. */ bright?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.panel, style]}>
       {children}
-      <View style={styles.edge} pointerEvents="none"><Drawn xml={cardLine} /></View>
+      <View style={styles.edge} pointerEvents="none"><Drawn xml={bright ? brightLine : cardLine} /></View>
     </View>
   )
+}
+
+/** Three drawings of one line, taking turns. */
+function Shiver() {
+  const still = useReducedMotion()
+  const turn = useSharedValue(0)
+  useEffect(() => {
+    if (!still) turn.value = withRepeat(withTiming(3, { duration: 600, easing: Easing.linear }), -1)
+    return () => cancelAnimation(turn)
+  }, [still, turn])
+  return buttonFrames.map((xml, index) => <Frame key={index} xml={xml} index={index} turn={turn} />)
+}
+function Frame({ xml, index, turn }: { xml: string; index: number; turn: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({ opacity: Math.floor(turn.value) % 3 === index ? 1 : 0 }))
+  return <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none"><SvgXml xml={xml} width="100%" height="100%" /></Animated.View>
 }
 
 export function InkButton({
@@ -30,6 +49,7 @@ export function InkButton({
   busy = false,
   disabled = false,
   quiet = false,
+  alive = false,
 }: {
   children: string
   /** For screen readers, when the words alone don't say enough. */
@@ -38,6 +58,8 @@ export function InkButton({
   busy?: boolean
   disabled?: boolean
   quiet?: boolean
+  /** Its line shivers like the drawing above it. */
+  alive?: boolean
 }) {
   const off = disabled || busy
   return (
@@ -49,7 +71,7 @@ export function InkButton({
       onPress={onPress}
       style={({ pressed }) => [styles.button, disabled && styles.faded, pressed && styles.pressed]}
     >
-      {!quiet && <Drawn xml={buttonLine} />}
+      {!quiet && (alive && !disabled ? <Shiver /> : <Drawn xml={buttonLine} />)}
       {busy ? <ActivityIndicator size="small" color={color.ink2} /> : <Text style={[styles.label, quiet && styles.quiet]}>{children}</Text>}
     </Pressable>
   )

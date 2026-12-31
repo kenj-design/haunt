@@ -1,12 +1,19 @@
-import { useEffect, useRef } from 'react'
-import { Alert } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NavigationContainerRefWithCurrent } from '@react-navigation/native'
 import type { Screens } from '../navigation'
 import { isFinal } from '@haunt/lib/pendingInvite'
 import { toDataError } from '@haunt/data/dataSource'
 import { useApp } from '../state/AppState'
 import { letInviteGo, useInvite } from './incoming'
+import type { OpenInvite } from './InviteCard'
 import { CLOSED, USED } from './words'
+
+export type Asking = {
+  invite: OpenInvite | null
+  /** Why there is nothing to open, or why it didn't open just now. */
+  said: { title: string; why: string } | null
+  opening: boolean
+}
 
 /**
  * Answers an invite once there is somebody to answer it.
@@ -18,51 +25,62 @@ export function useInvites(navigation: NavigationContainerRefWithCurrent<Screens
   const { snapshot, connection, readInvite, acceptInvite } = useApp()
   const code = useInvite()
   const handle = snapshot?.user.handle
-  const asking = useRef<string | null>(null)
+  const reading = useRef<string | null>(null)
+  const [asking, setAsking] = useState<Asking | null>(null)
 
   useEffect(() => {
-    if (!ready || !code || !handle || connection === 'offline' || asking.current === code) return
-    asking.current = code
-    const over = (title: string, why?: string) => {
+    if (!ready || !code || !handle || connection === 'offline' || reading.current === code) return
+    reading.current = code
+    const over = (said: Asking['said']) => {
       letInviteGo()
-      asking.current = null
-      Alert.alert(title, why)
-    }
-    const open = async () => {
-      try {
-        const id = await acceptInvite(code)
-        // Null is a lost connection: it stays, and is asked again when there is one.
-        if (id) letInviteGo()
-        asking.current = null
-        if (id && navigation.isReady()) navigation.navigate('Haunt', { id })
-      } catch (cause) {
-        const { code: why, message } = toDataError(cause, 'try again in a moment')
-        // Anything else may be the server's trouble, so it waits for next time.
-        if (isFinal(why)) letInviteGo()
-        Alert.alert('That invite didn’t open', message)
-      }
+      reading.current = null
+      setAsking({ invite: null, said, opening: false })
     }
     void (async () => {
       const invite = await readInvite(code).catch(() => undefined)
+      // A newer link came in while this one was being read.
+      if (reading.current !== code) return
       if (invite === undefined) {
         // Tried again when the connection changes, or the next time it opens.
-        asking.current = null
+        reading.current = null
         return
       }
-      if (invite === null) return over(CLOSED.title, CLOSED.why)
-      if (invite === 'used') return over(USED.title, USED.why)
+      if (invite === null) return over(CLOSED)
+      if (invite === 'used') return over(USED)
       if (invite.from.toLowerCase() === handle.toLowerCase()) {
-        return over('That’s your own invite', 'It’s for someone else. Send them the link.')
+        return over({ title: 'That’s your own invite', why: 'It’s for someone else. Send them the link.' })
       }
-      Alert.alert(
-        `${invite.from} kept a place for you`,
-        `${invite.name}\n“${invite.note}”\n\nOpening it also asks ${invite.from} to be friends.`,
-        [
-          { text: 'not now', style: 'cancel', onPress: () => { letInviteGo(); asking.current = null } },
-          { text: 'open it', isPreferred: true, onPress: () => void open() },
-        ],
-        { cancelable: false },
-      )
+      setAsking({ invite, said: null, opening: false })
     })()
-  }, [ready, code, handle, connection, readInvite, acceptInvite])
+  }, [ready, code, handle, connection, readInvite])
+
+  const dismiss = useCallback(() => {
+    letInviteGo()
+    reading.current = null
+    setAsking(null)
+  }, [])
+
+  const open = useCallback(async () => {
+    if (!code) return
+    setAsking((now) => now && { ...now, said: null, opening: true })
+    try {
+      const id = await acceptInvite(code)
+      // Null is a lost connection: it stays, and is asked again when there is one.
+      if (id) letInviteGo()
+      reading.current = null
+      setAsking(null)
+      if (id && navigation.isReady()) navigation.navigate('Haunt', { id })
+    } catch (cause) {
+      const { code: why, message } = toDataError(cause, 'try again in a moment')
+      // Anything else may be the server's trouble, so it can be tried again.
+      const final = isFinal(why)
+      if (final) {
+        letInviteGo()
+        reading.current = null
+      }
+      setAsking((now) => now && { invite: final ? null : now.invite, said: { title: 'That invite didn’t open', why: message }, opening: false })
+    }
+  }, [acceptInvite, code, navigation])
+
+  return { asking, open, dismiss }
 }

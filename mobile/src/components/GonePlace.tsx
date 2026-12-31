@@ -1,8 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { SvgXml } from 'react-native-svg'
 import { archway } from '../art/generated'
 import { color } from '../theme'
 import { Header } from './Header'
+import { InkArt } from './InkArt'
 import { InkButton } from './ink'
 
 /**
@@ -16,7 +16,7 @@ export function GonePlace({ onBack }: { onBack: () => void }) {
     <View style={styles.page}>
       <Header onBack={onBack} />
       <View style={styles.middle}>
-        <SvgXml xml={archway} width={164} height={109} />
+        <InkArt art={archway} height={112} tilt={-1.4} />
         <Text style={styles.title} accessibilityRole="header">this place isn’t here any more</Text>
         <Text style={styles.words}>
           some haunts are only for one person, or one season. if you made it, the keepsake stays yours.
