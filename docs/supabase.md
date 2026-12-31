@@ -317,8 +317,12 @@ nobody can read the `blocks` or `reports` tables.
   app deletes the photos first, since SQL can't. `delete_account(false)` only checks
   that deletion is available.
 
-`0017` and `0018` were checked on a throwaway Postgres with stand-ins for auth,
-storage and `pg_net`, not yet on a real Supabase project.
+Both were applied to the live project on 2026-12-31. The functions, permissions and
+feed were checked there. Blocking, reporting and deleting have only been exercised on
+a throwaway Postgres, not on the live project.
+
+On the live project PostGIS is in `public`, not `extensions`. Leave PostGIS names
+bare in new migrations and set the search path to `extensions, public, pg_temp`.
 
 ## What is missing
 

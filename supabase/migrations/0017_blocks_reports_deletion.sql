@@ -201,6 +201,8 @@ as $$
 $$;
 
 -- As in 0003, less the handles and notes of anyone blocked.
+-- PostGIS names are left bare: it is in `public` on some projects and in
+-- `extensions` on others, and the search path below covers both.
 create or replace function public.haunt_feed(
   p_lat double precision default null,
   p_lng double precision default null,
@@ -284,11 +286,11 @@ as $$
     v.retired,
     v.zone_radius_m,
     -- Snapped to a grid as wide as the zone: roughly radius/111320 degrees.
-    extensions.ST_Y(
-      extensions.ST_SnapToGrid(v.zone::extensions.geometry, v.zone_radius_m / 111320.0)
+    ST_Y(
+      ST_SnapToGrid(v.zone::geometry, v.zone_radius_m / 111320.0)
     ),
-    extensions.ST_X(
-      extensions.ST_SnapToGrid(v.zone::extensions.geometry, v.zone_radius_m / 111320.0)
+    ST_X(
+      ST_SnapToGrid(v.zone::geometry, v.zone_radius_m / 111320.0)
     ),
     v.shroud_path,
     v.shroud_seed,
@@ -308,9 +310,9 @@ as $$
     case when v.shrouded then 'fof' else 'friend' end,
     case
       when p_lat is null or p_lng is null then null
-      else extensions.ST_Distance(
+      else ST_Distance(
         v.zone,
-        extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::extensions.geography
+        ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography
       )
     end,
     case when v.shrouded then null else '@' || received.sender_handle end,
