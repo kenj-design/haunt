@@ -95,7 +95,41 @@ style are imported from there, not copied, so **a change in `src/domain`,
   the list, to try again or let go.
 - Map streets show offline only where the phone has already loaded them.
 
-## Not here yet
+## Nearby alerts
 
-Nearby alerts, notifications, and what the stores ask for: deleting an account,
-reporting and blocking.
+- The phone does the work. It is given up to twenty circles, the zones already on
+  the map, and wakes `src/alerts/phone.ts` when it enters one. No position is sent
+  anywhere, and it works without a signal.
+- `src/alerts/rules.ts` picks the circles: places left by someone else that this
+  person hasn't been to. Never one under `???`.
+- They need "Always" location. Don't trust a "no" from the question that asks for
+  it: `expo-location` can answer while the question is still on screen.
+- **The iPhone simulator can't watch an area.** Test this on a real phone, by
+  walking, with the app closed.
+
+## News on a locked phone
+
+Written, but switched off until push is set up. Until then the Alerts page doesn't
+offer it. It needs a paid Apple developer account:
+
+1. Run `supabase/migrations/0018_push.sql`.
+2. Run `npx eas-cli init`, which puts a project id in `app.json`.
+3. In `app.json`, set `enableRemoteNotifications` to `true`.
+4. Give Expo the keys with `npx eas-cli credentials`: an Apple push key, and a
+   Firebase key for Android.
+5. Build the app again.
+
+## Reporting, blocking and deleting
+
+- These need `supabase/migrations/0017_blocks_reports_deletion.sql`. Before it is
+  run, the app says "this isn’t ready yet" and changes nothing.
+- The calls are in `../src/data/supabase/supabaseSafety.ts`. The web app doesn't
+  use them yet, but a block holds there too, because the server enforces it.
+- A reported place leaves only the reporter's map. Someone has to read the reports:
+  `../supabase/maintenance/reports-check.sql` lists them.
+- Deleting an account removes the photos first, then the account.
+
+## Before the stores
+
+A privacy policy, terms that rule out abusive content, a support contact, and for
+Google Play a web page where someone can ask for their account to be deleted.

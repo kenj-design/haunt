@@ -18,10 +18,13 @@ import { sortWaiting } from '@haunt/data/outbox'
 import type { WaitingChange } from '@haunt/data/outbox'
 import { createSupabaseAuthGateway } from '@haunt/data/supabase/supabaseAuthGateway'
 import { clearCachedPosition, createSupabaseDataSource } from '@haunt/data/supabase/supabaseDataSource'
+import { createSupabaseSafety } from '@haunt/data/supabase/supabaseSafety'
+import type { ReportReason, ReportSubject, Safety } from '@haunt/data/supabase/supabaseSafety'
 import { newHauntFromDraft } from '@haunt/domain'
 import type { Haunt, HauntDraft } from '@haunt/domain'
 import { requestUserLocation } from '@haunt/lib/geo'
 import type { UserLocation } from '@haunt/lib/geo'
+import { quietPhone } from '../alerts/phone'
 import { photoShelf } from '../platform/photoShelf'
 import { forgetSession } from '../platform/supabaseClient'
 import { createOutbox, subjectOf } from './outbox'
@@ -82,6 +85,20 @@ interface AppValue {
   markNewsRead: () => Promise<void>
   /** An empty new password keeps the one they have. */
   changeSignIn: (username: string, password: string, currentPassword: string) => Promise<void>
+  /*
+   * These need a connection, and are never kept for later: someone who blocks a
+   * person must be able to trust that it has happened.
+   */
+  /** Hides two people from each other, and ends the friendship. */
+  block: (handle: string) => Promise<void>
+  unblock: (handle: string) => Promise<void>
+  blockedPeople: () => Promise<string[]>
+  /** Tells whoever runs Haunt. A reported place also leaves this person's map. */
+  report: (subject: ReportSubject, reason: ReportReason, details: string) => Promise<void>
+  /** Deletes the account for good, once the password shows whose phone this is. */
+  deleteAccount: (password: string) => Promise<void>
+  savePushToken: (token: string) => Promise<void>
+  forgetPushToken: (token: string) => Promise<void>
   /** Reads everything again. Resolves false if that didn't work. */
   refresh: () => Promise<boolean>
 }
@@ -110,7 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<Connection>('fine')
   const [location, setLocation] = useState<UserLocation | null>(null)
 
-  const backend = useRef<{ auth: AuthGateway; data: HauntDataSource } | null>(null)
+  const backend = useRef<{ auth: AuthGateway; data: HauntDataSource; safety: Safety } | null>(null)
   /** Goes up on every sign-in and sign-out, so a late answer for the last account is dropped. */
   const visit = useRef(0)
   /** Goes up around every change, so a refresh begun before one can't undo it. */
@@ -134,13 +151,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const underway = useRef(new Map<string, ReturnType<typeof sendOnce>>())
 
   const connect = useCallback(() => {
-    backend.current ??= { auth: createSupabaseAuthGateway(), data: createSupabaseDataSource() }
+    backend.current ??= { auth: createSupabaseAuthGateway(), data: createSupabaseDataSource(), safety: createSupabaseSafety() }
     return backend.current
   }, [])
 
   const leave = useCallback(async (unasked = false) => {
     visit.current += 1
     const unsent = waitingNow.current.length > 0
+    // While there is still a session to do it with.
+    await quietPhone((token) => connect().safety.forgetPushToken(token), unasked)
     await connect().auth.signOut().catch(() => undefined)
     forgetSession()
     clearCachedPosition()
@@ -417,7 +436,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const network = Network.addNetworkStateListener(() => {
       if (online === navigator.onLine) return
       online = navigator.onLine
-      if (online) void refresh()
+      // Nearby alerts can wake the app in a pocket, where it has no business
+      // reading a position. Opening it refreshes anyway.
+      if (online && NativeAppState.currentState !== 'background') void refresh()
       else setConnection('offline')
     })
     return () => {
@@ -436,6 +457,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [behind, refresh, status])
 
   const username = session?.username ?? null
+
+  /** For what can't wait on the phone. `patch` is what the screen should show at once. */
+  const now = useCallback(async (act: (safety: Safety) => Promise<void>, patch: (seen: AppSnapshot) => Partial<AppSnapshot>) => {
+    const current = visit.current
+    edits.current += 1
+    try {
+      await act(connect().safety)
+      if (current !== visit.current) return
+      setServer((seen) => seen && { ...seen, ...patch(seen) })
+      refreshAgain.current()
+    } catch (cause) {
+      throw spoken(toDataError(cause, 'that didn’t go through'))
+    } finally {
+      edits.current += 1
+    }
+  }, [connect])
+  /** The server may not check a password by itself, so signing in with it is what proves whose phone this is. */
+  const prove = useCallback(async (password: string) => {
+    if (!username) return
+    await connect().auth.signInWithUsernamePassword(username, password).catch((cause) => {
+      const failure = toDataError(cause, '')
+      throw failure.code === 'unknown' ? new Error('that isn’t your current password') : spoken(failure)
+    })
+  }, [connect, username])
+
   const value = useMemo<AppValue>(
     () => ({
       status,
@@ -495,19 +541,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markNewsRead: async () => void (await send({ kind: 'read' })),
       changeSignIn: async (name, password, currentPassword) => {
         const { auth } = connect()
-        // The server may not check this one when only the username changes, so
-        // signing in with it is what proves whose phone this is.
-        if (username) {
-          await auth.signInWithUsernamePassword(username, currentPassword).catch((cause) => {
-            const failure = toDataError(cause, '')
-            throw failure.code === 'unknown' ? new Error('that isn’t your current password') : failure
-          })
-        }
+        await prove(currentPassword)
         setSession(await auth.setCredentials(name, password, currentPassword))
       },
+      block: (handle) => now((safety) => safety.block(handle), ({ friends, friendRequests, haunts }) => ({
+        friends: friends.filter((one) => one.handle !== handle),
+        friendRequests: friendRequests.filter((one) => one.handle !== handle),
+        haunts: haunts.filter(({ finderHandle }) => finderHandle !== handle),
+      })),
+      unblock: (handle) => now((safety) => safety.unblock(handle), () => ({})),
+      blockedPeople: () => connect().safety.blocked().catch((cause) => {
+        throw spoken(toDataError(cause, 'couldn’t read who you blocked'))
+      }),
+      report: (subject, reason, details) => now(
+        (safety) => safety.report(subject, reason, details),
+        ({ haunts }) => ('hauntId' in subject ? { haunts: haunts.filter(({ id }) => id !== subject.hauntId) } : {}),
+      ),
+      deleteAccount: async (password) => {
+        const who = session?.userId
+        if (!who) throw new Error('you are signed out')
+        await prove(password)
+        await connect().safety.deleteAccount(who).catch((cause) => {
+          throw spoken(toDataError(cause, 'couldn’t delete your account'))
+        })
+        outbox.forget(who, outbox.all(who).map(({ id }) => id))
+        await leave()
+        setSignedOutNote('Your account is gone, and everything in it.')
+      },
+      savePushToken: (token) => connect().safety.savePushToken(token),
+      forgetPushToken: (token) => connect().safety.forgetPushToken(token),
       refresh,
     }),
-    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting],
+    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting, now, prove, session],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

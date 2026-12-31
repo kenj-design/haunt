@@ -80,7 +80,7 @@ const POSITION_TTL_MS = 60_000
 /** Each browser words a dead connection its own way; Safari's is "Load failed". */
 const NETWORK_FAILURE = /fetch|network|connection|load failed/i
 
-function toDataErrorFrom(error: PostgrestError | Error, fallback: string): DataError {
+export function toDataErrorFrom(error: PostgrestError | Error, fallback: string): DataError {
   if (!('code' in error)) {
     return new DataError('network', fallback, { cause: error })
   }

@@ -21,6 +21,7 @@ import {
 } from '@haunt/lib/geo'
 import { hauntMapStyle } from '@haunt/lib/mapStyle'
 import { wordmark } from '../art/generated'
+import { chosen as chosenAlerts } from '../alerts/phone'
 import { TabBar } from '../components/TabBar'
 import { LocateIcon, PlusIcon } from '../components/icons'
 import { OfflineLine, useOfflineWords } from '../components/OfflineLine'
@@ -334,6 +335,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
         onClose={() => setSheetOpen(false)}
         onPick={enter}
         onLeave={leave}
+        onAlerts={chosenAlerts().near ? undefined : () => navigation.navigate('Alerts')}
       />
       {card && chosen.length > 0 && (
         <View style={[styles.card, { bottom: Math.max(12, insets.bottom - 8), left: floatMargin(screen.width), right: floatMargin(screen.width) }]} pointerEvents="box-none">

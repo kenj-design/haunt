@@ -38,9 +38,12 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Haunt shows the places near you, and opens a note only once you are standing there.",
-          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysAndWhenInUsePermission": "With “Always”, your phone can tell you when you walk near a place a friend left, even with Haunt closed. Where you are isn’t sent to anyone.",
           "motionUsagePermission": false,
-          "locationAlwaysPermission": false
+          "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       [
@@ -49,6 +52,12 @@
           "cameraPermission": "Haunt uses the camera so you can add a photo of the place you’re leaving.",
           "photosPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
         }
       ]
     ]

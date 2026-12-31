@@ -25,12 +25,15 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
 
 export function InkButton({
   children,
+  label = children,
   onPress,
   busy = false,
   disabled = false,
   quiet = false,
 }: {
   children: string
+  /** For screen readers, when the words alone don't say enough. */
+  label?: string
   onPress?: () => void
   busy?: boolean
   disabled?: boolean
@@ -40,7 +43,7 @@ export function InkButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={children}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}

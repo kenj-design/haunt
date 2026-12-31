@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -48,7 +48,20 @@ function Screens() {
   )
 }
 
+/** False while the phone has only woken the app to deliver a nearby alert. */
+function useOpened() {
+  const [opened, setOpened] = useState(() => AppState.currentState !== 'background')
+  useEffect(() => {
+    if (opened) return
+    const listener = AppState.addEventListener('change', (state) => state !== 'background' && setOpened(true))
+    return () => listener.remove()
+  }, [opened])
+  return opened
+}
+
 export default function App() {
+  // In a pocket there is nothing to draw, and no reason to read a position.
+  if (!useOpened()) return null
   return (
     <SafeAreaProvider style={{ backgroundColor: color.bg }}>
       <StatusBar style="light" />

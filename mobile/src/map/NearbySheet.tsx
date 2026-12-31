@@ -23,6 +23,7 @@ export function NearbySheet({
   onClose,
   onPick,
   onLeave,
+  onAlerts,
 }: {
   haunts: Haunt[]
   viewer: string
@@ -30,6 +31,8 @@ export function NearbySheet({
   onClose: () => void
   onPick: (haunt: Haunt) => void
   onLeave: () => void
+  /** Left out once alerts are on. */
+  onAlerts?: () => void
 }) {
   const screen = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -82,6 +85,7 @@ export function NearbySheet({
         {haunts.map((haunt) => (
           <PlaceRow key={haunt.id} haunt={haunt} viewer={viewer} onPress={() => onPick(haunt)} />
         ))}
+        {onAlerts && haunts.length > 0 && <InkButton quiet onPress={onAlerts}>tell me when I’m near one</InkButton>}
       </ScrollView>
     </Animated.View>
   )

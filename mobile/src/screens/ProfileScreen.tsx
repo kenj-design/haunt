@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg'
 import type { Keepsake } from '@haunt/domain'
 import { frames } from '../art/generated'
 import { Empty } from '../components/Empty'
-import { BellIcon, KeyIcon, MapIcon, SignOutIcon } from '../components/icons'
+import { BellIcon, BlockIcon, KeyIcon, LocateIcon, MapIcon, SignOutIcon, TrashIcon } from '../components/icons'
 import { Avatar, Panel, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { TabBar } from '../components/TabBar'
@@ -105,8 +105,11 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
         <View style={styles.section}>
           <Text style={styles.title} accessibilityRole="header">Account</Text>
           <Setting Icon={KeyIcon} title="Username and password" detail="change your sign-in details" onPress={() => navigation.navigate('SignInDetails')} />
+          <Setting Icon={LocateIcon} title="Alerts" detail="when you’re near a place a friend left" onPress={() => navigation.navigate('Alerts')} />
+          <Setting Icon={BlockIcon} title="Blocked people" detail="who you’ve blocked, and how to undo it" onPress={() => navigation.navigate('Blocked')} />
           <Setting Icon={MapIcon} title="About the map" detail="where the streets come from" onPress={showCredit} />
           <Setting Icon={SignOutIcon} title="Sign out" detail={username ? `signed in with the username ${username}` : 'end the session on this phone'} onPress={confirmSignOut} />
+          <Setting Icon={TrashIcon} title="Delete account" detail="everything you made, gone for good" onPress={() => navigation.navigate('DeleteAccount')} />
         </View>
       </ScrollView>
 

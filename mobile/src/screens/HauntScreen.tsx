@@ -16,10 +16,10 @@ import { isGroupFounded } from '@haunt/domain'
 import type { Haunt } from '@haunt/domain'
 import { GonePlace } from '../components/GonePlace'
 import { Header } from '../components/Header'
-import { ArrowIcon, CalendarIcon, CheckIcon, FootprintsIcon, LockIcon, PeopleIcon, PersonIcon } from '../components/icons'
+import { ArrowIcon, CalendarIcon, CheckIcon, FootprintsIcon, LockIcon, MoreIcon, PeopleIcon, PersonIcon } from '../components/icons'
 import { Avatar, InkButton, Line, Panel, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
-import { FormNote } from '../components/ui'
+import { FormNote, RoundButton } from '../components/ui'
 import { AddStory } from '../haunt/AddStory'
 import { Hero } from '../haunt/Hero'
 import { Note } from '../haunt/Note'
@@ -27,6 +27,7 @@ import { PlaceHealth } from '../haunt/PlaceHealth'
 import { isHidden } from '../map/places'
 import { useFogClock } from '../map/useFogClock'
 import type { Screens } from '../navigation'
+import { choose, confirmBlock } from '../safety/menu'
 import { useApp } from '../state/AppState'
 import { useArrival } from '../state/useArrival'
 import { color, column, mono } from '../theme'
@@ -54,6 +55,14 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
   const own = haunt.finderHandle === viewer
   const hidden = isHidden(haunt, viewer)
   const { status } = haunt
+  const { block } = useApp()
+  const more = () => {
+    const handle = haunt.finderHandle
+    choose(haunt.name, [
+      { text: 'Report this place', onPress: () => navigation.navigate('Report', { handle, hauntId: haunt.id, name: haunt.name }) },
+      { text: `Block ${handle}`, onPress: () => confirmBlock(handle, () => block(handle), () => navigation.popTo('Map')) },
+    ])
+  }
 
   return (
     <View style={styles.page}>
@@ -64,6 +73,11 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
             {status === 'visited' ? <CheckIcon size={13} tint="#dedee2" weight={2} /> : <FootprintsIcon size={13} tint="#dedee2" />}
             <Text style={styles.statusText}>{status === 'visited' ? 'visited' : 'you made it'}</Text>
           </Animated.View>
+        )}
+        {!hidden && !own && (
+          <View style={status === 'locked' && styles.right}>
+            <RoundButton label="report or block" onPress={more}><MoreIcon size={18} weight={3} /></RoundButton>
+          </View>
         )}
       </Header>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[column, { paddingBottom: insets.bottom + 32 }]}>
@@ -196,6 +210,7 @@ const styles = StyleSheet.create({
   kept: { alignItems: 'center', gap: 12, padding: 22 },
   keptText: { color: color.ink2, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   status: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: 'rgba(235,235,238,0.48)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#111215' },
+  right: { marginLeft: 'auto' },
   statusText: { color: '#dedee2', fontSize: 12, fontWeight: '500' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   story: { color: color.ink, fontSize: 16, lineHeight: 26 },

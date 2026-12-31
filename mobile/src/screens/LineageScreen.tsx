@@ -9,6 +9,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
 import { isGroupFounded } from '@haunt/domain'
+import type { LineageEntry } from '@haunt/domain'
 import { archway } from '../art/generated'
 import { GonePlace } from '../components/GonePlace'
 import { Header } from '../components/Header'
@@ -25,6 +26,7 @@ export default function LineageScreen({ route, navigation }: NativeStackScreenPr
   const haunt = snapshot?.haunts.find(({ id }) => id === route.params.id)
   if (!snapshot || !haunt || isHidden(haunt, snapshot.user.handle)) return <GonePlace onBack={navigation.popToTop} />
 
+  const person = ({ handle, role }: LineageEntry) => role !== 'anon' && handle !== snapshot.user.handle
   const together = (action: string) => isGroupFounded(haunt) && action === 'founded together'
   const founding = haunt.lineage.filter(({ action }) => together(action))
   const chain = haunt.lineage.filter(({ action }) => !together(action))
@@ -63,7 +65,14 @@ export default function LineageScreen({ route, navigation }: NativeStackScreenPr
                 {index < chain.length - 1 && <View style={styles.thread} />}
               </View>
               <View style={[styles.fill, styles.words]}>
-                <Text style={styles.did}><Text style={[styles.handle, styles.who]}>{entry.handle}</Text> {entry.action}</Text>
+                <Text style={styles.did}>
+                  <Text
+                    style={[styles.handle, styles.who]}
+                    // Their note may be the problem, so there has to be a way from here to them.
+                    accessibilityRole={person(entry) ? 'link' : undefined}
+                    onPress={person(entry) ? () => navigation.navigate('Friend', { handle: entry.handle }) : undefined}
+                  >{entry.handle}</Text> {entry.action}
+                </Text>
                 <Text style={styles.small}>{entry.time}</Text>
                 {!!entry.note && <Panel style={styles.noteCard}><Text style={styles.note}>“{entry.note}”</Text></Panel>}
               </View>

@@ -46,3 +46,6 @@ export const KeyIcon = icon(['M2.59 17.41A2 2 0 0 0 2 18.83V21a1 1 0 0 0 1 1h3a1
 export const SignOutIcon = icon(['M16 17l5-5-5-5', 'M21 12H9', 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'])
 export const ShareIcon = icon(['M12 2v13', 'M16 6l-4-4-4 4', 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8'])
 export const DownIcon = icon(['M6 9l6 6 6-6'])
+export const MoreIcon = icon(['M5 12h.01', 'M12 12h.01', 'M19 12h.01'])
+export const BlockIcon = icon(['M4.9 4.9l14.2 14.2'], [12, 12, 10])
+export const TrashIcon = icon(['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'])

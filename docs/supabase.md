@@ -303,6 +303,23 @@ The same script supports `cleanup` (dry-run by default), `cleanup --apply`,
 media uploads through the private `app_controls` row. To stop new account rows,
 disable email sign-ups in Authentication settings.
 
+## Blocking, reporting and deleting
+
+`0017_blocks_reports_deletion.sql` adds all three. The app only calls functions;
+nobody can read the `blocks` or `reports` tables.
+
+- **A block works both ways** and nobody is told. It ends the friendship, hides each
+  person's places, names and notes from the other, and refuses new requests. A
+  blocked person gets the same answer as for a handle that doesn't exist.
+- **A report** hides the place from the reporter only. Read the open ones with
+  `supabase/maintenance/reports-check.sql`, daily once the app is public.
+- **`delete_account(true)`** removes the account and everything belonging to it. The
+  app deletes the photos first, since SQL can't. `delete_account(false)` only checks
+  that deletion is available.
+
+`0017` and `0018` were checked on a throwaway Postgres with stand-ins for auth,
+storage and `pg_net`, not yet on a real Supabase project.
+
 ## What is missing
 
 **Geofencing.** `visits.near_at` is what the missed-visit prompt reads, and
@@ -313,7 +330,8 @@ which is a native concern; the PRD's React Native target is where that lands.
 scheduled job — `pg_cron` calling a function that walks quiet haunts and returns
 clarity to them.
 
-**Notification delivery.** Rows are written; nothing pushes them.
+**Notification delivery.** `0018_push.sql` sends them to phones that saved a push
+token. None can until push is set up; see `mobile/README.md`.
 
 **Residues and sigils.** Modelled in the schema and in the domain, with the UI
 built and sitting in `src/components/unwired/`. Neither has a write path yet.

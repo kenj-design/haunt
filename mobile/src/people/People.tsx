@@ -5,7 +5,7 @@
  * you don't know what someone is called, you can't find them.
  */
 import { useRef, useState } from 'react'
-import { Share, StyleSheet, Text, View } from 'react-native'
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import type { AppSnapshot } from '@haunt/data/dataSource'
 import { bench } from '../art/generated'
@@ -70,8 +70,10 @@ export function People({ snapshot, onFriend }: { snapshot: AppSnapshot; onFriend
           <Text style={styles.title} accessibilityRole="header">Wants to know your places</Text>
           {incoming.map((request) => (
             <Panel key={request.handle} style={styles.request}>
-              <Avatar handle={request.handle} />
-              <Text style={[styles.handle, styles.fill]} numberOfLines={1}>{request.handle}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${request.handle}, report or block`} onPress={() => onFriend(request.handle)} style={({ pressed }) => [styles.asker, pressed && styles.pressed]}>
+                <Avatar handle={request.handle} />
+                <Text style={[styles.handle, styles.fill]} numberOfLines={1}>{request.handle}</Text>
+              </Pressable>
               <RoundButton label={`accept ${request.handle}`} onPress={() => void run(() => answerRequest(request.handle, true), setAnswering)}>
                 <CheckIcon size={18} tint={color.ink} weight={2} />
               </RoundButton>
@@ -140,6 +142,8 @@ const styles = StyleSheet.create({
   count: { color: color.ink3 },
   mono: { fontFamily: mono },
   request: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  asker: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pressed: { opacity: 0.7 },
   handle: { color: color.ink, fontFamily: mono, fontSize: 14 },
   handleless: { color: color.ink, fontSize: 14, fontWeight: '500' },
   ask: { flexDirection: 'row', alignItems: 'center', gap: 10 },
