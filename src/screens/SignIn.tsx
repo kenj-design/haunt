@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { PrimaryButton } from '../components/ui'
 import Stamp from '../components/Stamp'
 import { BACK, usePhoneBack } from '../lib/phoneBack'
+import { pendingInvite } from '../lib/pendingInvite'
 import { isValidUsername } from '../lib/username'
 
 type Mode = 'sign-in' | 'sign-up'
@@ -19,6 +20,7 @@ export default function SignIn({
   onBack?: () => void
 }) {
   const [mode, setMode] = useState<Mode>('sign-in')
+  const [waiting] = useState(() => pendingInvite() !== null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -113,6 +115,7 @@ export default function SignIn({
             ? 'A username and a password, and nothing else. Keep the password somewhere safe — with no email address on the account, nobody can send you a new one.'
             : 'Your username and password. No email address, no phone number.'}
         </p>
+        {waiting && <p className="mt-3 text-[14px] leading-[1.5] text-white/80">The place you were sent is waiting. It opens once you’re in.</p>}
 
         <div className="mt-6 flex flex-col gap-2.5">
           <label className="onboarding-field flex items-center rounded-[20px] px-4 py-3.5">

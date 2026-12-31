@@ -16,9 +16,12 @@ import PassHaunt from './screens/PassHaunt'
 import Profile from './screens/Profile'
 import Notifications from './screens/Notifications'
 import PhoneFrame from './components/PhoneFrame'
+import InvitePage from './screens/InvitePage'
 import SignIn from './screens/SignIn'
 import AccountCredentials from './screens/AccountCredentials'
 import WaitingChanges from './components/WaitingChanges'
+import { readInviteCode } from './lib/hauntInvite'
+import { keepInvite } from './lib/pendingInvite'
 
 /*
  * Two screens are split out of the main bundle because of what they drag in,
@@ -317,6 +320,21 @@ function Shell() {
 }
 
 export default function App() {
+  // `/h/<code>` is a place somebody sent, and the only address besides the root.
+  const [invite, setInvite] = useState(() => readInviteCode(window.location.pathname))
+  if (invite) {
+    return (
+      <InvitePage
+        key={invite}
+        code={invite}
+        onContinue={(keep) => {
+          if (keep) keepInvite(invite)
+          window.history.replaceState(null, '', '/')
+          setInvite(null)
+        }}
+      />
+    )
+  }
   return (
     <AppProvider>
       <Shell />

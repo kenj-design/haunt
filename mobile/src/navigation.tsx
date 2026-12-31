@@ -4,6 +4,7 @@ import { DarkTheme, NavigationContainer, useNavigationContainerRef } from '@reac
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useAlerts } from './alerts/useAlerts'
+import { useInvites } from './invites/useInvites'
 import AlertsScreen from './screens/AlertsScreen'
 import BlockedScreen from './screens/BlockedScreen'
 import DeleteAccountScreen from './screens/DeleteAccountScreen'
@@ -55,6 +56,7 @@ export function Navigator({ leaveFirst }: { leaveFirst: boolean }) {
   const container = useNavigationContainerRef<Screens>()
   const [ready, setReady] = useState(false)
   useAlerts(container, ready)
+  useInvites(container, ready)
   return (
     <NavigationContainer ref={container} onReady={() => setReady(true)} theme={theme} initialState={leaveFirst ? { index: 1, routes: [{ name: 'Map' }, { name: 'Leave' }] } : undefined}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>

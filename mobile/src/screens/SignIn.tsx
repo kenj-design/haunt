@@ -4,6 +4,7 @@ import { lamp, nameplate } from '../art/generated'
 import FormScreen from '../components/FormScreen'
 import { Button, Field, FormNote } from '../components/ui'
 import type { FieldRef } from '../components/ui'
+import { InviteCard, PasteInvite } from '../invites/InviteCard'
 import { useApp } from '../state/AppState'
 
 const cleanName = (text: string) => text.replace(/[^a-zA-Z0-9._]/g, '').slice(0, 30)
@@ -72,6 +73,7 @@ export default function SignIn() {
           : signedOutNote ?? 'Your username and password. No email address, no phone number.'
       }
     >
+      <InviteCard />
       <Field
         prefix="@"
         accessibilityLabel="username"
@@ -118,6 +120,7 @@ export default function SignIn() {
       <Button quiet disabled={busy} onPress={switchMode}>
         {creating ? 'already have an account? sign in' : 'new here? create an account'}
       </Button>
+      <PasteInvite />
     </FormScreen>
   )
 }

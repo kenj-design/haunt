@@ -33,6 +33,12 @@ export const config = {
     url: import.meta.env.VITE_SUPABASE_URL ?? '',
     anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? '',
   },
+
+  /** The app's store pages. Until one is set, invites don't offer that download. */
+  stores: {
+    ios: import.meta.env.VITE_APP_STORE_URL ?? '',
+    android: import.meta.env.VITE_PLAY_STORE_URL ?? '',
+  },
 } as const
 
 /** True when the Supabase project details are actually present. */

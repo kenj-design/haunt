@@ -16,6 +16,8 @@ import type { AppSnapshot, HauntDataSource } from '../data'
 import { newHauntFromDraft } from '../domain'
 import type { Haunt, HauntDraft } from '../domain'
 import { requestUserLocation } from '../lib/geo'
+import { dropInvite, isFinal, pendingInvite } from '../lib/pendingInvite'
+import { config } from '../config'
 import type { UserLocation } from '../lib/geo'
 import { AppContext } from './appState'
 import { SPLASH_HOLD_MS, splashAnimates } from '../splash/timing'
@@ -795,6 +797,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (invited.toLowerCase() === snapshot.user.handle.toLowerCase()) return
     void sendFriendRequest(invited)
   }, [invited, status, snapshot?.onboarded, snapshot?.user.handle, sendFriendRequest])
+
+  /**
+   * Opens a place somebody sent, under the same conditions. The invite is only
+   * let go of once the server has answered, so a lost connection costs nothing.
+   */
+  const openingInvite = useRef(false)
+  useEffect(() => {
+    if (config.dataSource !== 'supabase' || openingInvite.current) return
+    if (status !== 'ready' || offline || previewOnboarding || !snapshot?.onboarded) return
+    const code = pendingInvite()
+    if (!code) return
+    openingInvite.current = true
+    void (async () => {
+      let hauntId = ''
+      const landed = await mutate(
+        async () => {
+          try {
+            const { createSupabaseInvites } = await import('../data/supabase/supabaseInvites')
+            hauntId = await createSupabaseInvites().accept(code)
+          } catch (cause) {
+            if (isFinal(toDataError(cause, '').code)) dropInvite()
+            throw cause
+          }
+          return source().loadSnapshot()
+        },
+        (fresh) => fresh,
+        "couldn't open that invite",
+      )
+      openingInvite.current = false
+      if (!landed) return
+      dropInvite()
+      navigate({ name: 'haunt', hauntId })
+    })()
+  }, [status, offline, previewOnboarding, snapshot?.onboarded, mutate, source, navigate])
 
   // --- prompts --------------------------------------------------------------
 

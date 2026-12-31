@@ -15,6 +15,9 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string
   /** The anon/publishable key. Safe to ship only because row-level security is on. */
   readonly VITE_SUPABASE_ANON_KEY?: string
+  /** Store pages for the phone app, once it is in them. */
+  readonly VITE_APP_STORE_URL?: string
+  readonly VITE_PLAY_STORE_URL?: string
 }
 
 interface ImportMeta {

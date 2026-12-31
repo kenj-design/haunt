@@ -18,6 +18,8 @@ import { sortWaiting } from '@haunt/data/outbox'
 import type { WaitingChange } from '@haunt/data/outbox'
 import { createSupabaseAuthGateway } from '@haunt/data/supabase/supabaseAuthGateway'
 import { clearCachedPosition, createSupabaseDataSource } from '@haunt/data/supabase/supabaseDataSource'
+import { createSupabaseInvites } from '@haunt/data/supabase/supabaseInvites'
+import type { Invite, Invites } from '@haunt/data/supabase/supabaseInvites'
 import { createSupabaseSafety } from '@haunt/data/supabase/supabaseSafety'
 import type { ReportReason, ReportSubject, Safety } from '@haunt/data/supabase/supabaseSafety'
 import { newHauntFromDraft } from '@haunt/domain'
@@ -95,6 +97,12 @@ interface AppValue {
   blockedPeople: () => Promise<string[]>
   /** Tells whoever runs Haunt. A reported place also leaves this person's map. */
   report: (subject: ReportSubject, reason: ReportReason, details: string) => Promise<void>
+  /** Makes a link that hands one place to one person, and resolves with its code. */
+  makeInvite: (hauntId: string, note: string) => Promise<string>
+  /** Works signed out. It throws when there is no answer. */
+  readInvite: (code: string) => Promise<Invite>
+  /** Resolves with the place, once it is on the map. Null when the connection was lost: ask again. */
+  acceptInvite: (code: string) => Promise<string | null>
   /** Deletes the account for good, once the password shows whose phone this is. */
   deleteAccount: (password: string) => Promise<void>
   savePushToken: (token: string) => Promise<void>
@@ -127,7 +135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<Connection>('fine')
   const [location, setLocation] = useState<UserLocation | null>(null)
 
-  const backend = useRef<{ auth: AuthGateway; data: HauntDataSource; safety: Safety } | null>(null)
+  const backend = useRef<{ auth: AuthGateway; data: HauntDataSource; safety: Safety; invites: Invites } | null>(null)
   /** Goes up on every sign-in and sign-out, so a late answer for the last account is dropped. */
   const visit = useRef(0)
   /** Goes up around every change, so a refresh begun before one can't undo it. */
@@ -151,7 +159,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const underway = useRef(new Map<string, ReturnType<typeof sendOnce>>())
 
   const connect = useCallback(() => {
-    backend.current ??= { auth: createSupabaseAuthGateway(), data: createSupabaseDataSource(), safety: createSupabaseSafety() }
+    backend.current ??= { auth: createSupabaseAuthGateway(), data: createSupabaseDataSource(), safety: createSupabaseSafety(), invites: createSupabaseInvites() }
     return backend.current
   }, [])
 
@@ -473,6 +481,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       edits.current += 1
     }
   }, [connect])
+  const readInvite = useCallback((code: string) => connect().invites.read(code), [connect])
+  const acceptInvite = useCallback(async (code: string) => {
+    edits.current += 1
+    let id: string
+    try {
+      id = await connect().invites.accept(code)
+    } catch (cause) {
+      const failure = toDataError(cause, 'couldn’t open that invite')
+      if (failure.code !== 'network') throw failure
+      setConnection('offline')
+      return null
+    } finally {
+      edits.current += 1
+    }
+    // Accepting twice is harmless, so without the place to show it starts over.
+    return (await refresh()) ? id : null
+  }, [connect, refresh])
   /** The server may not check a password by itself, so signing in with it is what proves whose phone this is. */
   const prove = useCallback(async (password: string) => {
     if (!username) return
@@ -557,6 +582,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         (safety) => safety.report(subject, reason, details),
         ({ haunts }) => ('hauntId' in subject ? { haunts: haunts.filter(({ id }) => id !== subject.hauntId) } : {}),
       ),
+      makeInvite: (hauntId, note) => {
+        if (waitingNow.current.some(({ change }) => change.kind === 'drop' && change.hauntId === hauntId)) {
+          return Promise.reject(new Error('this place is still only on your phone. try again once it’s been sent'))
+        }
+        return connect().invites.make(hauntId, note).catch((cause) => {
+          throw spoken(toDataError(cause, 'couldn’t make that invite'))
+        })
+      },
+      readInvite,
+      acceptInvite,
       deleteAccount: async (password) => {
         const who = session?.userId
         if (!who) throw new Error('you are signed out')
@@ -572,7 +607,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       forgetPushToken: (token) => connect().safety.forgetPushToken(token),
       refresh,
     }),
-    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting, now, prove, session],
+    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting, now, prove, session, readInvite, acceptInvite],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

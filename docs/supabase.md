@@ -317,12 +317,23 @@ nobody can read the `blocks` or `reports` tables.
   app deletes the photos first, since SQL can't. `delete_account(false)` only checks
   that deletion is available.
 
-Both were applied to the live project on 2026-12-31. The functions, permissions and
-feed were checked there. Blocking, reporting and deleting have only been exercised on
-a throwaway Postgres, not on the live project.
+0017 and 0018 were applied to the live project on 2026-12-31, and every step from
+welcome to deletion was run there in a transaction that undid itself.
 
 On the live project PostGIS is in `public`, not `extensions`. Leave PostGIS names
 bare in new migrations and set the search path to `extensions, public, pg_temp`.
+
+## Invites to one place
+
+`0019_haunt_invites.sql` lets someone hand a place to a person who isn't on Haunt.
+**Not applied to the live project yet.** Until it is, the apps say it isn't ready.
+
+- **`make_invite`** follows the rules of a pass, and returns a code for the link. Only
+  a fingerprint of the code is kept. An invite works once, for 30 days, twenty a day.
+- **`read_invite`** is the one function besides sign-in that works signed out. It
+  gives the sender, the place's name and the note. Never add the zone to it.
+- **`accept_invite`** makes the pass and asks the sender to be friends. It doesn't
+  make them friends: a forwarded link must not open somebody's whole circle.
 
 ## What is missing
 

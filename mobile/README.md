@@ -73,8 +73,25 @@ style are imported from there, not copied, so **a change in `src/domain`,
 - Every change goes through `send()` in `src/state/AppState.tsx`. Two quick taps
   are sent once, and after a failure the next try first checks whether the change
   already landed, so a friend is never told twice.
-- Invites link to the web app, since the phone app isn't in the stores. Set
-  `EXPO_PUBLIC_WEB_URL` to point them somewhere else.
+- Friend and place invites link to the web app. Set `EXPO_PUBLIC_WEB_URL` to point
+  them somewhere else.
+
+## Invites to one place
+
+Needs `supabase/migrations/0019_haunt_invites.sql`. The link opens a page on the web
+app, `../src/screens/InvitePage.tsx`, which offers the app, the store or the browser.
+
+- `src/invites/incoming.ts` keeps the invite on the phone through sign-up and the
+  welcome. `src/invites/useInvites.ts` then asks before opening it, because any page
+  can open a link in the app.
+- **Through an install:** on Android the Play Store hands it over. Apple has no way
+  to, so on an iPhone the person taps the link again, or pastes it on the sign-in
+  page. The Android half only works with an app installed from the Play Store.
+- Once the app is in the stores, set `VITE_APP_STORE_URL` and `VITE_PLAY_STORE_URL`
+  on the web app. Until then the page doesn't offer a download.
+- For links to open the app without the page in between, add `associatedDomains`
+  (iPhone) and `intentFilters` (Android) to `app.json`, and serve Apple's and
+  Google's association files. That needs the Apple team id and the Play signing key.
 
 ## The welcome
 
@@ -131,5 +148,5 @@ offer it. It needs a paid Apple developer account:
 
 ## Before the stores
 
-A privacy policy, terms that rule out abusive content, a support contact, and for
-Google Play a web page where someone can ask for their account to be deleted.
+Drafts of the listing, privacy policy, terms, support and deletion pages are in
+`../docs/store-pages.md`. They need your details, a check, and a public address.
