@@ -10,6 +10,7 @@ const ART = {
   wordmark: 'brand/wordmark',
   lamp: 'drawn/lamp-lit',
   nameplate: 'drawn/nameplate',
+  archway: 'drawn/archway',
 }
 
 const source = new URL('../../src/art/', import.meta.url)
@@ -23,9 +24,18 @@ for (const [name, file] of Object.entries(ART)) {
   lines.push(`export const ${name} = ${JSON.stringify(svg)}`)
 }
 
-// The pencil hatching behind a chosen tab lives in the stylesheet.
+// The hand-drawn outlines and pencil hatching live in the stylesheet.
+const CSS_ART = {
+  scribble: '--ink-scribble:',
+  buttonLine: '.ink-action::before',
+  cardLine: '.ink-surface .premium-card::before',
+  pillLine: '.vibe-orb::before {\n  content: \'\'; display: block;',
+}
 const css = await readFile(new URL('../../src/index.css', import.meta.url), 'utf8')
-const scribble = css.match(/--ink-scribble: url\("data:image\/svg\+xml,([^"]+)"\)/)
-if (!scribble) throw new Error('--ink-scribble is no longer in src/index.css')
-lines.push(`export const scribble = ${JSON.stringify(decodeURIComponent(scribble[1]))}`)
+for (const [name, near] of Object.entries(CSS_ART)) {
+  const at = css.indexOf(near)
+  const found = at >= 0 && css.slice(at).match(/url\("data:image\/svg\+xml,([^"]+)"\)/)
+  if (!found) throw new Error(`${near} is no longer drawn in src/index.css`)
+  lines.push(`export const ${name} = ${JSON.stringify(decodeURIComponent(found[1]))}`)
+}
 await writeFile(new URL('../src/art/generated.ts', import.meta.url), lines.join('\n') + '\n')

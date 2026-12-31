@@ -49,7 +49,15 @@ style are imported from there, not copied, so **a change in `src/domain`,
 - A place with no photo shows its own fog or sign. The web app uses Esri satellite
   tiles there, which aren't cleared for a released app.
 
+## Opening a haunt
+
+- The server decides whether someone has arrived, and sends the note only then.
+  Nothing on the phone can show it early.
+- The fog over a note is the map's own shader. `u_clear` lifts it.
+- Arriving needs precise location and a connection. The web app can hold an
+  arrival until it is back online; this one asks people to try again.
+
 ## Not here yet
 
-Opening a haunt, arriving, leaving one, photos, friends, the full welcome, and
-offline use. The web app still does all of these.
+Leaving a haunt, adding a story, passing one on, friends, the profile and its
+keepsakes, the full welcome, and offline use. The web app still does all of these.

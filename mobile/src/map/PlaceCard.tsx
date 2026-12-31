@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import type { Haunt } from '@haunt/domain'
 import { CloseIcon } from '../components/icons'
 import { RoundButton } from '../components/ui'
-import { color } from '../theme'
+import { color, floatMargin } from '../theme'
 import { Artwork } from './HauntArt'
 import { isHidden } from './places'
 
@@ -32,6 +32,7 @@ export function PlaceCard({
   onClose,
   onClosed,
   onPick,
+  onOpen,
 }: {
   /** One shows itself; several ask which was meant. */
   haunts: Haunt[]
@@ -42,6 +43,7 @@ export function PlaceCard({
   onClose: () => void
   onClosed: () => void
   onPick: (haunt: Haunt) => void
+  onOpen: (haunt: Haunt) => void
 }) {
   const screen = useWindowDimensions()
   const still = useReducedMotion()
@@ -71,7 +73,7 @@ export function PlaceCard({
 
   const [first] = haunts
   const { hidden, name, detail } = describe(first, viewer)
-  const inner = screen.width - 24 - 28 - 2
+  const inner = screen.width - floatMargin(screen.width) * 2 - 28 - 2
   return (
     <Animated.View
       style={[styles.card, style]}
@@ -89,7 +91,15 @@ export function PlaceCard({
         <RoundButton label="close" onPress={onClose}><CloseIcon /></RoundButton>
       </View>
       {haunts.length === 1 ? (
-        <Artwork haunt={first} hidden={hidden} width={inner} height={104} clock={clock} style={styles.banner} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`open ${hidden ? 'sealed haunt' : name}`}
+          onPress={() => onOpen(first)}
+          style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
+        >
+          <Artwork haunt={first} hidden={hidden} width={inner} height={104} clock={clock} style={styles.picture} />
+          <Text style={styles.hint}>tap to open</Text>
+        </Pressable>
       ) : (
         <ScrollView style={styles.choices}>
           {haunts.map((haunt) => (
@@ -139,7 +149,10 @@ const styles = StyleSheet.create({
   eyebrow: { color: 'rgba(255,255,255,0.55)', fontSize: 12 },
   name: { marginTop: 3, color: 'rgba(255,255,255,0.95)', fontSize: 21, fontWeight: '600', letterSpacing: -0.6 },
   detail: { marginTop: 4, color: 'rgba(255,255,255,0.58)', fontSize: 13 },
-  banner: { marginTop: 14, borderRadius: 18 },
+  banner: { marginTop: 14 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  picture: { borderRadius: 18 },
+  hint: { position: 'absolute', right: 14, bottom: 11, color: 'rgba(255,255,255,0.85)', fontSize: 12, textShadowColor: '#000', textShadowRadius: 6 },
   choices: { maxHeight: 260, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 10 },
   rowPressed: { backgroundColor: 'rgba(255,255,255,0.06)' },

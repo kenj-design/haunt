@@ -1,9 +1,10 @@
 /** A drawing, a headline and a form, laid out to survive the keyboard. */
-import type { ReactNode } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { useEffect, useRef } from 'react'
+import type { ComponentRef, ReactNode } from 'react'
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
-import { color } from '../theme'
+import { color, column } from '../theme'
 
 export default function FormScreen({
   art,
@@ -18,14 +19,22 @@ export default function FormScreen({
 }) {
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
+  // With the keyboard up, the button matters more than the drawing.
+  const page = useRef<ComponentRef<typeof ScrollView>>(null)
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => page.current?.scrollToEnd({ animated: true }))
+    return () => shown.remove()
+  }, [])
   const artHeight = Math.max(88, Math.min(180, height * 0.36 - 128))
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
+        ref={page}
         keyboardShouldPersistTaps="handled"
         alwaysBounceVertical={false}
         contentContainerStyle={[
+          column,
           styles.content,
           { paddingTop: Math.max(28, insets.top), paddingBottom: Math.max(24, insets.bottom) },
         ]}

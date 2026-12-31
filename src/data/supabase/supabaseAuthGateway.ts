@@ -48,7 +48,13 @@ function validateCredentials(username: string, password: string): string {
   return normalized
 }
 
-function authFailure(error: { message: string }, fallback: string): DataError {
+function authFailure(error: { message: string; name?: string; status?: number }, fallback: string): DataError {
+  if (error.name === 'AuthRetryableFetchError' || !navigator.onLine) {
+    return new DataError('network', "couldn't connect. check your connection and try again", { cause: error })
+  }
+  if (error.status === 429) {
+    return new DataError('conflict', 'too many tries. wait a minute, then try again', { cause: error })
+  }
   if (/already|registered|exists|duplicate/i.test(error.message)) {
     return new DataError('conflict', 'that username is already taken', { cause: error })
   }
@@ -90,9 +96,7 @@ export function createSupabaseAuthGateway(): AuthGateway {
       const normalized = validateCredentials(username, password)
       const email = await usernameEmail(normalized)
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error || !data.user) {
-        throw new DataError('not-found', "that username and password don't match", { cause: error })
-      }
+      if (error) throw authFailure(error, "that username and password don't match")
       return toSession(data.user)
     },
 

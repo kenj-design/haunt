@@ -2,7 +2,8 @@
  * The shroud's shader, in Skia's language.
  *
  * A straight port of `FRAGMENT_SHADER` in `../src/components/HauntShader.tsx`,
- * so a place fogs over the same way on both. Change them together.
+ * so a place fogs over the same way on both. Change them together. `u_clear` is
+ * the phone's own: 0 is fog as usual, 1 is fog that has lifted.
  */
 export const FOG_SKSL = `
 uniform float2 u_resolution;
@@ -11,6 +12,7 @@ uniform float u_seed;
 uniform float u_temperament;
 uniform float2 u_shape[8];
 uniform float u_shape_count;
+uniform float u_clear;
 
 float hash(float2 point) {
   point = fract(point * float2(123.34, 456.21));
@@ -170,6 +172,8 @@ half4 main(float2 at) {
   // Nothing may reach the edge of its box, or the fog ends in a straight line.
   float2 edge = abs(2.0 * at / u_resolution - 1.0);
   alpha *= 1.0 - smoothstep(0.72, 1.0, max(edge.x, edge.y));
+  // Lifts thin places first, from the middle out.
+  alpha *= smoothstep(0.0, 0.3, cloud + radius * 0.6 + 0.3 - u_clear * 1.95);
   return half4(half3(smoke * alpha), half(alpha));
 }
 `

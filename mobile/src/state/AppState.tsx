@@ -8,6 +8,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { AppState as NativeAppState } from 'react-native'
 import * as Location from 'expo-location'
+import { alreadyLanded, sendChange } from '@haunt/data/changes'
+import type { Change } from '@haunt/data/changes'
 import type { AuthGateway } from '@haunt/data/auth'
 import { toDataError } from '@haunt/data/dataSource'
 import type { AppSnapshot, HauntDataSource } from '@haunt/data/dataSource'
@@ -32,6 +34,10 @@ interface AppValue {
   signOut: () => Promise<void>
   /** Resolves false when there was no position to be had. */
   locate: () => Promise<boolean>
+  /** Checks where the phone is, and unseals the note if it's close enough. Throws with why not. */
+  arrive: (hauntId: string) => Promise<void>
+  logVisit: (hauntId: string) => Promise<void>
+  dismissMissedVisit: (hauntId: string) => Promise<void>
 }
 
 const Context = createContext<AppValue | null>(null)
@@ -54,6 +60,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const backend = useRef<{ auth: AuthGateway; data: HauntDataSource } | null>(null)
   /** Goes up on every sign-in and sign-out, so a late answer for the last account is dropped. */
   const visit = useRef(0)
+  /** Goes up around every change, so a refresh begun before one can't undo it. */
+  const edits = useRef(0)
 
   const connect = useCallback(() => {
     backend.current ??= { auth: createSupabaseAuthGateway(), data: createSupabaseDataSource() }
@@ -107,13 +115,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const locate = useCallback(async () => {
     const current = visit.current
+    const before = edits.current
     // A refusal is remembered for a minute, and settings may have changed since.
     clearCachedPosition()
     const result = await connect().data.requestLocation()
     if (current !== visit.current) return false
-    setSnapshot(result.snapshot)
+    if (before === edits.current) setSnapshot(result.snapshot)
     if (result.location) setLocation(result.location)
     return result.location !== null
+  }, [connect])
+
+  /** Sends one change and folds in what the server says happened. */
+  const send = useCallback(async (change: Change) => {
+    const current = visit.current
+    const { data } = connect()
+    edits.current += 1
+    try {
+      const { patch } = await sendChange(data, change)
+      if (current === visit.current) setSnapshot((now) => now && { ...now, ...patch(now) })
+    } catch (cause) {
+      const failure = toDataError(cause, "that didn't go through")
+      // A place meant for one person is gone the moment their visit is saved, so
+      // reading it back fails even though the visit counted.
+      if (change.kind === 'visit' && failure.code === 'not-found') {
+        const fresh = await data.loadSnapshot()
+        if (alreadyLanded(change, fresh)) {
+          if (current === visit.current) setSnapshot(fresh)
+          return
+        }
+      }
+      throw failure.code === 'network' ? new Error('no connection. try again in a moment') : failure
+    } finally {
+      edits.current += 1
+    }
   }, [connect])
 
   // Coming back to the app is when friends' new places should have appeared.
@@ -122,6 +156,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (status !== 'ready') return
     const refresh = async () => {
       const current = visit.current
+      const before = edits.current
       try {
         const permission = await Location.getForegroundPermissionsAsync()
         if (permission.granted) {
@@ -129,9 +164,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return
         }
         const fresh = await connect().data.loadSnapshot()
-        if (current === visit.current) setSnapshot(fresh)
-      } catch {
-        // What is already on the map is better than an error over it.
+        if (current === visit.current && before === edits.current) setSnapshot(fresh)
+      } catch (cause) {
+        // What is already on the map is better than an error over it, unless the
+        // session has ended: then nothing here would work again until signing in.
+        const { code } = toDataError(cause, '')
+        if (code === 'signed-out' && current === visit.current) await leave()
       }
     }
     void Location.getForegroundPermissionsAsync().then((permission) => {
@@ -141,7 +179,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (state === 'active') void refresh()
     })
     return () => listener.remove()
-  }, [status, connect, locate])
+  }, [status, connect, leave, locate])
 
   const value = useMemo<AppValue>(
     () => ({
@@ -166,8 +204,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setStatus(statusFor(claimed))
       },
       signOut: leave,
+      arrive: async (hauntId) => {
+        const fix = await connect().data.readArrivalFix()
+        await send({ kind: 'arrive', hauntId, fix })
+      },
+      logVisit: (hauntId) => send({ kind: 'visit', hauntId }),
+      dismissMissedVisit: (hauntId) => send({ kind: 'dismiss', hauntId }),
     }),
-    [status, bootError, snapshot, username, location, locate, load, connect, leave],
+    [status, bootError, snapshot, username, location, locate, load, connect, leave, send],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

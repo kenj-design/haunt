@@ -29,7 +29,7 @@ const DENSITY = 1.5
 export type Size = Pick<Box, 'width' | 'height'>
 
 /** The parts of the shader's input that never change for a haunt. */
-function useShroud(haunt: Haunt) {
+export function useShroud(haunt: Haunt) {
   return useMemo(() => {
     const path = haunt.shroudPath && haunt.shroudPath.length > 1 ? haunt.shroudPath : []
     const count = Math.min(SHAPE_POINTS, path.length)
@@ -42,6 +42,7 @@ function useShroud(haunt: Haunt) {
       u_temperament: haunt.shroudTemperament,
       u_shape: shape,
       u_shape_count: count,
+      u_clear: 0,
     }
   }, [haunt.id, haunt.shroudPath, haunt.shroudSeed, haunt.shroudTemperament])
 }
@@ -81,7 +82,7 @@ export function Fog({ haunt, size, clock }: { haunt: Haunt; size: SharedValue<Si
 }
 
 /** The mark a place earns once you have been: what its finder drew, in a loose ring. */
-export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38 }: { path?: NormalizedPoint[]; size?: number }) {
+export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1 }: { path?: NormalizedPoint[]; size?: number; weight?: number }) {
   const line = path
     .map(({ x, y, move }, index) => `${index === 0 || move ? 'M' : 'L'} ${x * 40} ${y * 40}`)
     .join(' ')
@@ -90,9 +91,9 @@ export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38 }: { path?: Norma
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* A dark edge, so the drawing reads over a pale road. */}
-      <Path d={line} stroke="#000" strokeOpacity={0.6} strokeWidth={3.5} />
-      <Path d={ring} stroke="#f1f0eb" strokeWidth={0.8} opacity={0.65} />
-      <Path d={line} stroke="#f1f0eb" strokeWidth={1.5} />
+      <Path d={line} stroke="#000" strokeOpacity={0.6} strokeWidth={3.5 * weight} />
+      <Path d={ring} stroke="#f1f0eb" strokeWidth={0.8 * weight} opacity={0.65} />
+      <Path d={line} stroke="#f1f0eb" strokeWidth={1.5 * weight} />
     </Svg>
   )
 }
@@ -108,6 +109,39 @@ export function ArrivedRing({ size }: { size: SharedValue<Size> }) {
         <Circle cx={30} cy={30} r={29.4} fill="none" stroke="rgba(210,226,238,0.5)" strokeWidth={1} strokeDasharray="4 3" />
       </Svg>
     </Animated.View>
+  )
+}
+
+/** A square of fog for cards, whatever their size: drawn small, then stretched. */
+export function FogSheet({
+  haunt,
+  size,
+  clock,
+  clear,
+}: {
+  haunt: Haunt
+  size: number
+  clock?: SharedValue<number>
+  /** 0 to 1: how far it has lifted. */
+  clear?: SharedValue<number>
+}) {
+  const shroud = useShroud(haunt)
+  const drawn = Math.min(size, SHEET)
+  const uniforms = useDerivedValue(() => ({
+    ...shroud,
+    u_resolution: [drawn, drawn],
+    u_time: clock ? clock.value : 11,
+    u_clear: clear ? clear.value : 0,
+  }))
+  if (!fog) return null
+  return (
+    <View style={{ width: drawn, height: drawn, transform: [{ scale: size / drawn }] }} pointerEvents="none">
+      <Canvas style={styles.fill}>
+        <Rect x={0} y={0} width={drawn} height={drawn}>
+          <Shader source={fog} uniforms={uniforms} />
+        </Rect>
+      </Canvas>
+    </View>
   )
 }
 
@@ -133,10 +167,8 @@ export function Artwork({
   clock?: SharedValue<number>
   style?: StyleProp<ViewStyle>
 }) {
-  const shroud = useShroud(haunt)
   const [broken, setBroken] = useState<string | null>(null)
   const photo = hidden ? undefined : haunt.photoUrls[0]
-  const uniforms = useDerivedValue(() => ({ ...shroud, u_resolution: [width, width], u_time: clock ? clock.value : 11 }))
   return (
     <View style={[styles.artwork, { width, height }, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {photo && photo !== broken ? (
@@ -147,15 +179,7 @@ export function Artwork({
       ) : haunt.status === 'visited' && !hidden ? (
         <Sign path={haunt.sigilPath} size={Math.min(height * 0.72, 72)} />
       ) : (
-        fog && (
-          <Canvas style={StyleSheet.absoluteFill}>
-            <Group transform={[{ translateY: (height - width) / 2 }]}>
-              <Rect x={0} y={0} width={width} height={width}>
-                <Shader source={fog} uniforms={uniforms} />
-              </Rect>
-            </Group>
-          </Canvas>
-        )
+        <FogSheet haunt={haunt} size={width} clock={clock} />
       )}
     </View>
   )

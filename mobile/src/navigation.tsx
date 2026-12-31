@@ -1,0 +1,40 @@
+/** The screens past the map, on the phone's own navigation: swipe back included. */
+import { DarkTheme, NavigationContainer } from '@react-navigation/native'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import HauntScreen from './screens/HauntScreen'
+import LineageScreen from './screens/LineageScreen'
+import MapScreen from './screens/MapScreen'
+import PhotosScreen from './screens/PhotosScreen'
+import { useApp } from './state/AppState'
+import { color } from './theme'
+
+export type Screens = {
+  Map: undefined
+  /** `opening` when the note was unsealed on the way in, so the fog still lifts. */
+  Haunt: { id: string; opening?: boolean }
+  Lineage: { id: string }
+  Photos: { photos: string[]; index: number }
+}
+export type Navigation = NativeStackNavigationProp<Screens>
+
+const Stack = createNativeStackNavigator<Screens>()
+const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: color.page, card: color.page } }
+
+function Map() {
+  const { snapshot } = useApp()
+  return snapshot && <MapScreen snapshot={snapshot} />
+}
+
+export function Navigator() {
+  return (
+    <NavigationContainer theme={theme}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Map" component={Map} />
+        <Stack.Screen name="Haunt" component={HauntScreen} />
+        <Stack.Screen name="Lineage" component={LineageScreen} />
+        <Stack.Screen name="Photos" component={PhotosScreen} options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  )
+}

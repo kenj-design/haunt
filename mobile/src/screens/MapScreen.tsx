@@ -5,11 +5,12 @@
  * camera moves, and which places are too close together to tell apart.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, AppState, BackHandler, Linking, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Alert, BackHandler, Linking, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Camera, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native'
 import type { CameraRef, MapRef, StyleSpecification, ViewState } from '@maplibre/maplibre-react-native'
 import * as Haptics from 'expo-haptics'
-import Animated, { FadeOut, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated'
+import { useIsFocused, useNavigation } from '@react-navigation/native'
+import Animated, { FadeOut, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
 import type { AppSnapshot } from '@haunt/data/dataSource'
@@ -23,13 +24,17 @@ import { TabBar } from '../components/TabBar'
 import { LocateIcon } from '../components/icons'
 import { RoundButton } from '../components/ui'
 import { HauntMarker } from '../map/HauntMarker'
+import { MissedVisit } from '../map/MissedVisit'
 import { NearbySheet } from '../map/NearbySheet'
 import { PlaceCard } from '../map/PlaceCard'
-import { footprint } from '../map/camera'
+import { footprint, openingView } from '../map/camera'
 import type { Box, CameraView } from '../map/camera'
-import { gather, mappable, nearbyList, tapped, zoomThroughTilt } from '../map/places'
+import { gather, isHidden, mappable, nearbyList, tapped, zoomThroughTilt } from '../map/places'
+import { useFogClock } from '../map/useFogClock'
+import type { Navigation } from '../navigation'
 import { useApp } from '../state/AppState'
-import { color } from '../theme'
+import { blockedBySettings, offerSettings } from '../state/useArrival'
+import { color, floatMargin } from '../theme'
 
 // `lib/geo` counts zoom in 256 px tiles; MapLibre is one step coarser.
 const ZOOM = MAP_DEFAULT_ZOOM - 1
@@ -57,26 +62,6 @@ const showCredit = () =>
     { text: 'Done', style: 'cancel' },
   ])
 
-/** Seconds, shared by all the fog. Thirty frames is plenty for drift. */
-function useFogClock() {
-  const still = useReducedMotion()
-  const clock = useSharedValue(11)
-  const frame = useFrameCallback(({ timeSinceFirstFrame }) => {
-    const now = 11 + timeSinceFirstFrame / 1000
-    if (now - clock.value >= 0.032 || now < clock.value) clock.value = now
-  }, false)
-  useEffect(() => {
-    if (still) return
-    frame.setActive(true)
-    const watch = AppState.addEventListener('change', (state) => frame.setActive(state === 'active'))
-    return () => {
-      watch.remove()
-      frame.setActive(false)
-    }
-  }, [frame, still])
-  return clock
-}
-
 export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const { location, locate, signOut } = useApp()
   const insets = useSafeAreaInsets()
@@ -84,7 +69,9 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const viewer = snapshot.user.handle
   const map = useRef<MapRef>(null)
   const camera = useRef<CameraRef>(null)
-  const clock = useFogClock()
+  const focused = useIsFocused()
+  const navigation = useNavigation<Navigation>()
+  const clock = useFogClock(focused)
 
   const [card, setCard] = useState<{ ids: string[]; source: { x: number; y: number } | null; closing: boolean } | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -94,6 +81,8 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
 
   const haunts = useMemo(() => mappable(snapshot.haunts, viewer), [snapshot.haunts, viewer])
   const byId = useMemo(() => new globalThis.Map(haunts.map((haunt) => [haunt.id, haunt])), [haunts])
+  const near = byId.get(snapshot.missedVisitId ?? '')
+  const missed = near && !isHidden(near, viewer) ? near : null
   const lookup = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? [])
 
   // Open where the haunts are. The camera only reads this once.
@@ -162,14 +151,14 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const cardOpen = chosen.length > 0 && !card?.closing
 
   useEffect(() => {
-    if (!cardOpen && !sheetOpen) return
+    if (!focused || (!cardOpen && !sheetOpen)) return
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (sheetOpen) setSheetOpen(false)
       else closeCard()
       return true
     })
     return () => back.remove()
-  }, [cardOpen, closeCard, sheetOpen])
+  }, [cardOpen, closeCard, focused, sheetOpen])
 
   const pick = useCallback((haunt: Haunt) => {
     void Haptics.selectionAsync()
@@ -187,15 +176,13 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
       return setCard({ ids: group.map((haunt) => haunt.id), source: boxesNow.current[group[0].id] ?? null, closing: false })
     }
     const spots = group.map((haunt) => hauntLatLng(haunt.zone))
-    camera.current?.easeTo({
-      center: [
-        spots.reduce((sum, spot) => sum + spot[1], 0) / spots.length,
-        spots.reduce((sum, spot) => sum + spot[0], 0) / spots.length,
-      ],
-      zoom: Math.min(zoom + 2.25, MAX_ZOOM),
-      duration: 420,
-    })
+    camera.current?.easeTo({ ...openingView(view.current, spots, MAX_ZOOM), duration: 420 })
   }, [pick])
+
+  /** Straight into the place, leaving the map as it was to come back to. */
+  const enter = useCallback((haunt: Haunt) => {
+    navigation.navigate('Haunt', { id: haunt.id })
+  }, [navigation])
 
   const onMapPress = (point: [number, number]) => {
     if (sheetOpen) return setSheetOpen(false)
@@ -210,10 +197,9 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
     settled.current = false
     try {
       if (!(await locate())) {
-        Alert.alert('Haunt can’t see where you are', 'Allow location for Haunt in Settings to see how far your places are.', [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-        ])
+        const settings = await blockedBySettings()
+        if (settings) offerSettings(settings)
+        else Alert.alert('Couldn’t find you', 'Your phone didn’t get a position. Try again in a moment, or by a window.')
       }
     } catch (cause) {
       Alert.alert('Something went wrong', cause instanceof Error ? cause.message : undefined)
@@ -302,6 +288,10 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
         </View>
       )}
 
+      {missed && (
+        <MissedVisit key={missed.id} haunt={missed} top={insets.top + 64} onArrived={(haunt) => navigation.navigate('Haunt', { id: haunt.id, opening: true })} />
+      )}
+
       <View style={[styles.dock, { bottom: Math.max(16, insets.bottom) }]} pointerEvents="box-none">
         {!credited && <Animated.Text exiting={FadeOut.duration(600)} style={styles.credit}>{CREDIT}</Animated.Text>}
         <View style={styles.locate}>
@@ -323,10 +313,10 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
         viewer={viewer}
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        onPick={pick}
+        onPick={enter}
       />
       {card && chosen.length > 0 && (
-        <View style={[styles.card, { bottom: Math.max(12, insets.bottom - 8) }]} pointerEvents="box-none">
+        <View style={[styles.card, { bottom: Math.max(12, insets.bottom - 8), left: floatMargin(screen.width), right: floatMargin(screen.width) }]} pointerEvents="box-none">
           <PlaceCard
             key={card.ids.join('|')}
             haunts={chosen}
@@ -337,6 +327,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
             onClose={closeCard}
             onClosed={cardClosed}
             onPick={pick}
+            onOpen={enter}
           />
         </View>
       )}
@@ -357,5 +348,5 @@ const styles = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   credit: { position: 'absolute', bottom: 66, color: 'rgba(255,255,255,0.7)', fontSize: 11 },
   locate: { position: 'absolute', right: 18, bottom: 6 },
-  card: { position: 'absolute', left: 12, right: 12 },
+  card: { position: 'absolute' },
 })

@@ -82,3 +82,42 @@ export function footprint(
   }
   return { x: middle[0], y: middle[1], width: right - left, height: bottom - top }
 }
+
+/** Room around an opened group for the wordmark, the dock and the names. */
+const EDGE = { x: 40, top: 130, bottom: 140 }
+const OPENING = 2.25
+/** Less than this wouldn't reliably part anything. */
+const LEAST = 0.5
+
+/**
+ * Where to go so a group comes apart with all of it still on screen.
+ *
+ * A group too strung out for that goes in on its middlemost place instead, so
+ * the camera never lands on the empty ground between them.
+ */
+export function openingView(
+  view: CameraView,
+  spots: [number, number][],
+  maxZoom: number,
+): { center: [number, number]; zoom: number } {
+  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2
+  const lat = middle(spots.map((spot) => spot[0]))
+  const lng = middle(spots.map((spot) => spot[1]))
+  const center: [number, number] = [lng, lat]
+  const fits = (zoom: number) =>
+    spots.every((spot) => {
+      const at = projectTo({ ...view, center, zoom }, spot[1], spot[0])
+      return (
+        at !== null &&
+        at[0] >= EDGE.x && at[0] <= view.width - EDGE.x &&
+        at[1] >= EDGE.top && at[1] <= view.height - EDGE.bottom
+      )
+    })
+  for (let step = OPENING; step >= LEAST; step -= 0.05) {
+    const zoom = Math.min(view.zoom + step, maxZoom)
+    if (fits(zoom)) return { center, zoom }
+  }
+  const away = (spot: [number, number]) => Math.hypot(spot[0] - lat, (spot[1] - lng) * Math.cos(radians(lat)))
+  const nearest = spots.reduce((best, spot) => (away(spot) < away(best) ? spot : best))
+  return { center: [nearest[1], nearest[0]], zoom: Math.min(view.zoom + 1, maxZoom) }
+}

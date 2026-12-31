@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import type { Haunt } from '@haunt/domain'
 import { CloseIcon } from '../components/icons'
 import { RoundButton } from '../components/ui'
-import { color } from '../theme'
+import { color, floatMargin } from '../theme'
 import { PlaceRow } from './PlaceCard'
 
 const FRICTION = 0.32
@@ -32,6 +32,7 @@ export function NearbySheet({
   const insets = useSafeAreaInsets()
   const still = useReducedMotion()
   const height = screen.height * 0.62
+  const side = floatMargin(screen.width)
   const bottom = Math.max(12, insets.bottom - 8)
   const shut = height + bottom + 4
   const offset = useSharedValue(shut)
@@ -54,7 +55,7 @@ export function NearbySheet({
 
   return (
     <Animated.View
-      style={[styles.sheet, { height, bottom }, style]}
+      style={[styles.sheet, { height, bottom, left: side, right: side }, style]}
       pointerEvents={open ? 'auto' : 'none'}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'yes' : 'no-hide-descendants'}
@@ -83,8 +84,6 @@ export function NearbySheet({
 const styles = StyleSheet.create({
   sheet: {
     position: 'absolute',
-    left: 12,
-    right: 12,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: color.inkLine,

@@ -19,7 +19,7 @@ registerHooks({
   },
 })
 const { gather, mappable, nearbyList, tapped, zoomThroughTilt } = await import('../src/map/places.ts')
-const { footprint, projectTo } = await import('../src/map/camera.ts')
+const { footprint, openingView, projectTo } = await import('../src/map/camera.ts')
 const { metresPerPixel } = await import('@haunt/lib/geo')
 
 const haunt = (over) => ({
@@ -88,4 +88,19 @@ test('zoom is only corrected when the tilt changes', () => {
   assert.equal(zoomThroughTilt(15, 47, 47), 15)
   assert.ok(Math.abs(zoomThroughTilt(15, 0, 60) - 16) < 1e-9)
   assert.ok(Math.abs(zoomThroughTilt(15, 60, 0) - 14) < 1e-9)
+})
+
+test('opening a group keeps every place on screen, and never lands between them', () => {
+  const lean = { ...flat, pitch: 47 }
+  const near = [[9.3, 123.3], [9.3012, 123.3008], [9.299, 123.2992]]
+  const open = openingView(lean, near, 18)
+  assert.ok(open.zoom > lean.zoom + 0.5)
+  for (const [lat, lng] of near) {
+    const [x, y] = projectTo({ ...lean, ...open }, lng, lat)
+    assert.ok(x > 0 && x < 400 && y > 0 && y < 800)
+  }
+  assert.equal(openingView(lean, [[9.3, 123.3], [9.3, 123.3]], 18).zoom, 17.25)
+  assert.equal(openingView(lean, [[9.3, 123.3], [9.3, 123.3]], 15.2).zoom, 15.2)
+  const strung = [[9.3, 123.28], [9.3, 123.3], [9.3, 123.321]]
+  assert.deepEqual(openingView(lean, strung, 18), { center: [123.3, 9.3], zoom: 16 })
 })

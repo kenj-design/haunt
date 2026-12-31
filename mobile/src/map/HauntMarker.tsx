@@ -5,7 +5,7 @@
  * Only the size comes from here.
  */
 import { memo, useEffect } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { Marker } from '@maplibre/maplibre-react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
@@ -60,7 +60,8 @@ export const HauntMarker = memo(function HauntMarker({
     ? isHidden(only, viewer) ? 'sealed nearby haunt' : only.name
     : `${haunts.length} haunts close together`
   return (
-    <Marker lngLat={[lng, lat]} onPress={() => onOpen(haunts)}>
+    // On iPhone the map wraps each mark in its own button, which VoiceOver reads by its title.
+    <Marker lngLat={[lng, lat]} onPress={() => onOpen(haunts)} {...(Platform.OS === 'ios' && { title: label })}>
       <View
         style={styles.frame}
         accessible

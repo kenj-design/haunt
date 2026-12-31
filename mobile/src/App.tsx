@@ -5,8 +5,8 @@ import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Button } from './components/ui'
+import { Navigator } from './navigation'
 import ClaimHandle from './screens/ClaimHandle'
-import MapScreen from './screens/MapScreen'
 import SignIn from './screens/SignIn'
 import { AppProvider, useApp } from './state/AppState'
 import { color } from './theme'
@@ -21,7 +21,7 @@ function Screens() {
 
   if (status === 'signed-out') return <SignIn />
   if (status === 'needs-handle') return <ClaimHandle />
-  if (status === 'ready' && snapshot) return <MapScreen snapshot={snapshot} />
+  if (status === 'ready' && snapshot) return <Navigator />
   if (status === 'error') {
     return (
       <View style={styles.center}>
