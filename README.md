@@ -60,6 +60,7 @@ src/
   components/  shared UI, including the WebGL shroud shaders
     unwired/   built, styled, and not in any flow yet — see its README
   lib/         geo projection, seeded randomness, time formatting, id generation
+mobile/        the iPhone and Android app, with its own README
 supabase/
   migrations/  schema, row-level security, and the read and write functions
 docs/
@@ -145,8 +146,10 @@ Every token lives in the `@theme` block at the top of
 
 ## Where this is going
 
-The prototype validates the feel. Production is React Native + Expo against the
-Supabase schema in `supabase/migrations/`, with Mapbox in place of Leaflet.
+The web app validated the feel. The real thing is the Expo app in
+[mobile/](mobile/README.md), for iPhone and Android, against the same Supabase
+project. It imports `src/domain`, `src/data` and `src/lib` directly, so changes
+there reach both.
 
 The largest pieces still missing:
 

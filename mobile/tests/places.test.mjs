@@ -1,0 +1,91 @@
+import { registerHooks } from 'node:module'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+// Stands in for Metro: resolves the shared-code alias and extensionless imports.
+registerHooks({
+  resolve(name, context, next) {
+    let target = name
+    if (name.startsWith('@haunt/')) target = new URL(`../../src/${name.slice(7)}`, import.meta.url).href
+    if (!/^(\.|file:)/.test(target)) return next(target, context)
+    for (const ending of ['', '.ts', '/index.ts']) {
+      try {
+        return next(target + ending, context)
+      } catch {
+        // Try the next spelling.
+      }
+    }
+    return next(target, context)
+  },
+})
+const { gather, mappable, nearbyList, tapped, zoomThroughTilt } = await import('../src/map/places.ts')
+const { footprint, projectTo } = await import('../src/map/camera.ts')
+const { metresPerPixel } = await import('@haunt/lib/geo')
+
+const haunt = (over) => ({
+  id: 'a', name: 'The steps', finderHandle: '@maya', audience: 'circle', retired: false,
+  status: 'locked', visibility: 'friend', zone: { x: 0, y: 0, radiusM: 60, lat: 9.3, lng: 123.3 }, ...over,
+})
+
+test('the nearby list leaves strangers out and puts your own last', () => {
+  const list = nearbyList([
+    haunt({ id: 'mine', finderHandle: '@me' }),
+    haunt({ id: 'stranger', visibility: 'fof' }),
+    haunt({ id: 'friend' }),
+  ], '@me')
+  assert.deepEqual(list.map(({ id }) => id), ['friend', 'mine'])
+})
+
+test('private, retired and unplaced haunts stay off the map', () => {
+  const shown = mappable([
+    haunt({ id: 'ok' }),
+    haunt({ id: 'private', audience: 'self' }),
+    haunt({ id: 'mine', audience: 'self', finderHandle: '@me' }),
+    haunt({ id: 'gone', retired: true }),
+    haunt({ id: 'nowhere', zone: { x: 1, y: 1, radiusM: 60 } }),
+  ], '@me')
+  assert.deepEqual(shown.map(({ id }) => id), ['ok', 'mine'])
+})
+
+const flat = { center: [123.3, 9.3], zoom: 15, bearing: 0, pitch: 0, width: 400, height: 800 }
+
+test('fog matches the web map’s ground scale', () => {
+  const box = footprint(flat, [9.3, 123.3], 60)
+  const web = 120 / metresPerPixel(9.3, 16)
+  assert.ok(Math.abs(box.width - web) < web * 0.01 && Math.abs(box.height - web) < web * 0.015)
+  assert.deepEqual([box.x, box.y], [200, 400])
+})
+
+test('leaning the camera squashes fog, and more so further back', () => {
+  const lean = { ...flat, pitch: 47 }
+  const near = footprint(lean, [9.298, 123.3], 60)
+  const far = footprint(lean, [9.305, 123.3], 60)
+  assert.ok(near.height < near.width)
+  assert.ok(far.width < near.width && far.y < near.y)
+  assert.equal(projectTo(lean, 123.3, 8), null)
+})
+
+const at = (x, y, size = 40) => ({ x, y, width: size, height: size })
+
+test('places gather when close, and hold on a little before parting', () => {
+  const near = { a: at(0, 0), b: at(100, 0), c: at(400, 0) }
+  assert.deepEqual(gather(near, []), [['a', 'b'], ['c']])
+  const apart = { ...near, b: at(125, 0) }
+  assert.deepEqual(gather(apart, [['a', 'b'], ['c']]), [['a', 'b'], ['c']])
+  assert.deepEqual(gather(apart, []), [['a'], ['b'], ['c']])
+})
+
+test('a tap opens the nearest mark, or the fog it landed in', () => {
+  const boxes = { a: at(100, 100), b: at(300, 100, 200) }
+  const groups = [['a'], ['b']]
+  assert.deepEqual(tapped([110, 100], groups, boxes), ['a'])
+  assert.deepEqual(tapped([370, 100], groups, boxes), ['b'])
+  assert.equal(tapped([100, 200], groups, boxes), null)
+  assert.deepEqual(tapped([200, 100], [['a', 'b']], boxes), ['a', 'b'])
+})
+
+test('zoom is only corrected when the tilt changes', () => {
+  assert.equal(zoomThroughTilt(15, 47, 47), 15)
+  assert.ok(Math.abs(zoomThroughTilt(15, 0, 60) - 16) < 1e-9)
+  assert.ok(Math.abs(zoomThroughTilt(15, 60, 0) - 14) < 1e-9)
+})

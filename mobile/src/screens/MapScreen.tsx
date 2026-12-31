@@ -1,0 +1,361 @@
+/**
+ * The map: your haunts, under living fog, on the web app's own basemap.
+ *
+ * The map holds each mark to its spot. This works out how big the fog is as the
+ * camera moves, and which places are too close together to tell apart.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Alert, AppState, BackHandler, Linking, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Camera, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native'
+import type { CameraRef, MapRef, StyleSpecification, ViewState } from '@maplibre/maplibre-react-native'
+import * as Haptics from 'expo-haptics'
+import Animated, { FadeOut, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SvgXml } from 'react-native-svg'
+import type { AppSnapshot } from '@haunt/data/dataSource'
+import type { Haunt } from '@haunt/domain'
+import {
+  MAP_BEARING, MAP_CENTER, MAP_DEFAULT_ZOOM, MAP_MAX_ZOOM, MAP_MIN_ZOOM, MAP_PITCH, hauntLatLng,
+} from '@haunt/lib/geo'
+import { hauntMapStyle } from '@haunt/lib/mapStyle'
+import { wordmark } from '../art/generated'
+import { TabBar } from '../components/TabBar'
+import { LocateIcon } from '../components/icons'
+import { RoundButton } from '../components/ui'
+import { HauntMarker } from '../map/HauntMarker'
+import { NearbySheet } from '../map/NearbySheet'
+import { PlaceCard } from '../map/PlaceCard'
+import { footprint } from '../map/camera'
+import type { Box, CameraView } from '../map/camera'
+import { gather, mappable, nearbyList, tapped, zoomThroughTilt } from '../map/places'
+import { useApp } from '../state/AppState'
+import { color } from '../theme'
+
+// `lib/geo` counts zoom in 256 px tiles; MapLibre is one step coarser.
+const ZOOM = MAP_DEFAULT_ZOOM - 1
+const MAX_ZOOM = MAP_MAX_ZOOM - 1
+const NAMES_FROM = 14.5
+/** Marks this far past the edge stay up, so fog doesn't vanish as it leaves. */
+const MARGIN = 70
+
+/** The usual zoom, asked for in a way that lands there from the given tilt. */
+const zoomFrom = (tilt: number) =>
+  Platform.OS === 'ios' ? zoomThroughTilt(ZOOM, tilt, MAP_PITCH) : ZOOM
+
+const mapStyle = hauntMapStyle() as StyleSpecification
+
+/**
+ * OpenStreetMap's license asks for a credit people can read. It may leave after
+ * five seconds, as long as it can still be found: it stays in the account menu.
+ */
+const CREDIT = '© OpenStreetMap · © OpenMapTiles'
+const CREDIT_MS = 5000
+const showCredit = () =>
+  Alert.alert('About the map', 'Haunt draws its own map from OpenStreetMap data, © OpenStreetMap contributors, prepared by OpenMapTiles and OpenFreeMap.', [
+    { text: 'OpenStreetMap license', onPress: () => void Linking.openURL('https://www.openstreetmap.org/copyright') },
+    { text: 'OpenMapTiles', onPress: () => void Linking.openURL('https://www.openmaptiles.org/') },
+    { text: 'Done', style: 'cancel' },
+  ])
+
+/** Seconds, shared by all the fog. Thirty frames is plenty for drift. */
+function useFogClock() {
+  const still = useReducedMotion()
+  const clock = useSharedValue(11)
+  const frame = useFrameCallback(({ timeSinceFirstFrame }) => {
+    const now = 11 + timeSinceFirstFrame / 1000
+    if (now - clock.value >= 0.032 || now < clock.value) clock.value = now
+  }, false)
+  useEffect(() => {
+    if (still) return
+    frame.setActive(true)
+    const watch = AppState.addEventListener('change', (state) => frame.setActive(state === 'active'))
+    return () => {
+      watch.remove()
+      frame.setActive(false)
+    }
+  }, [frame, still])
+  return clock
+}
+
+export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
+  const { location, locate, signOut } = useApp()
+  const insets = useSafeAreaInsets()
+  const screen = useWindowDimensions()
+  const viewer = snapshot.user.handle
+  const map = useRef<MapRef>(null)
+  const camera = useRef<CameraRef>(null)
+  const clock = useFogClock()
+
+  const [card, setCard] = useState<{ ids: string[]; source: { x: number; y: number } | null; closing: boolean } | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [credited, setCredited] = useState(false)
+
+  const haunts = useMemo(() => mappable(snapshot.haunts, viewer), [snapshot.haunts, viewer])
+  const byId = useMemo(() => new globalThis.Map(haunts.map((haunt) => [haunt.id, haunt])), [haunts])
+  const lookup = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? [])
+
+  // Open where the haunts are. The camera only reads this once.
+  const [start] = useState<[number, number]>(() => {
+    const [lat, lng] = haunts[0] ? hauntLatLng(haunts[0].zone) : MAP_CENTER
+    return [lng, lat]
+  })
+
+  // --- keeping the marks in step with the camera ---
+  const boxes = useSharedValue<Record<string, Box>>({})
+  const boxesNow = useRef<Record<string, Box>>({})
+  const view = useRef<CameraView>({ center: start, zoom: ZOOM, bearing: MAP_BEARING, pitch: MAP_PITCH, width: 0, height: 0 })
+  const [groups, setGroups] = useState<string[][]>([])
+  const [named, setNamed] = useState(true)
+
+  const sync = useCallback(() => {
+    const { width, height, zoom } = view.current
+    if (!width) return
+    const next: Record<string, Box> = {}
+    for (const haunt of haunts) {
+      const box = footprint(view.current, hauntLatLng(haunt.zone), haunt.zone.radiusM)
+      if (box && box.x > -MARGIN && box.x < width + MARGIN && box.y > -MARGIN && box.y < height + MARGIN) next[haunt.id] = box
+    }
+    boxesNow.current = next
+    boxes.value = next
+    setNamed(zoom >= NAMES_FROM)
+    setGroups((current) => {
+      const gathered = gather(next, current)
+      const same = gathered.length === current.length && gathered.every((group, index) => group.join() === current[index].join())
+      return same ? current : gathered
+    })
+  }, [boxes, haunts])
+  useEffect(sync, [sync])
+
+  const follow = ({ center, zoom, bearing, pitch }: ViewState) => {
+    Object.assign(view.current, { center, zoom, bearing, pitch })
+    sync()
+  }
+
+  // Go to the person the first time a position arrives, then leave the camera be.
+  // Wait for the map: until it has settled, its tilt can't be trusted.
+  const [ready, setReady] = useState(false)
+  const settled = useRef(false)
+  useEffect(() => {
+    if (!location || !ready || settled.current) return
+    settled.current = true
+    const center: [number, number] = [location.lng, location.lat]
+    void (async () => {
+      const tilt = (await map.current?.getPitch()) ?? MAP_PITCH
+      camera.current?.flyTo({
+        center, zoom: zoomFrom(tilt), pitch: MAP_PITCH, bearing: MAP_BEARING, duration: 760,
+      })
+    })()
+  }, [location, ready])
+
+  useEffect(() => {
+    if (credited) return
+    const timer = setTimeout(() => setCredited(true), CREDIT_MS)
+    return () => clearTimeout(timer)
+  }, [credited])
+
+  // --- opening and closing ---
+  const chosen = card ? lookup(card.ids) : []
+  const closeCard = useCallback(() => setCard((current) => current && { ...current, closing: true }), [])
+  const cardClosed = useCallback(() => setCard(null), [])
+  const cardOpen = chosen.length > 0 && !card?.closing
+
+  useEffect(() => {
+    if (!cardOpen && !sheetOpen) return
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (sheetOpen) setSheetOpen(false)
+      else closeCard()
+      return true
+    })
+    return () => back.remove()
+  }, [cardOpen, closeCard, sheetOpen])
+
+  const pick = useCallback((haunt: Haunt) => {
+    void Haptics.selectionAsync()
+    setSheetOpen(false)
+    setCard({ ids: [haunt.id], source: boxesNow.current[haunt.id] ?? null, closing: false })
+    const [lat, lng] = hauntLatLng(haunt.zone)
+    camera.current?.easeTo({ center: [lng, lat], duration: 360 })
+  }, [])
+
+  const open = useCallback((group: Haunt[]) => {
+    if (group.length === 1) return pick(group[0])
+    void Haptics.selectionAsync()
+    const { zoom } = view.current
+    if (zoom >= MAX_ZOOM - 0.1) {
+      return setCard({ ids: group.map((haunt) => haunt.id), source: boxesNow.current[group[0].id] ?? null, closing: false })
+    }
+    const spots = group.map((haunt) => hauntLatLng(haunt.zone))
+    camera.current?.easeTo({
+      center: [
+        spots.reduce((sum, spot) => sum + spot[1], 0) / spots.length,
+        spots.reduce((sum, spot) => sum + spot[0], 0) / spots.length,
+      ],
+      zoom: Math.min(zoom + 2.25, MAX_ZOOM),
+      duration: 420,
+    })
+  }, [pick])
+
+  const onMapPress = (point: [number, number]) => {
+    if (sheetOpen) return setSheetOpen(false)
+    const group = tapped(point, groups, boxesNow.current)
+    if (group) open(lookup(group))
+    else closeCard()
+  }
+
+  const findMe = async () => {
+    if (locating) return
+    setLocating(true)
+    settled.current = false
+    try {
+      if (!(await locate())) {
+        Alert.alert('Haunt can’t see where you are', 'Allow location for Haunt in Settings to see how far your places are.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+        ])
+      }
+    } catch (cause) {
+      Alert.alert('Something went wrong', cause instanceof Error ? cause.message : undefined)
+    } finally {
+      setLocating(false)
+    }
+  }
+
+  const account = () =>
+    Alert.alert(viewer, undefined, [
+      { text: 'About the map', onPress: showCredit },
+      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+      { text: 'Cancel', style: 'cancel' },
+    ])
+
+  return (
+    <View style={styles.fill}>
+      <Map
+        ref={map}
+        style={styles.fill}
+        mapStyle={mapStyle}
+        attribution={false}
+        logo={false}
+        compass={false}
+        onLayout={({ nativeEvent: { layout } }) => {
+          Object.assign(view.current, { width: layout.width, height: layout.height })
+          sync()
+        }}
+        onPress={({ nativeEvent }) => onMapPress(nativeEvent.point as [number, number])}
+        onRegionIsChanging={({ nativeEvent }) => follow(nativeEvent)}
+        onRegionDidChange={({ nativeEvent }) => follow(nativeEvent)}
+        onDidFailLoadingMap={() => setFailed(true)}
+        onDidFinishLoadingMap={() => {
+          setFailed(false)
+          setReady(true)
+        }}
+      >
+        <Camera
+          ref={camera}
+          initialViewState={{ center: start, zoom: zoomFrom(0), pitch: MAP_PITCH, bearing: MAP_BEARING }}
+          minZoom={MAP_MIN_ZOOM - 1}
+          maxZoom={MAX_ZOOM}
+        />
+        {location && (
+          <UserLocation>
+            <Layer
+              id="me"
+              type="circle"
+              source="mlrn-user-location"
+              paint={{
+                'circle-color': color.ink,
+                'circle-radius': 6,
+                'circle-stroke-width': 3,
+                'circle-stroke-color': '#000000',
+              }}
+            />
+          </UserLocation>
+        )}
+        {groups.map((group) => {
+          const members = lookup(group)
+          return members.length ? (
+            <HauntMarker
+              key={group.join('|')}
+              haunts={members}
+              viewer={viewer}
+              boxes={boxes}
+              clock={clock}
+              screenWidth={screen.width}
+              named={named}
+              onOpen={open}
+            />
+          ) : null
+        })}
+      </Map>
+      <View style={[StyleSheet.absoluteFill, styles.focus]} pointerEvents="none" />
+
+      <View style={[styles.top, { top: insets.top + 8 }]} accessible accessibilityRole="header" accessibilityLabel="Haunt" pointerEvents="none">
+        <SvgXml xml={wordmark} width={84} height={42} />
+      </View>
+
+      {(failed || haunts.length === 0) && (
+        <View style={[styles.notice, { top: insets.top + 64 }]} pointerEvents="none">
+          <Text style={styles.noticeText}>
+            {failed ? 'the map couldn’t load. check your connection' : 'no places here yet'}
+          </Text>
+        </View>
+      )}
+
+      <View style={[styles.dock, { bottom: Math.max(16, insets.bottom) }]} pointerEvents="box-none">
+        {!credited && <Animated.Text exiting={FadeOut.duration(600)} style={styles.credit}>{CREDIT}</Animated.Text>}
+        <View style={styles.locate}>
+          <RoundButton label="find me" onPress={() => void findMe()}>
+            {locating ? <ActivityIndicator size="small" color={color.ink2} /> : <LocateIcon />}
+          </RoundButton>
+        </View>
+        <TabBar
+          active={sheetOpen ? 'nearby' : 'map'}
+          onPress={(tab) => {
+            if (tab === 'account') account()
+            else setSheetOpen(tab === 'nearby')
+          }}
+        />
+      </View>
+
+      <NearbySheet
+        haunts={nearbyList(haunts, viewer)}
+        viewer={viewer}
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onPick={pick}
+      />
+      {card && chosen.length > 0 && (
+        <View style={[styles.card, { bottom: Math.max(12, insets.bottom - 8) }]} pointerEvents="box-none">
+          <PlaceCard
+            key={card.ids.join('|')}
+            haunts={chosen}
+            viewer={viewer}
+            clock={clock}
+            source={card.source}
+            closing={card.closing}
+            onClose={closeCard}
+            onClosed={cardClosed}
+            onPick={pick}
+          />
+        </View>
+      )}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  // Keeps the middle readable and lets the edges fall away.
+  focus: {
+    experimental_backgroundImage:
+      'linear-gradient(180deg, rgba(6,7,9,0.3), transparent 20%), linear-gradient(0deg, rgba(5,6,8,0.5), transparent 29%)',
+  },
+  top: { position: 'absolute', left: 20 },
+  notice: { position: 'absolute', alignSelf: 'center', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: color.glass },
+  noticeText: { color: color.ink2, fontSize: 13 },
+  dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  credit: { position: 'absolute', bottom: 66, color: 'rgba(255,255,255,0.7)', fontSize: 11 },
+  locate: { position: 'absolute', right: 18, bottom: 6 },
+  card: { position: 'absolute', left: 12, right: 12 },
+})

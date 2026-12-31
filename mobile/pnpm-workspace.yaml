@@ -1,0 +1,4 @@
+# Its own install root, so the web app and Vercel never see these packages.
+packages:
+  - "."
+nodeLinker: hoisted
