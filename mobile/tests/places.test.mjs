@@ -16,8 +16,17 @@ test('the nearby list leaves strangers out and puts your own last', () => {
     haunt({ id: 'mine', finderHandle: '@me' }),
     haunt({ id: 'stranger', visibility: 'fof' }),
     haunt({ id: 'friend' }),
-  ], '@me')
+  ], '@me', null)
   assert.deepEqual(list.map(({ id }) => id), ['friend', 'mine'])
+})
+
+test('the nearby list starts with the nearest, and ends with what has no position', () => {
+  const at = (id, lat, over) => haunt({ id, zone: { x: 0, y: 0, radiusM: 60, lat, lng: lat && 123.3 }, ...over })
+  const haunts = [at('lost'), at('far', 9.4), at('mine', 9.3, { finderHandle: '@me' }), at('lost too'), at('near', 9.301), at('middle', 9.28)]
+  const order = (from) => nearbyList(haunts, '@me', from).map(({ id }) => id)
+  assert.deepEqual(order({ lat: 9.3, lng: 123.3 }), ['near', 'middle', 'far', 'lost', 'lost too', 'mine'])
+  // With no position yet, nothing is nearer than anything else.
+  assert.deepEqual(order(null), ['lost', 'far', 'lost too', 'near', 'middle', 'mine'])
 })
 
 test('private, retired and unplaced haunts stay off the map', () => {

@@ -329,7 +329,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
       </View>
 
       <NearbySheet
-        haunts={nearbyList(haunts, viewer)}
+        haunts={nearbyList(haunts, viewer, location)}
         viewer={viewer}
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}

@@ -1,7 +1,7 @@
 /** Which places are worth a tap on the shoulder, and what an alert opens. Pure. */
 import { isHauntActive } from '@haunt/domain'
 import type { Haunt } from '@haunt/domain'
-import { isHidden } from '../map/places'
+import { awayFrom, isHidden } from '../map/places'
 
 /** Everything a phone in a pocket needs to know about one place. */
 export type Watched = { id: string; name: string; by: string; lat: number; lng: number; radiusM: number }
@@ -20,8 +20,7 @@ export const QUIET_MS = 24 * 60 * 60 * 1000
  * map does: never the exact spot, and nothing at all about a place under `???`.
  */
 export function worthWatching(haunts: Haunt[], viewer: string, from: { lat: number; lng: number } | null): Watched[] {
-  const away = ({ lat, lng }: Watched) =>
-    from ? Math.hypot(lat - from.lat, (lng - from.lng) * Math.cos((from.lat * Math.PI) / 180)) : 0
+  const away = awayFrom(from)
   return haunts
     .filter((haunt) => haunt.status === 'locked' && haunt.finderHandle !== viewer && !isHidden(haunt, viewer) && isHauntActive(haunt))
     .flatMap(({ id, name, finderHandle, zone: { lat, lng, radiusM } }) =>

@@ -302,7 +302,14 @@ function Step({ art: picture, chip, title, body, note, children }: { art: ReactN
     return () => shown.remove()
   }, [])
   return (
-    <ScrollView ref={page} alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[column, welcome.content]}>
+    <ScrollView
+      ref={page}
+      alwaysBounceVertical={false}
+      // Adding someone makes the page longer, which would push the button back under the keyboard.
+      onContentSizeChange={() => Keyboard.isVisible() && page.current?.scrollToEnd({ animated: true })}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[column, welcome.content]}
+    >
       <View style={welcome.art}>{picture}</View>
       {chip}
       <Text style={welcome.words} accessibilityRole="header">{title}</Text>

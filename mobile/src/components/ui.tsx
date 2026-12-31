@@ -40,9 +40,17 @@ export function Field({
   prefix,
   ref,
   onSubmitEditing,
+  onChangeText,
   ...input
 }: TextInputProps & { prefix?: string; ref?: Ref<FieldRef> }) {
   const [focused, setFocused] = useState(false)
+  // iOS writes the strong password it offers in black, for a box it expects to be
+  // pale. It arrives all at once, where typing comes a letter at a time.
+  const [filled, setFilled] = useState(false)
+  const change = (text: string) => {
+    if (input.secureTextEntry) setFilled((before) => text.length > 0 && (before || text.length - (input.value?.length ?? 0) > 7))
+    onChangeText?.(text)
+  }
   // Return can arrive before the last letter has been drawn, and a form would
   // then send itself without it. A frame later it has the whole text.
   const submit = useRef(onSubmitEditing)
@@ -50,7 +58,7 @@ export function Field({
     submit.current = onSubmitEditing
   })
   return (
-    <View style={[styles.field, focused && styles.fieldFocused]}>
+    <View style={[styles.field, focused && styles.fieldFocused, filled && styles.fieldFilled]}>
       {prefix && <Text style={styles.prefix}>{prefix}</Text>}
       <TextInput
         ref={ref}
@@ -61,10 +69,11 @@ export function Field({
         autoCorrect={false}
         spellCheck={false}
         {...input}
+        onChangeText={change}
         onSubmitEditing={onSubmitEditing && ((event) => requestAnimationFrame(() => submit.current?.(event)))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={styles.input}
+        style={[styles.input, filled && styles.inputFilled]}
       />
     </View>
   )
@@ -118,6 +127,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   fieldFocused: { borderColor: 'rgba(226,228,232,0.3)' },
+  fieldFilled: { backgroundColor: '#d9d9de' },
+  inputFilled: { color: '#000' },
   prefix: { color: 'rgba(255,255,255,0.45)', fontSize: 16, marginRight: 6 },
   input: { flex: 1, color: color.ink, fontSize: 16, paddingVertical: 14 },
   note: { minHeight: 38, paddingTop: 10 },

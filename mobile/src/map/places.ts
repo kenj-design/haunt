@@ -18,11 +18,23 @@ export function mappable(haunts: Haunt[], viewer: string): Haunt[] {
   )
 }
 
-/** Somewhere to go: what friends left first, your own last, strangers' not at all. */
-export function nearbyList(haunts: Haunt[], viewer: string): Haunt[] {
-  const shown = haunts.filter((haunt) => !isHidden(haunt, viewer))
-  const own = (haunt: Haunt) => haunt.finderHandle === viewer
-  return [...shown.filter((haunt) => !own(haunt)), ...shown.filter(own)]
+type Point = { lat: number; lng: number }
+
+/** How far places are from somewhere, for putting them in order. Not metres. */
+export const awayFrom = (from: Point | null) => ({ lat, lng }: Partial<Point>) => {
+  if (!from) return 0
+  if (typeof lat !== 'number' || typeof lng !== 'number') return Infinity
+  return Math.hypot(lat - from.lat, (lng - from.lng) * Math.cos((from.lat * Math.PI) / 180))
+}
+
+/** Somewhere to go, nearest first: what friends left, then your own, strangers' not at all. */
+export function nearbyList(haunts: Haunt[], viewer: string, from: Point | null): Haunt[] {
+  const away = awayFrom(from)
+  const own = (haunt: Haunt) => (haunt.finderHandle === viewer ? 1 : 0)
+  return haunts
+    .filter((haunt) => !isHidden(haunt, viewer))
+    // Two places without a position are both Infinity away, which can't be subtracted.
+    .sort((a, b) => own(a) - own(b) || (away(a.zone) === away(b.zone) ? 0 : away(a.zone) - away(b.zone)))
 }
 
 /** The web app's distances: near enough merges, and a little further to part again. */
