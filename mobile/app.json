@@ -42,6 +42,14 @@
           "motionUsagePermission": false,
           "locationAlwaysPermission": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Haunt uses the camera so you can add a photo of the place you’re leaving.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
       ]
     ]
   }

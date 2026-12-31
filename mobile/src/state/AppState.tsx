@@ -15,6 +15,7 @@ import { toDataError } from '@haunt/data/dataSource'
 import type { AppSnapshot, HauntDataSource } from '@haunt/data/dataSource'
 import { createSupabaseAuthGateway } from '@haunt/data/supabase/supabaseAuthGateway'
 import { clearCachedPosition, createSupabaseDataSource } from '@haunt/data/supabase/supabaseDataSource'
+import type { Haunt, HauntDraft } from '@haunt/domain'
 import type { UserLocation } from '@haunt/lib/geo'
 import { forgetSession } from '../platform/supabaseClient'
 
@@ -37,6 +38,11 @@ interface AppValue {
   /** Checks where the phone is, and unseals the note if it's close enough. Throws with why not. */
   arrive: (hauntId: string) => Promise<void>
   logVisit: (hauntId: string) => Promise<void>
+  /**
+   * Leaves a place, and resolves with it as the server has it. Throws with why not.
+   * Trying again with the same id can only ever make one place.
+   */
+  leaveHaunt: (draft: HauntDraft, hauntId: string) => Promise<Haunt>
   dismissMissedVisit: (hauntId: string) => Promise<void>
 }
 
@@ -47,6 +53,10 @@ export function useApp(): AppValue {
   if (!value) throw new Error('useApp needs an AppProvider above it')
   return value
 }
+
+/** The words for a failure. Only a lost connection needs different ones here. */
+const spoken = (failure: ReturnType<typeof toDataError>) =>
+  failure.code === 'network' ? new Error('no connection. try again in a moment') : failure
 
 const statusFor = (snapshot: AppSnapshot): Status => (snapshot.onboarded ? 'ready' : 'needs-handle')
 
@@ -131,8 +141,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { data } = connect()
     edits.current += 1
     try {
-      const { patch } = await sendChange(data, change)
+      const { patch, haunt } = await sendChange(data, change)
       if (current === visit.current) setSnapshot((now) => now && { ...now, ...patch(now) })
+      return haunt
     } catch (cause) {
       const failure = toDataError(cause, "that didn't go through")
       // A place meant for one person is gone the moment their visit is saved, so
@@ -144,11 +155,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return
         }
       }
-      throw failure.code === 'network' ? new Error('no connection. try again in a moment') : failure
+      throw spoken(failure)
     } finally {
       edits.current += 1
     }
   }, [connect])
+
+  /** A place whose sending failed: it may have been made all the same. */
+  const doubtful = useRef<string | null>(null)
+  const leaveHaunt = useCallback(async (draft: HauntDraft, hauntId: string) => {
+    if (doubtful.current === hauntId) {
+      const current = visit.current
+      const fresh = await connect().data.loadSnapshot().catch((cause) => {
+        throw spoken(toDataError(cause, "couldn't leave that haunt"))
+      })
+      const landed = fresh.haunts.find(({ id }) => id === hauntId)
+      if (landed && current === visit.current) {
+        setSnapshot(fresh)
+        doubtful.current = null
+        return landed
+      }
+    }
+    doubtful.current = hauntId
+    const haunt = await send({ kind: 'drop', hauntId, draft })
+    doubtful.current = null
+    return haunt!
+  }, [connect, send])
 
   // Coming back to the app is when friends' new places should have appeared.
   // Position is only read here if it was already allowed: no surprise prompts.
@@ -208,10 +240,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const fix = await connect().data.readArrivalFix()
         await send({ kind: 'arrive', hauntId, fix })
       },
-      logVisit: (hauntId) => send({ kind: 'visit', hauntId }),
-      dismissMissedVisit: (hauntId) => send({ kind: 'dismiss', hauntId }),
+      logVisit: async (hauntId) => void (await send({ kind: 'visit', hauntId })),
+      leaveHaunt,
+      dismissMissedVisit: async (hauntId) => void (await send({ kind: 'dismiss', hauntId })),
     }),
-    [status, bootError, snapshot, username, location, locate, load, connect, leave, send],
+    [status, bootError, snapshot, username, location, locate, load, connect, leave, send, leaveHaunt],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

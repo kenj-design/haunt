@@ -9,7 +9,8 @@ import { ActivityIndicator, Alert, BackHandler, Linking, Platform, StyleSheet, T
 import { Camera, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native'
 import type { CameraRef, MapRef, StyleSpecification, ViewState } from '@maplibre/maplibre-react-native'
 import * as Haptics from 'expo-haptics'
-import { useIsFocused, useNavigation } from '@react-navigation/native'
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native'
+import type { RouteProp } from '@react-navigation/native'
 import Animated, { FadeOut, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
@@ -21,7 +22,7 @@ import {
 import { hauntMapStyle } from '@haunt/lib/mapStyle'
 import { wordmark } from '../art/generated'
 import { TabBar } from '../components/TabBar'
-import { LocateIcon } from '../components/icons'
+import { LocateIcon, PlusIcon } from '../components/icons'
 import { RoundButton } from '../components/ui'
 import { HauntMarker } from '../map/HauntMarker'
 import { MissedVisit } from '../map/MissedVisit'
@@ -31,7 +32,7 @@ import { footprint, openingView } from '../map/camera'
 import type { Box, CameraView } from '../map/camera'
 import { gather, isHidden, mappable, nearbyList, tapped, zoomThroughTilt } from '../map/places'
 import { useFogClock } from '../map/useFogClock'
-import type { Navigation } from '../navigation'
+import type { Navigation, Screens } from '../navigation'
 import { useApp } from '../state/AppState'
 import { blockedBySettings, offerSettings } from '../state/useArrival'
 import { color, floatMargin } from '../theme'
@@ -71,6 +72,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const camera = useRef<CameraRef>(null)
   const focused = useIsFocused()
   const navigation = useNavigation<Navigation>()
+  const { show } = useRoute<RouteProp<Screens, 'Map'>>().params ?? {}
   const clock = useFogClock(focused)
 
   const [card, setCard] = useState<{ ids: string[]; source: { x: number; y: number } | null; closing: boolean } | null>(null)
@@ -168,6 +170,16 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
     camera.current?.easeTo({ center: [lng, lat], duration: 360 })
   }, [])
 
+  // Back from leaving a place: show where it went. Its card opens too, since it
+  // may have landed among others and gathered with them.
+  useEffect(() => {
+    const haunt = show && byId.get(show)
+    if (!haunt || !ready || !focused) return
+    navigation.setParams({ show: undefined })
+    settled.current = true
+    pick(haunt)
+  }, [byId, focused, navigation, pick, ready, show])
+
   const open = useCallback((group: Haunt[]) => {
     if (group.length === 1) return pick(group[0])
     void Haptics.selectionAsync()
@@ -183,6 +195,12 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const enter = useCallback((haunt: Haunt) => {
     navigation.navigate('Haunt', { id: haunt.id })
   }, [navigation])
+
+  const leave = () => {
+    setSheetOpen(false)
+    closeCard()
+    navigation.navigate('Leave')
+  }
 
   const onMapPress = (point: [number, number]) => {
     if (sheetOpen) return setSheetOpen(false)
@@ -294,10 +312,11 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
 
       <View style={[styles.dock, { bottom: Math.max(16, insets.bottom) }]} pointerEvents="box-none">
         {!credited && <Animated.Text exiting={FadeOut.duration(600)} style={styles.credit}>{CREDIT}</Animated.Text>}
-        <View style={styles.locate}>
+        <View style={styles.tools}>
           <RoundButton label="find me" onPress={() => void findMe()}>
             {locating ? <ActivityIndicator size="small" color={color.ink2} /> : <LocateIcon />}
           </RoundButton>
+          <RoundButton label="leave a haunt" onPress={leave}><PlusIcon tint={color.ink} /></RoundButton>
         </View>
         <TabBar
           active={sheetOpen ? 'nearby' : 'map'}
@@ -314,6 +333,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onPick={enter}
+        onLeave={leave}
       />
       {card && chosen.length > 0 && (
         <View style={[styles.card, { bottom: Math.max(12, insets.bottom - 8), left: floatMargin(screen.width), right: floatMargin(screen.width) }]} pointerEvents="box-none">
@@ -347,6 +367,6 @@ const styles = StyleSheet.create({
   noticeText: { color: color.ink2, fontSize: 13 },
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   credit: { position: 'absolute', bottom: 66, color: 'rgba(255,255,255,0.7)', fontSize: 11 },
-  locate: { position: 'absolute', right: 18, bottom: 6 },
+  tools: { position: 'absolute', right: 18, bottom: 6, gap: 12 },
   card: { position: 'absolute' },
 })

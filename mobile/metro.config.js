@@ -1,7 +1,7 @@
 /**
  * Lets the app import the web app's own rules and data code from `../src`.
  *
- * Nothing is copied, so the two apps cannot drift apart. Two files there only
+ * Nothing is copied, so the two apps cannot drift apart. Three files there only
  * make sense in a browser build, and are swapped for the phone's versions below.
  */
 const path = require('path')
@@ -15,6 +15,7 @@ config.watchFolders = [...(config.watchFolders ?? []), shared]
 const swaps = {
   [path.join(shared, 'config')]: path.join(__dirname, 'src/platform/config.ts'),
   [path.join(shared, 'data/supabase/client')]: path.join(__dirname, 'src/platform/supabaseClient.ts'),
+  [path.join(shared, 'data/supabase/preparePhoto')]: path.join(__dirname, 'src/platform/preparePhoto.ts'),
 }
 
 config.resolver.resolveRequest = (context, name, platform) => {

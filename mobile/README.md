@@ -37,7 +37,7 @@ package or `app.json` changes.
 style are imported from there, not copied, so **a change in `src/domain`,
 `src/data` or `src/lib` changes this app too**.
 
-- `metro.config.js` swaps the two shared files that only work in a browser build.
+- `metro.config.js` swaps the three shared files that only work in a browser.
 - `src/platform/install.ts` supplies the browser features the rest expect.
 
 ## The map
@@ -57,7 +57,16 @@ style are imported from there, not copied, so **a change in `src/domain`,
 - Arriving needs precise location and a connection. The web app can hold an
   arrival until it is back online; this one asks people to try again.
 
+## Leaving a haunt
+
+- Photos are redrawn on the phone before they are sent, which also removes the
+  location saved inside them. One that can't be redrawn is refused, not sent as is.
+- Each form keeps one id through every retry. After a failed send, the next try
+  first checks whether the place already landed, so there is only ever one.
+- The fog that closes over the screen is `src/leave/engulfShader.ts`. The hold
+  takes its full time even with reduced motion on, or a touch would leave a haunt.
+
 ## Not here yet
 
-Leaving a haunt, adding a story, passing one on, friends, the profile and its
+Adding a story, passing one on, friends, the profile and its
 keepsakes, the full welcome, and offline use. The web app still does all of these.

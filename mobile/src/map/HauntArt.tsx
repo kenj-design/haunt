@@ -28,8 +28,11 @@ const DENSITY = 1.5
 
 export type Size = Pick<Box, 'width' | 'height'>
 
+/** What decides the look of a place's fog. */
+export type Shroud = Pick<Haunt, 'id' | 'shroudPath' | 'shroudSeed' | 'shroudTemperament'>
+
 /** The parts of the shader's input that never change for a haunt. */
-export function useShroud(haunt: Haunt) {
+export function useShroud(haunt: Shroud) {
   return useMemo(() => {
     const path = haunt.shroudPath && haunt.shroudPath.length > 1 ? haunt.shroudPath : []
     const count = Math.min(SHAPE_POINTS, path.length)
@@ -48,7 +51,7 @@ export function useShroud(haunt: Haunt) {
 }
 
 /** Living fog, sized on the UI thread so it keeps up with a pinch. */
-export function Fog({ haunt, size, clock }: { haunt: Haunt; size: SharedValue<Size>; clock: SharedValue<number> }) {
+export function Fog({ haunt, size, clock }: { haunt: Shroud; size: SharedValue<Size>; clock: SharedValue<number> }) {
   const shroud = useShroud(haunt)
   const drawn = useDerivedValue(() => {
     const { width, height } = size.value
@@ -82,7 +85,7 @@ export function Fog({ haunt, size, clock }: { haunt: Haunt; size: SharedValue<Si
 }
 
 /** The mark a place earns once you have been: what its finder drew, in a loose ring. */
-export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1 }: { path?: NormalizedPoint[]; size?: number; weight?: number }) {
+export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1, bare = false }: { path?: NormalizedPoint[]; size?: number; weight?: number; /** Without the ring. */ bare?: boolean }) {
   const line = path
     .map(({ x, y, move }, index) => `${index === 0 || move ? 'M' : 'L'} ${x * 40} ${y * 40}`)
     .join(' ')
@@ -92,7 +95,7 @@ export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1 }: { 
     <Svg width={size} height={size} viewBox="0 0 40 40" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* A dark edge, so the drawing reads over a pale road. */}
       <Path d={line} stroke="#000" strokeOpacity={0.6} strokeWidth={3.5 * weight} />
-      <Path d={ring} stroke="#f1f0eb" strokeWidth={0.8 * weight} opacity={0.65} />
+      {!bare && <Path d={ring} stroke="#f1f0eb" strokeWidth={0.8 * weight} opacity={0.65} />}
       <Path d={line} stroke="#f1f0eb" strokeWidth={1.5 * weight} />
     </Svg>
   )

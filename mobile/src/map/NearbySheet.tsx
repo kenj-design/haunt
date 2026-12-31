@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 import type { Haunt } from '@haunt/domain'
 import { CloseIcon } from '../components/icons'
+import { InkButton } from '../components/ink'
 import { RoundButton } from '../components/ui'
 import { color, floatMargin } from '../theme'
 import { PlaceRow } from './PlaceCard'
@@ -21,12 +22,14 @@ export function NearbySheet({
   open,
   onClose,
   onPick,
+  onLeave,
 }: {
   haunts: Haunt[]
   viewer: string
   open: boolean
   onClose: () => void
   onPick: (haunt: Haunt) => void
+  onLeave: () => void
 }) {
   const screen = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -71,7 +74,10 @@ export function NearbySheet({
       </GestureDetector>
       <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         {haunts.length === 0 && (
-          <Text style={styles.empty}>nothing close by yet. wait for a friend to pass you one of theirs.</Text>
+          <View>
+            <Text style={styles.empty}>nothing close by yet. leave one where you are, or wait for a friend to pass you theirs.</Text>
+            <InkButton onPress={onLeave}>leave a haunt</InkButton>
+          </View>
         )}
         {haunts.map((haunt) => (
           <PlaceRow key={haunt.id} haunt={haunt} viewer={viewer} onPress={() => onPick(haunt)} />

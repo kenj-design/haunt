@@ -3,6 +3,7 @@ import { DarkTheme, NavigationContainer } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import HauntScreen from './screens/HauntScreen'
+import LeaveScreen from './screens/LeaveScreen'
 import LineageScreen from './screens/LineageScreen'
 import MapScreen from './screens/MapScreen'
 import PhotosScreen from './screens/PhotosScreen'
@@ -10,7 +11,9 @@ import { useApp } from './state/AppState'
 import { color } from './theme'
 
 export type Screens = {
-  Map: undefined
+  /** `show` opens a place's card on the map, such as one just left. */
+  Map: { show?: string } | undefined
+  Leave: undefined
   /** `opening` when the note was unsealed on the way in, so the fog still lifts. */
   Haunt: { id: string; opening?: boolean }
   Lineage: { id: string }
@@ -31,6 +34,7 @@ export function Navigator() {
     <NavigationContainer theme={theme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Map" component={Map} />
+        <Stack.Screen name="Leave" component={LeaveScreen} />
         <Stack.Screen name="Haunt" component={HauntScreen} />
         <Stack.Screen name="Lineage" component={LineageScreen} />
         <Stack.Screen name="Photos" component={PhotosScreen} options={{ presentation: 'fullScreenModal', animation: 'fade' }} />

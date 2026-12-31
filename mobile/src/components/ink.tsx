@@ -55,14 +55,17 @@ export function InkButton({
   )
 }
 
-export function Pill({ label }: { label: string }) {
+/** `on` is off only while choosing: a tag a place has is always filled in. */
+export function Pill({ label, on = true }: { label: string; on?: boolean }) {
   return (
     <View style={styles.pill}>
-      <View style={[StyleSheet.absoluteFill, styles.pillFill]} pointerEvents="none">
-        <SvgXml xml={scribble} width="100%" height="100%" />
-      </View>
-      <Drawn xml={pillLine} />
-      <Text style={styles.pillText}>{label}</Text>
+      {on && (
+        <View style={[StyleSheet.absoluteFill, styles.pillFill]} pointerEvents="none">
+          <SvgXml xml={scribble} width="100%" height="100%" />
+        </View>
+      )}
+      <View style={[StyleSheet.absoluteFill, !on && styles.pillEmpty]}><Drawn xml={pillLine} /></View>
+      <Text style={[styles.pillText, !on && styles.pillOff]}>{label}</Text>
     </View>
   )
 }
@@ -116,6 +119,8 @@ const styles = StyleSheet.create({
   pill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 15, paddingVertical: 7 },
   pillFill: { borderRadius: 17, overflow: 'hidden', backgroundColor: '#232326' },
   pillText: { color: '#fff', fontSize: 12, fontWeight: '500' },
+  pillEmpty: { opacity: 0.55 },
+  pillOff: { color: 'rgba(240,240,243,0.7)' },
   avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(235,235,238,0.46)', backgroundColor: '#1a1a1d' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: color.page },
   title: { flex: 1, color: color.ink, fontSize: 20, fontWeight: '600', letterSpacing: -0.5 },
