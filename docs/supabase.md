@@ -326,7 +326,7 @@ bare in new migrations and set the search path to `extensions, public, pg_temp`.
 ## Invites to one place
 
 `0019_haunt_invites.sql` lets someone hand a place to a person who isn't on Haunt.
-**Not applied to the live project yet.** Until it is, the apps say it isn't ready.
+Applied to the live project on 2026-12-31, and tested there the same way.
 
 - **`make_invite`** follows the rules of a pass, and returns a code for the link. Only
   a fingerprint of the code is kept. An invite works once, for 30 days, twenty a day.
