@@ -1430,7 +1430,7 @@ def drawing_wall():
             bx = x + rng.uniform(-1.5, 1.5)
             tufts.append(((bx, 129.5), (bx + rng.uniform(-1.2, 1.2), 129.5 - rng.uniform(2.5, 4.5))))
     D.cut(tufts, 1350, 200, w=0.7, color=LINE)
-    # all of you, still sitting there in broken outline, legs over the front:
+    # all of you, still sitting there in broken outline:
     # tall and small, long hair and short, one in a cap, leaning on each other
     def sitter(cx, sc, hair, tilt, t, build=1.0):
         seat = 97.0
@@ -1464,13 +1464,6 @@ def drawing_wall():
         # hands on the ledge either side
         for side in (-1, 1):
             faint(D, at([(cx + side * hip, seat - 0.4), (cx + side * (hip + 3), seat)]), t + 300, w=1.3)
-        # legs over the front, shorter for the small ones, swinging a little apart
-        knee = seat + 5
-        for k, dx in enumerate((-3.2 * sc, 1.4 * sc)):
-            x = cx + dx + rng.uniform(-0.6, 0.6)
-            foot = knee + 12 * sc + rng.uniform(-1, 1)
-            faint(D, [(x, knee), (x + rng.uniform(-0.8, 0.8), foot)], t + 360 + k * 40, w=1.3, color=BLACK)
-            faint(D, [(x - 0.6, foot + 0.4), (x + 3.2, foot + 0.6)], t + 420 + k * 40, w=1.3, color=BLACK)
 
     t0 = 1400
     sitter(36, 0.95, "long", 5, t0)
