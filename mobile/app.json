@@ -9,6 +9,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#000000",
     "ios": {
+      "icon": "./assets/haunt.icon",
       "bundleIdentifier": "app.haunt.mobile",
       "supportsTablet": false,
       "infoPlist": {
@@ -19,7 +20,7 @@
       "package": "app.haunt.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/icon.png"
+        "foregroundImage": "./assets/icon-adaptive.png"
       }
     },
     "plugins": [

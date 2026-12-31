@@ -316,4 +316,11 @@ splash: on black and drifting fog, the word writes itself in stroke by
 stroke, in the order a hand would, and holds. `wordmark()` in
 `scripts/gen-art.py` draws it twice: animated into the splash, and still into
 `src/art/brand/wordmark.svg` for the
-map's top bar. The app icon (`public/icon-512.png`) is not yet redrawn.
+map's top bar.
+
+The app icon is a ghost standing in its zone, its hem drawn down to a point like
+a map pin. There are two drawings of it. iPhone gets Liquid Glass, from
+`mobile/assets/haunt.icon`, which opens in Icon Composer. Android and the web get
+a flat one with the shadow carved in, from `src/art/brand/icon.svg`;
+`scripts/gen-icon.py` exports it to every PNG. The other designs tried are in
+`reference/icon-options/`.
