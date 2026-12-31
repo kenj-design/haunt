@@ -1,8 +1,7 @@
 /**
  * What the fog lifts onto once a place has been left.
  *
- * It shows the place as the server has it, so it can only ever name one that
- * really landed.
+ * A place left without a signal says so: nobody else can see it yet.
  */
 import { useEffect } from 'react'
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -12,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Haunt } from '@haunt/domain'
 import { InkButton } from '../components/ink'
 import { Sign } from '../map/HauntArt'
+import { useApp } from '../state/AppState'
 import { color, column } from '../theme'
 import { PhotoFan } from './Photos'
 import type { Photo } from './Photos'
@@ -25,6 +25,8 @@ export function Aftermath({ haunt, photos, onPass, onOpen, onMap }: {
   onMap: () => void
 }) {
   const insets = useSafeAreaInsets()
+  const { waiting } = useApp()
+  const unsent = waiting.some(({ change }) => change.kind === 'drop' && change.hauntId === haunt.id)
   useEffect(() => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     AccessibilityInfo.announceForAccessibility(`left in the fog. ${haunt.name} is here`)
@@ -42,7 +44,9 @@ export function Aftermath({ haunt, photos, onPass, onOpen, onMap }: {
           )}
           <Text style={styles.title} accessibilityRole="header">left in the fog</Text>
           <Text style={styles.words}>
-            <Text style={styles.name}>{haunt.name}</Text> is here. Friends see its name in a {haunt.zone.radiusM} m area. Others see fog.
+            <Text style={styles.name}>{haunt.name}</Text> {unsent
+              ? 'is saved on this phone. It goes on the map for others once you’re back online.'
+              : `is here. Friends see its name in a ${haunt.zone.radiusM} m area. Others see fog.`}
           </Text>
           {haunt.arrivalNoteKind && <Text style={styles.small}>your note opens on arrival</Text>}
           <View style={styles.next}>

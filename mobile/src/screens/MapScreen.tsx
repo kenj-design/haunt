@@ -23,6 +23,7 @@ import { hauntMapStyle } from '@haunt/lib/mapStyle'
 import { wordmark } from '../art/generated'
 import { TabBar } from '../components/TabBar'
 import { LocateIcon, PlusIcon } from '../components/icons'
+import { OfflineLine, useOfflineWords } from '../components/OfflineLine'
 import { RoundButton } from '../components/ui'
 import { HauntMarker } from '../map/HauntMarker'
 import { MissedVisit } from '../map/MissedVisit'
@@ -60,8 +61,11 @@ const CREDIT_MS = 5000
 
 export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const { location, locate } = useApp()
+  const offline = useOfflineWords()
   const insets = useSafeAreaInsets()
   const screen = useWindowDimensions()
+  /** Where notices start: under the name, and under the offline line when there is one. */
+  const below = insets.top + (offline ? 104 : 64)
   const viewer = snapshot.user.handle
   const map = useRef<MapRef>(null)
   const camera = useRef<CameraRef>(null)
@@ -292,8 +296,9 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
         <SvgXml xml={wordmark} width={84} height={42} />
       </View>
 
+      <OfflineLine style={[styles.offline, { top: insets.top + 60 }]} />
       {(failed || haunts.length === 0) && (
-        <View style={[styles.notice, { top: insets.top + 64 }]} pointerEvents="none">
+        <View style={[styles.notice, { top: below }]} pointerEvents="none">
           <Text style={styles.noticeText}>
             {failed ? 'the map couldn’t load. check your connection' : 'no places here yet'}
           </Text>
@@ -301,7 +306,7 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
       )}
 
       {missed && (
-        <MissedVisit key={missed.id} haunt={missed} top={insets.top + 64} onArrived={(haunt) => navigation.navigate('Haunt', { id: haunt.id, opening: true })} />
+        <MissedVisit key={missed.id} haunt={missed} top={below} onArrived={(haunt) => navigation.navigate('Haunt', { id: haunt.id, opening: true })} />
       )}
 
       <View style={[styles.dock, { bottom: Math.max(16, insets.bottom) }]} pointerEvents="box-none">
@@ -360,6 +365,7 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', left: 20 },
   notice: { position: 'absolute', alignSelf: 'center', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: color.glass },
   noticeText: { color: color.ink2, fontSize: 13 },
+  offline: { position: 'absolute', left: 0, right: 0 },
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   credit: { position: 'absolute', bottom: 66, color: 'rgba(255,255,255,0.7)', fontSize: 11 },
   tools: { position: 'absolute', right: 18, bottom: 6, gap: 12 },

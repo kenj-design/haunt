@@ -198,7 +198,7 @@ function Page({ haunt, count, onClose, onOpen }: { haunt: Haunt; count: string; 
             {photos.map((photo, place) => (
               <View key={photo} style={[styles.photo, PLACES[place]]}>
                 <Image
-                  source={{ uri: photo }}
+                  source={{ uri: photo, cache: 'force-cache' }}
                   style={styles.image}
                   resizeMode="cover"
                   accessible

@@ -1,8 +1,8 @@
 /**
  * Passing a haunt to one person: who, then why.
  *
- * It only says it was passed once the server has it. A pass always carries a
- * note, and the server refuses one without.
+ * A pass made without a signal says it is still on the phone. A pass always
+ * carries a note, and the server refuses one without.
  */
 import { useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
@@ -17,8 +17,9 @@ import type { Haunt } from '@haunt/domain'
 import { bench } from '../art/generated'
 import { Empty } from '../components/Empty'
 import { GonePlace } from '../components/GonePlace'
+import { Header } from '../components/Header'
 import { SendIcon } from '../components/icons'
-import { Header, InkButton, Panel } from '../components/ink'
+import { InkButton, Panel } from '../components/ink'
 import { FormNote } from '../components/ui'
 import { Artwork } from '../map/HauntArt'
 import type { Navigation, Screens } from '../navigation'
@@ -49,7 +50,7 @@ export default function PassScreen({ route, navigation }: NativeStackScreenProps
 }
 
 function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
-  const { passHaunt } = useApp()
+  const { passHaunt, waiting } = useApp()
   const navigation = useNavigation<Navigation>()
   const insets = useSafeAreaInsets()
   const page = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -88,13 +89,16 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
   }
 
   if (step === 'done') {
+    const unsent = waiting.some(({ change }) => change.kind === 'pass' && change.hauntId === haunt.id && change.toHandle === to)
     return (
       <View style={[styles.page, styles.done]}>
         <Animated.View entering={FadeIn.duration(480)} style={[column, styles.middle]} accessibilityLiveRegion="polite">
           <View style={styles.sent}><SendIcon size={24} tint={color.ink} /></View>
           <Text style={styles.big} accessibilityRole="header">passed to {to}</Text>
           <Text style={[styles.words, styles.center]}>
-            {haunt.name} is theirs to find now. They can see {seen(haunt)} and your note. The exact spot, and the note waiting there, stay sealed until they make it.
+            {unsent
+              ? `Saved on this phone. ${haunt.name} reaches them once you’re back online.`
+              : `${haunt.name} is theirs to find now. They can see ${seen(haunt)} and your note. The exact spot, and the note waiting there, stay sealed until they make it.`}
           </Text>
           <View style={styles.wide}>
             <InkButton onPress={() => navigation.popTo('Map')}>back to the map</InkButton>

@@ -8,38 +8,68 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import { AppState as NativeAppState } from 'react-native'
 import * as Location from 'expo-location'
-import { alreadyLanded, sendChange } from '@haunt/data/changes'
+import * as Network from 'expo-network'
+import { alreadyLanded, sendChange, showChange } from '@haunt/data/changes'
 import type { Change } from '@haunt/data/changes'
-import type { AuthGateway } from '@haunt/data/auth'
+import type { AuthGateway, AuthSession } from '@haunt/data/auth'
 import { toDataError } from '@haunt/data/dataSource'
 import type { AppSnapshot, HauntDataSource } from '@haunt/data/dataSource'
+import { sortWaiting } from '@haunt/data/outbox'
+import type { WaitingChange } from '@haunt/data/outbox'
 import { createSupabaseAuthGateway } from '@haunt/data/supabase/supabaseAuthGateway'
 import { clearCachedPosition, createSupabaseDataSource } from '@haunt/data/supabase/supabaseDataSource'
+import { newHauntFromDraft } from '@haunt/domain'
 import type { Haunt, HauntDraft } from '@haunt/domain'
+import { requestUserLocation } from '@haunt/lib/geo'
 import type { UserLocation } from '@haunt/lib/geo'
+import { photoShelf } from '../platform/photoShelf'
 import { forgetSession } from '../platform/supabaseClient'
+import { createOutbox, subjectOf } from './outbox'
+import { readSaved, removeSaved, writeSaved } from './saved'
+import { sendWaiting } from './sendWaiting'
 
-type Status = 'loading' | 'signed-out' | 'needs-handle' | 'ready' | 'error'
+type Status = 'loading' | 'signed-out' | 'welcome' | 'ready' | 'error'
+/** `trouble` is a server that answers, but not with anything usable. */
+export type Connection = 'fine' | 'offline' | 'trouble'
+
+/** How often to try again while something is unsent or out of date. */
+const RETRY_MS = 30_000
 
 interface AppValue {
   status: Status
   bootError: string | null
+  /** Why the sign-in page is up when nobody pressed sign out. */
+  signedOutNote: string | null
+  /** What the server last said, with anything still waiting to be sent laid over it. */
   snapshot: AppSnapshot | null
-  /** The username just signed in with, offered as a first guess at a handle. */
+  connection: Connection
+  /** What this phone has done that the server hasn't heard about, oldest first. */
+  waiting: WaitingChange[]
+  retryChange: (id: string) => void
+  /** Lets go of a change, and of whatever could only have followed it. */
+  discardChange: (id: string) => void
+  /** The username signed in with. Private, unlike the handle. */
   username: string | null
   location: UserLocation | null
   retry: () => void
   signIn: (username: string, password: string) => Promise<void>
   createAccount: (username: string, password: string) => Promise<void>
+  /** Makes the handle theirs. The welcome stays up until `finishWelcome`. */
   claimHandle: (handle: string) => Promise<void>
+  finishWelcome: () => void
   signOut: () => Promise<void>
   /** Resolves false when there was no position to be had. */
   locate: () => Promise<boolean>
-  /** Checks where the phone is, and unseals the note if it's close enough. Throws with why not. */
-  arrive: (hauntId: string) => Promise<void>
+  /*
+   * Everything below is sent now if it can be, and kept on the phone if it can't.
+   * Either way it counts as done; `waiting` tells the two apart. It throws only
+   * when the server says no, or the phone won't keep it.
+   */
+  /** Checks where the phone is, and unseals the note if it's close enough. False if that has to wait for a signal. */
+  arrive: (hauntId: string) => Promise<boolean>
   logVisit: (hauntId: string) => Promise<void>
   /**
-   * Leaves a place, and resolves with it as the server has it. Throws with why not.
+   * Leaves a place, and resolves with it.
    * Trying again with the same id can only ever make one place.
    */
   leaveHaunt: (draft: HauntDraft, hauntId: string) => Promise<Haunt>
@@ -68,17 +98,16 @@ export function useApp(): AppValue {
 const spoken = (failure: ReturnType<typeof toDataError>) =>
   failure.code === 'network' ? new Error('no connection. try again in a moment') : failure
 
-/** What a change is about, whatever its words: a retry may carry an edited note. */
-const subjectOf = (change: Change) =>
-  [change.kind, 'hauntId' in change && change.hauntId, 'toHandle' in change && change.toHandle, 'handle' in change && change.handle].join(' ')
-
-const statusFor = (snapshot: AppSnapshot): Status => (snapshot.onboarded ? 'ready' : 'needs-handle')
+const statusFor = (snapshot: AppSnapshot): Status => (snapshot.onboarded ? 'ready' : 'welcome')
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [bootError, setBootError] = useState<string | null>(null)
-  const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null)
-  const [username, setUsername] = useState<string | null>(null)
+  const [signedOutNote, setSignedOutNote] = useState<string | null>(null)
+  /** Only ever what the server said, so a refused change has nothing to undo. */
+  const [server, setServer] = useState<AppSnapshot | null>(null)
+  const [session, setSession] = useState<AuthSession | null>(null)
+  const [connection, setConnection] = useState<Connection>('fine')
   const [location, setLocation] = useState<UserLocation | null>(null)
 
   const backend = useRef<{ auth: AuthGateway; data: HauntDataSource } | null>(null)
@@ -86,6 +115,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const visit = useRef(0)
   /** Goes up around every change, so a refresh begun before one can't undo it. */
   const edits = useRef(0)
+
+  const [outbox] = useState(() => createOutbox(localStorage, photoShelf))
+  const account = useRef<string | null>(null)
+  const [waiting, setWaiting] = useState<WaitingChange[]>([])
+  const waitingNow = useRef<WaitingChange[]>([])
+  const readWaiting = useCallback(() => {
+    waitingNow.current = account.current ? outbox.all(account.current) : []
+    setWaiting(waitingNow.current)
+  }, [outbox])
+  const snapshot = useMemo(
+    () => server && sortWaiting(waiting).ready.reduce<AppSnapshot>((now, { change }) => ({ ...now, ...showChange(change, now) }), server),
+    [server, waiting],
+  )
 
   /** Changes whose sending failed: they may have gone through all the same. */
   const doubtful = useRef(new Set<string>())
@@ -96,21 +138,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return backend.current
   }, [])
 
-  const leave = useCallback(async () => {
+  const leave = useCallback(async (unasked = false) => {
     visit.current += 1
+    const unsent = waitingNow.current.length > 0
     await connect().auth.signOut().catch(() => undefined)
     forgetSession()
     clearCachedPosition()
     doubtful.current.clear()
     underway.current.clear()
-    setSnapshot(null)
-    setUsername(null)
+    // What hasn't been sent stays on the phone, for when this account comes back.
+    removeSaved()
+    account.current = null
+    readWaiting()
+    setServer(null)
+    setSession(null)
+    setConnection('fine')
     setLocation(null)
+    setSignedOutNote(
+      unasked ? `You’ve been signed out. Sign in again to carry on.${unsent ? ' What hasn’t been sent is still on this phone.' : ''}` : null,
+    )
     setStatus('signed-out')
-  }, [connect])
+  }, [connect, readWaiting])
+
+  const enter = useCallback((who: AuthSession, seen: AppSnapshot) => {
+    account.current = who.userId
+    setSession(who)
+    readWaiting()
+    setServer(seen)
+    setStatus(statusFor(seen))
+  }, [readWaiting])
+
+  /** Whether what's on screen came from the phone and is still to be checked. */
+  const unchecked = useRef(false)
 
   const load = useCallback(async () => {
     const current = ++visit.current
+    const saved = readSaved()
+    unchecked.current = !!saved
+    if (saved) {
+      // Straight to the map, signal or not. The first refresh follows at once.
+      setConnection(navigator.onLine ? 'fine' : 'offline')
+      enter(saved.session, saved.snapshot)
+      return
+    }
     setStatus('loading')
     setBootError(null)
     try {
@@ -121,81 +191,179 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setStatus('signed-out')
         return
       }
-      setUsername(session.username)
       const loaded = await data.loadSnapshot()
       if (current !== visit.current) return
-      setSnapshot(loaded)
-      setStatus(statusFor(loaded))
+      setConnection('fine')
+      enter(session, loaded)
     } catch (cause) {
       if (current !== visit.current) return
       const failure = toDataError(cause, "couldn't reach your places")
       if (failure.code === 'signed-out') {
         // The account behind this session is gone, so trying again can't help.
-        await leave().catch(() => setStatus('signed-out'))
+        await leave(true).catch(() => setStatus('signed-out'))
         return
       }
       setBootError(failure.message)
       setStatus('error')
     }
-  }, [connect, leave])
+  }, [connect, enter, leave])
 
   useEffect(() => {
     void load()
   }, [load])
 
-  const locate = useCallback(async () => {
-    const current = visit.current
-    const before = edits.current
-    // A refusal is remembered for a minute, and settings may have changed since.
-    clearCachedPosition()
-    const result = await connect().data.requestLocation()
-    if (current !== visit.current) return false
-    if (before === edits.current) setSnapshot(result.snapshot)
-    if (result.location) setLocation(result.location)
-    return result.location !== null
-  }, [connect])
+  useEffect(() => {
+    if (server?.onboarded && session) writeSaved({ session, snapshot: server })
+  }, [server, session])
+
+  const refreshAgain = useRef<() => void>(() => undefined)
+  const flushing = useRef(false)
 
   /**
-   * Sends one change and folds in what the server says happened.
+   * Takes in a fresh answer, then sends what was waiting when it was asked for.
    *
-   * A lost answer looks the same as a lost request, so after any failure the next
-   * try asks the server first. Otherwise a retry could tell a friend twice.
+   * An answer from before the latest change is thrown away: it can't say whether
+   * that change landed.
    */
-  const sendOnce = useCallback(async (change: Change) => {
+  const reading = useCallback(async (read: (data: HauntDataSource) => Promise<AppSnapshot>) => {
+    const { data } = connect()
     const current = visit.current
+    const before = edits.current
+    const ids = new Set(sortWaiting(waitingNow.current).ready.map(({ id }) => id))
+    const fresh = await read(data)
+    if (current !== visit.current) return
+    setConnection('fine')
+    if (before !== edits.current) {
+      if (sortWaiting(waitingNow.current).ready.length) refreshAgain.current()
+      return
+    }
+    setServer(fresh)
+    unchecked.current = false
+    const who = account.current
+    if (!ids.size || !who || flushing.current) return
+    flushing.current = true
+    const change = (act: () => void) => {
+      edits.current += 1
+      act()
+      readWaiting()
+    }
+    try {
+      const ended = await sendWaiting({
+        source: data,
+        fresh,
+        ids,
+        waiting: () => (current === visit.current ? waitingNow.current : null),
+        settle: (id, patch) => change(() => {
+          outbox.forget(who, [id])
+          if (patch) setServer((now) => now && { ...now, ...patch(now) })
+        }),
+        refuse: (id, why) => change(() => outbox.refuse(who, id, why)),
+      })
+      if (current !== visit.current) return
+      if (ended === 'offline') setConnection('offline')
+      else if (ended === 'signed-out') await leave(true)
+      // Something done while these were on their way.
+      else if (sortWaiting(waitingNow.current).ready.length) refreshAgain.current()
+    } finally {
+      flushing.current = false
+    }
+  }, [connect, leave, outbox, readWaiting])
+
+  const locate = useCallback(async () => {
+    const current = visit.current
+    // A refusal is remembered for a minute, and settings may have changed since.
+    clearCachedPosition()
+    let found: UserLocation | null = null
+    try {
+      await new Promise<void>((resolve, reject) => {
+        void reading(async (data) => {
+          const result = await data.requestLocation()
+          found = result.location
+          // The position is ready now. Sending what's waiting can take its time.
+          setTimeout(resolve)
+          return result.snapshot
+        }).catch(reject)
+      })
+    } catch (cause) {
+      const { code } = toDataError(cause, '')
+      if (code !== 'network' && navigator.onLine) throw cause
+      if (current !== visit.current) return false
+      setConnection('offline')
+      // The phone knows where it is without any help.
+      found = await requestUserLocation({ enableHighAccuracy: true, timeout: 8_000, maximumAge: 60_000 })
+    }
+    if (current !== visit.current) return false
+    if (found) setLocation(found)
+    return found !== null
+  }, [reading])
+
+  /**
+   * Sends one change, or keeps it on the phone if there is no connection.
+   *
+   * Once anything is waiting, whatever comes after waits behind it: a pass of a
+   * place that hasn't been made yet has to arrive second. A lost answer looks the
+   * same as a lost request, so a second try always asks the server first.
+   */
+  const sendOnce = useCallback(async (change: Change): Promise<Haunt | undefined> => {
+    const current = visit.current
+    const who = account.current
+    if (!who) throw new Error('you are signed out')
     const { data } = connect()
     const subject = subjectOf(change)
+    const take = (patch: (now: AppSnapshot) => Partial<AppSnapshot>) => {
+      doubtful.current.delete(subject)
+      if (current !== visit.current) return
+      setConnection('fine')
+      setServer((now) => now && { ...now, ...patch(now) })
+      // It worked this time, so an earlier refusal of the same thing is over.
+      const over = waitingNow.current.filter((item) => item.refused !== undefined && subjectOf(item.change) === subject)
+      if (over.length) {
+        outbox.forget(who, over.map(({ id }) => id))
+        readWaiting()
+        refreshAgain.current()
+      }
+    }
     edits.current += 1
     try {
-      if (doubtful.current.has(subject)) {
-        const fresh = await data.loadSnapshot()
-        if (alreadyLanded(change, fresh)) {
-          doubtful.current.delete(subject)
-          if (current === visit.current) setSnapshot(fresh)
-          return 'hauntId' in change ? fresh.haunts.find(({ id }) => id === change.hauntId) : undefined
+      if (navigator.onLine && sortWaiting(waitingNow.current).ready.length === 0) {
+        try {
+          if (doubtful.current.has(subject)) {
+            const fresh = await data.loadSnapshot()
+            if (alreadyLanded(change, fresh)) {
+              take(() => fresh)
+              return 'hauntId' in change ? fresh.haunts.find(({ id }) => id === change.hauntId) : undefined
+            }
+          }
+          const { patch, haunt } = await sendChange(data, change)
+          take(patch)
+          return haunt
+        } catch (cause) {
+          const failure = toDataError(cause, "that didn't go through")
+          // A place meant for one person is gone the moment their visit is saved, so
+          // reading it back fails even though the visit counted.
+          if (change.kind === 'visit' && failure.code === 'not-found') {
+            const fresh = await data.loadSnapshot().catch(() => null)
+            if (fresh && alreadyLanded(change, fresh)) return void take(() => fresh)
+          }
+          if (failure.code !== 'network' && navigator.onLine) {
+            if (current === visit.current) doubtful.current.add(subject)
+            throw failure
+          }
         }
+        if (current === visit.current) setConnection('offline')
+      } else if (!navigator.onLine) setConnection('offline')
+
+      await outbox.keep(who, change).catch(() => {
+        throw new Error('there’s no connection, and this phone couldn’t save that for later')
+      })
+      if (current === visit.current) {
+        readWaiting()
+        if (navigator.onLine) refreshAgain.current()
       }
-      const { patch, haunt } = await sendChange(data, change)
-      if (current === visit.current) setSnapshot((now) => now && { ...now, ...patch(now) })
-      doubtful.current.delete(subject)
-      return haunt
-    } catch (cause) {
-      const failure = toDataError(cause, "that didn't go through")
-      // A place meant for one person is gone the moment their visit is saved, so
-      // reading it back fails even though the visit counted.
-      if (change.kind === 'visit' && failure.code === 'not-found') {
-        const fresh = await data.loadSnapshot()
-        if (alreadyLanded(change, fresh)) {
-          if (current === visit.current) setSnapshot(fresh)
-          return
-        }
-      }
-      if (current === visit.current) doubtful.current.add(subject)
-      throw spoken(failure)
     } finally {
       edits.current += 1
     }
-  }, [connect])
+  }, [connect, outbox, readWaiting])
 
   /** Two quick taps are one change: the second waits for the first's answer. */
   const send = useCallback((change: Change) => {
@@ -210,42 +378,87 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Position is only read here if it was already allowed: no surprise prompts.
   const refresh = useCallback(async () => {
     const current = visit.current
-    const before = edits.current
     try {
       const permission = await Location.getForegroundPermissionsAsync()
-      if (permission.granted) {
-        await locate()
-        return true
-      }
-      const fresh = await connect().data.loadSnapshot()
-      if (current === visit.current && before === edits.current) setSnapshot(fresh)
-      return true
+      if (permission.granted) await locate()
+      else await reading((data) => data.loadSnapshot())
+      return navigator.onLine
     } catch (cause) {
+      if (current !== visit.current) return false
       // What is already on the map is better than an error over it, unless the
       // session has ended: then nothing here would work again until signing in.
       const { code } = toDataError(cause, '')
-      if (code === 'signed-out' && current === visit.current) await leave()
+      if (code === 'signed-out') await leave(true)
+      else setConnection(code === 'network' || !navigator.onLine ? 'offline' : 'trouble')
       return false
     }
-  }, [connect, leave, locate])
+  }, [leave, locate, reading])
+  useEffect(() => {
+    let due: ReturnType<typeof setTimeout> | undefined
+    // On the next turn, so whatever asked for it has finished first.
+    refreshAgain.current = () => {
+      clearTimeout(due)
+      due = setTimeout(() => void refresh(), 50)
+    }
+    return () => clearTimeout(due)
+  }, [refresh])
 
   // Coming back to the app is when friends' new places should have appeared.
   useEffect(() => {
     if (status !== 'ready') return
-    void Location.getForegroundPermissionsAsync().then((permission) => {
-      if (permission.granted) void refresh()
-    }, () => undefined)
+    void Location.getForegroundPermissionsAsync().catch(() => null).then((permission) => {
+      const left = sortWaiting(waitingNow.current).ready.length > 0
+      if (permission?.granted || unchecked.current || left) void refresh()
+    })
     const listener = NativeAppState.addEventListener('change', (state) => {
       if (state === 'active') void refresh()
     })
-    return () => listener.remove()
+    let online = navigator.onLine
+    const network = Network.addNetworkStateListener(() => {
+      if (online === navigator.onLine) return
+      online = navigator.onLine
+      if (online) void refresh()
+      else setConnection('offline')
+    })
+    return () => {
+      listener.remove()
+      network.remove()
+    }
   }, [status, refresh])
 
+  const behind = connection !== 'fine' || sortWaiting(waiting).ready.length > 0
+  useEffect(() => {
+    if (status !== 'ready' || !behind) return
+    const timer = setInterval(() => {
+      if (navigator.onLine && NativeAppState.currentState === 'active') void refresh()
+    }, RETRY_MS)
+    return () => clearInterval(timer)
+  }, [behind, refresh, status])
+
+  const username = session?.username ?? null
   const value = useMemo<AppValue>(
     () => ({
       status,
       bootError,
+      signedOutNote,
       snapshot,
+      connection,
+      waiting,
+      retryChange: (id) => {
+        if (!account.current) return
+        outbox.refuse(account.current, id, undefined)
+        readWaiting()
+        refreshAgain.current()
+      },
+      discardChange: (id) => {
+        const target = waitingNow.current.find((item) => item.id === id)
+        if (!target || !account.current) return
+        const place = 'hauntId' in target.change ? target.change.hauntId : null
+        const { held } = sortWaiting(waitingNow.current)
+        const followers = held.filter(({ change }) => 'hauntId' in change && change.hauntId === place)
+        outbox.forget(account.current, [target, ...followers].map((item) => item.id))
+        readWaiting()
+      },
       username,
       location,
       locate,
@@ -259,17 +472,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await load()
       },
       claimHandle: async (handle) => {
-        const claimed = await connect().data.completeOnboarding(`@${handle}`)
-        setSnapshot(claimed)
-        setStatus(statusFor(claimed))
+        try {
+          setServer(await connect().data.completeOnboarding(`@${handle}`))
+        } catch (cause) {
+          throw spoken(toDataError(cause, "couldn't claim that handle"))
+        }
       },
-      signOut: leave,
+      finishWelcome: () => setStatus('ready'),
+      signOut: () => leave(),
       arrive: async (hauntId) => {
         const fix = await connect().data.readArrivalFix()
-        await send({ kind: 'arrive', hauntId, fix })
+        return !!(await send({ kind: 'arrive', hauntId, fix }))
       },
       logVisit: async (hauntId) => void (await send({ kind: 'visit', hauntId })),
-      leaveHaunt: async (draft, hauntId) => (await send({ kind: 'drop', hauntId, draft }))!,
+      leaveHaunt: async (draft, hauntId) =>
+        (await send({ kind: 'drop', hauntId, draft })) ?? newHauntFromDraft(draft, { id: hauntId, finderHandle: server?.user.handle ?? '' }),
       dismissMissedVisit: async (hauntId) => void (await send({ kind: 'dismiss', hauntId })),
       passHaunt: async (hauntId, toHandle, note) => void (await send({ kind: 'pass', hauntId, toHandle, note })),
       addStory: async (hauntId, story) => void (await send({ kind: 'share', hauntId, story })),
@@ -286,12 +503,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             throw failure.code === 'unknown' ? new Error('that isn’t your current password') : failure
           })
         }
-        const session = await auth.setCredentials(name, password, currentPassword)
-        setUsername(session.username)
+        setSession(await auth.setCredentials(name, password, currentPassword))
       },
       refresh,
     }),
-    [status, bootError, snapshot, username, location, locate, load, connect, leave, send, refresh],
+    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

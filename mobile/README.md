@@ -54,8 +54,8 @@ style are imported from there, not copied, so **a change in `src/domain`,
 - The server decides whether someone has arrived, and sends the note only then.
   Nothing on the phone can show it early.
 - The fog over a note is the map's own shader. `u_clear` lifts it.
-- Arriving needs precise location and a connection. The web app can hold an
-  arrival until it is back online; this one asks people to try again.
+- Arriving needs precise location. With no connection the phone keeps the arrival
+  and its position, and the note opens once the server has agreed.
 
 ## Leaving a haunt
 
@@ -76,6 +76,26 @@ style are imported from there, not copied, so **a change in `src/domain`,
 - Invites link to the web app, since the phone app isn't in the stores. Set
   `EXPO_PUBLIC_WEB_URL` to point them somewhere else.
 
+## The welcome
+
+- It shows until an account has a handle: six pages, then six steps. The words are
+  in `src/welcome/pages.ts`.
+- The drawings come from the web app. `scripts/build-art.mjs` turns them into
+  `src/art/welcome.ts`, so change them there and run it again.
+
+## Offline
+
+- `src/state/saved.ts` keeps the last thing the server said, so the app opens at
+  once. `src/state/outbox.ts` keeps what hasn't been sent, separately for each
+  account, and signing out leaves it on the phone.
+- Waiting photos are copied into the app's own folder by
+  `src/platform/photoShelf.ts`, since the originals can be cleared away.
+- Before sending, `src/state/sendWaiting.ts` reads the server's side again and skips
+  whatever already landed. Changes go oldest first. One the server refuses stays in
+  the list, to try again or let go.
+- Map streets show offline only where the phone has already loaded them.
+
 ## Not here yet
 
-The full welcome and offline use. The web app still does both.
+Nearby alerts, notifications, and what the stores ask for: deleting an account,
+reporting and blocking.

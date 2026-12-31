@@ -176,7 +176,7 @@ export function Artwork({
     <View style={[styles.artwork, { width, height }, style]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {photo && photo !== broken ? (
         <>
-          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(photo)} />
+          <Image source={{ uri: photo, cache: 'force-cache' }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBroken(photo)} />
           <View style={[StyleSheet.absoluteFill, styles.scrim]} />
         </>
       ) : haunt.status === 'visited' && !hidden ? (

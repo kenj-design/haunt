@@ -5,8 +5,9 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import type { NormalizedPoint } from '@haunt/domain'
+import { Header } from '../components/Header'
 import { ClearIcon, PencilIcon, UndoIcon } from '../components/icons'
-import { Header, InkButton } from '../components/ink'
+import { InkButton } from '../components/ink'
 import { color, column } from '../theme'
 import { begin, extend, finish, undo } from './strokes'
 

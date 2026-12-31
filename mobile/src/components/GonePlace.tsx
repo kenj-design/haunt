@@ -2,7 +2,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { SvgXml } from 'react-native-svg'
 import { archway } from '../art/generated'
 import { color } from '../theme'
-import { Header, InkButton } from './ink'
+import { Header } from './Header'
+import { InkButton } from './ink'
 
 /**
  * What a screen about one haunt shows when that haunt is no longer there.

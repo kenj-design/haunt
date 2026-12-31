@@ -14,12 +14,16 @@ import type { Haunt } from '@haunt/domain'
 import { LockIcon } from '../components/icons'
 import { Panel } from '../components/ink'
 import { FogSheet } from '../map/HauntArt'
+import { useApp } from '../state/AppState'
 import { color, COLUMN, mono } from '../theme'
 
 const LIFT_MS = 3200
 
 export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: SharedValue<number>; opening?: boolean }) {
-  const sealed = haunt.status === 'locked'
+  const { waiting } = useApp()
+  /** Made it, but the server hasn't been told, and it alone has the words. */
+  const saved = waiting.some(({ change }) => change.kind === 'arrive' && change.hauntId === haunt.id) && haunt.status !== 'locked'
+  const sealed = haunt.status === 'locked' || saved
   // Only a note opened just now makes an entrance; one opened before is just there.
   const [starts] = useState(sealed || opening)
   const width = Math.min(useWindowDimensions().width, COLUMN) - 40
@@ -39,7 +43,7 @@ export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: S
       {sealed ? (
         <View style={styles.sealed}>
           <LockIcon size={16} tint="rgba(236,235,242,0.8)" />
-          <Text style={styles.waiting}>a note waits for you there</Text>
+          <Text style={styles.waiting}>{saved ? 'saved that you made it.\nthe note opens once you’re back online' : 'a note waits for you there'}</Text>
         </View>
       ) : (
         <Animated.View entering={starts ? FadeIn.delay(still ? 0 : 700).duration(still ? 160 : 1400) : undefined}>
@@ -61,7 +65,7 @@ export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: S
 const styles = StyleSheet.create({
   panel: { minHeight: 168, justifyContent: 'center', padding: 24, overflow: 'hidden' },
   sealed: { alignItems: 'center', gap: 10 },
-  waiting: { textAlign: 'center', color: color.noteInk, fontSize: 15, letterSpacing: -0.2, textShadowColor: '#000', textShadowRadius: 8 },
+  waiting: { textAlign: 'center', lineHeight: 22, color: color.noteInk, fontSize: 15, letterSpacing: -0.2, textShadowColor: '#000', textShadowRadius: 8 },
   from: { color: 'rgba(236,235,242,0.62)', fontSize: 13 },
   handle: { fontFamily: mono },
   words: { marginTop: 12, color: color.noteInk, fontSize: 21, fontWeight: '500', lineHeight: 31, letterSpacing: -0.4 },

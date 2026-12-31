@@ -9,7 +9,7 @@ import { useApp } from '../state/AppState'
 const cleanName = (text: string) => text.replace(/[^a-zA-Z0-9._]/g, '').slice(0, 30)
 
 export default function SignIn() {
-  const { signIn, createAccount } = useApp()
+  const { signIn, createAccount, signedOutNote } = useApp()
   const [creating, setCreating] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -69,7 +69,7 @@ export default function SignIn() {
       body={
         creating
           ? 'A username and a password, and nothing else. Keep the password somewhere safe. With no email address on the account, nobody can send you a new one.'
-          : 'Your username and password. No email address, no phone number.'
+          : signedOutNote ?? 'Your username and password. No email address, no phone number.'
       }
     >
       <Field

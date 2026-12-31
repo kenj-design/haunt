@@ -15,8 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isGroupFounded } from '@haunt/domain'
 import type { Haunt } from '@haunt/domain'
 import { GonePlace } from '../components/GonePlace'
+import { Header } from '../components/Header'
 import { ArrowIcon, CalendarIcon, CheckIcon, FootprintsIcon, LockIcon, PeopleIcon, PersonIcon } from '../components/icons'
-import { Avatar, Header, InkButton, Line, Panel, Pill } from '../components/ink'
+import { Avatar, InkButton, Line, Panel, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { FormNote } from '../components/ui'
 import { AddStory } from '../haunt/AddStory'
@@ -130,7 +131,7 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
 
 /** The one thing to do here next. */
 function Actions({ haunt, onLater, onPass }: { haunt: Haunt; onLater: () => void; onPass: () => void }) {
-  const { logVisit } = useApp()
+  const { logVisit, waiting } = useApp()
   const { attempt, busy, error } = useArrival()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -153,7 +154,7 @@ function Actions({ haunt, onLater, onPass }: { haunt: Haunt; onLater: () => void
   if (haunt.status === 'visited') {
     return (
       <View>
-        {saved && <FormNote error={null} hint="visit logged. the keepsake is yours" />}
+        {saved && <FormNote error={null} hint={waiting.some(({ change }) => change.kind === 'visit' && change.hauntId === haunt.id) ? 'saved. the keepsake comes once you’re online' : 'visit logged. the keepsake is yours'} />}
         <InkButton onPress={onPass}>pass this haunt</InkButton>
       </View>
     )

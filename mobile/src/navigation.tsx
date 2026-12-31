@@ -39,9 +39,10 @@ function Map() {
   return snapshot && <MapScreen snapshot={snapshot} />
 }
 
-export function Navigator() {
+/** `leaveFirst` opens on leaving a place, with the map behind it to come back to. */
+export function Navigator({ leaveFirst }: { leaveFirst: boolean }) {
   return (
-    <NavigationContainer theme={theme}>
+    <NavigationContainer theme={theme} initialState={leaveFirst ? { index: 1, routes: [{ name: 'Map' }, { name: 'Leave' }] } : undefined}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Map" component={Map} />
         <Stack.Screen name="Leave" component={LeaveScreen} />

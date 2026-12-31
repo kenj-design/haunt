@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -6,22 +6,33 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Button } from './components/ui'
 import { Navigator } from './navigation'
-import ClaimHandle from './screens/ClaimHandle'
 import SignIn from './screens/SignIn'
+import Welcome from './screens/Welcome'
 import { AppProvider, useApp } from './state/AppState'
 import { color } from './theme'
 
 void SplashScreen.preventAutoHideAsync()
 
 function Screens() {
-  const { status, snapshot, bootError, retry } = useApp()
+  const { status, snapshot, bootError, retry, finishWelcome } = useApp()
+  const [leaveFirst, setLeaveFirst] = useState(false)
   useEffect(() => {
     if (status !== 'loading') void SplashScreen.hideAsync()
+    if (status === 'signed-out') setLeaveFirst(false)
   }, [status])
 
   if (status === 'signed-out') return <SignIn />
-  if (status === 'needs-handle') return <ClaimHandle />
-  if (status === 'ready' && snapshot) return <Navigator />
+  if (status === 'welcome') {
+    return (
+      <Welcome
+        onDone={(leave) => {
+          setLeaveFirst(leave)
+          finishWelcome()
+        }}
+      />
+    )
+  }
+  if (status === 'ready' && snapshot) return <Navigator leaveFirst={leaveFirst} />
   if (status === 'error') {
     return (
       <View style={styles.center}>

@@ -12,6 +12,7 @@ import { BellIcon, KeyIcon, MapIcon, SignOutIcon } from '../components/icons'
 import { Avatar, Panel, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { TabBar } from '../components/TabBar'
+import { OfflineLine } from '../components/OfflineLine'
 import { RoundButton } from '../components/ui'
 import { Sign } from '../map/HauntArt'
 import type { Screens } from '../navigation'
@@ -29,7 +30,7 @@ const showCredit = () =>
   ])
 
 export default function ProfileScreen({ navigation }: NativeStackScreenProps<Screens, 'Profile'>) {
-  const { snapshot, username, signOut, refresh } = useApp()
+  const { snapshot, username, signOut, refresh, waiting } = useApp()
   const insets = useSafeAreaInsets()
   const [refreshing, setRefreshing] = useState(false)
   if (!snapshot) return null
@@ -37,7 +38,7 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
   const mine = haunts.filter(({ finderHandle }) => finderHandle === user.handle).reverse()
 
   const confirmSignOut = () =>
-    Alert.alert('Sign out of this phone?', 'Your places stay where they are. Coming back takes your username and password. There is no other way in.', [
+    Alert.alert('Sign out of this phone?', 'Your places stay where they are. Coming back takes your username and password. There is no other way in.' + (waiting.length ? ' What hasn’t been sent yet stays on this phone, and goes when you sign back in here.' : ''), [
       { text: 'Stay signed in', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ])
@@ -61,6 +62,7 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
           />
         }
       >
+        <OfflineLine />
         <View style={styles.identity}>
           <View style={[styles.bell, { right: Math.max(0, insets.right - 20) }]}>
             <RoundButton label={notificationsUnread ? 'quiet news, something new' : 'quiet news'} onPress={() => navigation.navigate('News')}>

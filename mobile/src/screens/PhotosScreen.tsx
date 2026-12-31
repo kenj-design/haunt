@@ -35,7 +35,7 @@ export default function PhotosScreen({ route, navigation }: NativeStackScreenPro
             showsVerticalScrollIndicator={false}
           >
             <Image
-              source={{ uri: photo }}
+              source={{ uri: photo, cache: 'force-cache' }}
               resizeMode="contain"
               accessible
               accessibilityRole="image"

@@ -71,7 +71,7 @@ export function Hero({
               style={{ width, height: '100%' }}
             >
               <Image
-                source={{ uri: photo }}
+                source={{ uri: photo, cache: 'force-cache' }}
                 resizeMode="cover"
                 style={styles.photo}
                 onError={() => setBroken((now) => [...now, photo])}

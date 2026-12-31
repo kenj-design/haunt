@@ -31,9 +31,9 @@ export function useArrival() {
     setBusy(true)
     setError(null)
     try {
-      await arrive(hauntId)
+      const told = await arrive(hauntId)
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      AccessibilityInfo.announceForAccessibility('you made it. the note is open')
+      AccessibilityInfo.announceForAccessibility(told ? 'you made it. the note is open' : 'saved that you made it. the note opens once you’re back online')
       return true
     } catch (cause) {
       const settings = await blockedBySettings()

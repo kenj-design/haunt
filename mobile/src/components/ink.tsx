@@ -2,13 +2,10 @@
 import type { ComponentType, ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SvgXml } from 'react-native-svg'
 import type { LineageRole } from '@haunt/domain'
 import { buttonLine, cardLine, pillLine, scribble } from '../art/generated'
 import { color } from '../theme'
-import { BackIcon } from './icons'
-import { RoundButton } from './ui'
 
 /** Stretched to whatever it sits in, as the web's backgrounds are. */
 const Drawn = ({ xml }: { xml: string }) => (
@@ -85,18 +82,6 @@ export function Avatar({ handle, role = 'visitor', size = 34 }: { handle: string
   )
 }
 
-/** The bar above a screen, and the way back. */
-export function Header({ title, onBack, children }: { title?: string; onBack: () => void; children?: ReactNode }) {
-  const insets = useSafeAreaInsets()
-  return (
-    <View style={[styles.header, { paddingTop: insets.top + 6, paddingRight: Math.max(16, insets.right) }]}>
-      <RoundButton label="back" onPress={onBack}><BackIcon size={18} /></RoundButton>
-      {title && <Text style={styles.title} accessibilityRole="header">{title}</Text>}
-      {children}
-    </View>
-  )
-}
-
 /** A small line icon with a line of words beside it. */
 export function Line({ Icon, children }: { Icon: ComponentType<{ size?: number; tint?: string }>; children: ReactNode }) {
   return (
@@ -122,8 +107,6 @@ const styles = StyleSheet.create({
   pillEmpty: { opacity: 0.55 },
   pillOff: { color: 'rgba(240,240,243,0.7)' },
   avatar: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(235,235,238,0.46)', backgroundColor: '#1a1a1d' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: color.page },
-  title: { flex: 1, color: color.ink, fontSize: 20, fontWeight: '600', letterSpacing: -0.5 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   lineText: { flex: 1, color: color.ink3, fontSize: 13, lineHeight: 18 },
 })
