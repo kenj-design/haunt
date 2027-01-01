@@ -79,6 +79,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
   const spot: Spot | null = chosen ?? location
   const shroud: Shroud = { id, shroudTemperament: 0 }
   const zoneSize = useSharedValue({ width: PREVIEW_ZONE, height: PREVIEW_ZONE })
+  const sigil = symbol === 'draw' ? drawn : HAUNT_SYMBOLS.find((option) => option.name === symbol)?.path
   const waiting = !name.trim() ? 'name the place first' : !spot ? (finding ? 'finding where you are' : 'choose a place first') : null
 
   // --- the fog ---
@@ -93,7 +94,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
     const typed = note.trim()
     const draft: HauntDraft = {
       name: name.trim(),
-      sigilPath: symbol === 'draw' ? drawn : HAUNT_SYMBOLS.find((option) => option.name === symbol)?.path,
+      sigilPath: sigil,
       vibeTags: feelings,
       bestTimeTags: [],
       arrivalNoteKind: typed ? 'text' : null,
@@ -319,6 +320,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
           <View style={styles.dock}>
             <HoldToLeave
               hold={hold}
+              sigil={sigil}
               name={name.trim()}
               waiting={waiting}
               onWaiting={() => {
@@ -341,7 +343,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
       </View>
 
       {middle && (
-        <Engulf hold={hold} middle={middle} clock={clock} label={left ? null : sending ? 'leaving it here' : 'hold to\nleave it here'}>
+        <Engulf hold={hold} middle={middle} clock={clock} sigil={sigil} sending={sending} left={!!left}>
           {left && (
             <Aftermath
               haunt={left}

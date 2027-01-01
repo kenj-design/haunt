@@ -2574,12 +2574,25 @@ audio {
   pointer-events: none;
 }
 
-.ritual-ink-circle { stroke-width: 1.3; opacity: .85; stroke-dasharray: 30 1.4 10 1.2; }
-.ritual-ink-progress { stroke-width: 2.2; transform: rotate(-90deg); transform-origin: center; }
-.ritual-ink-detail { stroke-width: .8; opacity: .46; animation: ink-boil 540ms steps(1, end) infinite; }
-.ritual-label { position: relative; z-index: 60; display: flex; flex-direction: column; align-items: center; max-width: 104px; color: #eeeef0; font-size: 13px; line-height: 1.4; }
-.ritual-label small { margin-top: 4px; color: #aaaab0; font-size: 10px; }
-@media (prefers-reduced-motion: reduce) { .ritual-ink-detail { animation: none; } }
+.ritual-ink-progress { stroke: #f1f0eb; stroke-width: 4; transform: rotate(-90deg); transform-origin: center; }
+/* The words sit under the seal but belong to it, so the button keeps room for them. */
+.ritual-seal { width: 140px; height: 140px; margin-bottom: 36px; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ritual-seal:focus-visible { outline: 2px solid #f2f2f4; outline-offset: 2px; }
+.ritual-seal-ink { position: absolute; z-index: 60; inset: 0; transform: scale(calc(1 - var(--held) * .09)); pointer-events: none; }
+/* `scale`, and only on the ink: on the button it would hold the fog in with it. */
+.ritual-seal-ink { transition: scale 200ms var(--ease-out); }
+[data-holding='true'] > .ritual-seal-ink, [data-released='true'] > .ritual-seal-ink { scale: .95; }
+.ritual-seal-ink > span { position: absolute; inset: 0; }
+.ritual-seal-ink .haunt-memory-sketch { position: absolute; inset: 39px; width: 62px; height: 62px; color: #0b0b0d; filter: none; }
+.ritual-seal-ink .haunt-memory-sketch path { stroke-width: 1.9; }
+.ritual-seal-frame { animation: keep-line-frame 600ms steps(1, end) infinite; }
+.ritual-seal-frame:nth-child(2) { animation-delay: -200ms; }
+.ritual-seal-frame:nth-child(3) { animation-delay: -400ms; }
+.ritual-label { position: absolute; z-index: 60; top: 100%; left: 50%; width: 240px; margin-top: 6px; transform: translateX(-50%); color: #eeeef0; font-size: 15px; line-height: 22px; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .ritual-seal-frame { animation: none; }
+  .ritual-seal-frame:not(:first-child) { display: none; }
+}
 
 /* The same fanned photo stack as the compose slot, standing still: no press or
    hover response, because there is nothing here to press. */
@@ -2863,6 +2876,8 @@ audio {
   -webkit-backdrop-filter: blur(2px) saturate(0.94);
   animation: drop-aftermath-in 720ms var(--ease-gentle) both;
 }
+
+.drop-aftermath-sign .haunt-memory-sketch { width: 96px; height: 96px; color: #f1f0eb; }
 
 @keyframes drop-aftermath-in {
   from {
@@ -3633,6 +3648,10 @@ input[type="range"] {
   animation: keep-line-frame 600ms steps(1, end) infinite;
 }
 
+.prologue-keep > span { position: relative; }
+.prologue-keep[data-solid] { color: #0a0a0c; font-weight: 600; }
+.prologue-keep[data-solid] .prologue-keep-frame > :first-child { fill: #f1f0eb; }
+
 .prologue-keep-frame:nth-child(2) { animation-delay: -200ms; }
 .prologue-keep-frame:nth-child(3) { animation-delay: -400ms; }
 
@@ -3822,9 +3841,9 @@ input[type="range"] {
 
 /* The drop action follows the form instead of covering fields while scrolling. */
 .drop-screen-notes .notes-action-dock { position: relative; bottom: auto; margin: 24px 0 0; padding: 0 0 24px; background: transparent; }
-.ritual-disabled { width: min(100%, 260px); min-height: 48px; color: rgba(240, 240, 243, .58); cursor: not-allowed; }
-.ritual-disabled::after { content: ''; display: block; width: 100%; height: 2px; margin-top: 10px; background: rgba(235, 235, 238, .35); clip-path: polygon(0 35%, 22% 8%, 48% 40%, 71% 12%, 100% 42%, 100% 78%, 72% 72%, 45% 88%, 20% 65%, 0 78%); }
-.ritual-disabled .ritual-label { max-width: none; font-size: 12px; }
+.ritual-disabled { cursor: not-allowed; }
+.ritual-disabled .haunt-memory-sketch { color: #f1f0eb; opacity: .4; }
+.ritual-disabled .ritual-label { color: rgba(240, 240, 243, .66); }
 .drop-ink-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 20px; background: #090a0d; }
 .drop-ink-header h1 { margin: 0; color: #eeeef0; font-size: 16px; font-weight: 500; letter-spacing: 0; }
 .drop-ink-back { width: 40px; height: 40px; padding: 0; background: transparent; border: 0; color: #e1e1e4; cursor: pointer; }

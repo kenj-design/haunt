@@ -10,9 +10,12 @@
  * screen seeds a shape instead.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { RotateCcw, Sparkles } from 'lucide-react'
 import type { NormalizedPoint, ShroudTemperament } from '../domain'
+import { emptySeal, sealMark } from '../lib/sealMark'
 import HauntShader from './HauntShader'
+import { HauntSymbol } from './HauntSymbol'
 import { ShroudEngulfShader } from './ShroudEngulfShader'
 
 
@@ -211,6 +214,7 @@ export function ShroudSculptor({
 
 export function HoldToRelease({
   disabled,
+  sigil,
   onRelease,
   actionLabel = 'hold to seal',
   releasedLabel = 'sealed',
@@ -221,6 +225,8 @@ export function HoldToRelease({
   onProgress,
 }: {
   disabled?: boolean
+  /** The place's own symbol, inked in the middle. */
+  sigil?: NormalizedPoint[]
   /**
    * Runs once the fog has closed over the screen.
    *
@@ -308,14 +314,14 @@ export function HoldToRelease({
   )
 
   return (
-    <div className="my-6 flex flex-col items-center justify-center select-none">
+    <div className="mt-4 flex flex-col items-center justify-center select-none">
       <button
         type="button"
         ref={buttonRef}
         disabled={disabled}
         aria-label={
           disabled
-            ? disabledAriaLabel ?? 'Complete the note above to add this haunt'
+            ? disabledAriaLabel ?? 'Complete the note above to leave this haunt'
             : actionAriaLabel ?? 'Press and hold the fog orb to seal this haunt'
         }
         onPointerDown={(event) => {
@@ -355,17 +361,18 @@ export function HoldToRelease({
         onContextMenu={(event) => event.preventDefault()}
         data-holding={holding}
         data-released={released}
-        className={`mystic-ritual-talisman group relative touch-none outline-none transition-opacity duration-300 focus-visible:ring-2 focus-visible:ring-white/40 ${
-          disabled ? 'ritual-disabled' : 'h-[140px] w-[140px] cursor-pointer rounded-full'
-        }`}
+        className={`mystic-ritual-talisman ritual-seal touch-none outline-none ${disabled ? 'ritual-disabled' : ''}`}
       >
-        {!disabled && <svg className="ritual-ink" viewBox="0 0 140 140" aria-hidden="true">
-          <path className="ritual-ink-circle" d="M70 10 C104 9 129 36 130 69 C132 102 106 130 72 130 C38 132 11 106 10 72 C8 38 35 11 70 10 Z" />
-          <circle className="ritual-ink-progress" cx="70" cy="70" r="59" pathLength="1"
-            strokeDasharray="1" strokeDashoffset={1 - progress} />
-          <path className="ritual-ink-detail" d="M24 44 Q39 22 64 20 M83 21 Q111 27 119 52 M21 88 Q31 114 57 120 M84 119 Q108 113 118 92" />
-          <path className="ritual-ink-detail" d="M43 102 Q51 99 59 101 M80 102 Q90 99 98 102 M52 36 Q58 34 63 35 M78 35 Q85 34 90 37" />
-        </svg>}
+        <span className="ritual-seal-ink" style={{ '--held': progress } as CSSProperties} aria-hidden="true">
+          {(disabled ? [emptySeal] : sealMark).map((frame, index) => (
+            <span key={index} className={disabled ? undefined : 'ritual-seal-frame'} dangerouslySetInnerHTML={{ __html: frame }} />
+          ))}
+          <HauntSymbol path={sigil} />
+          {!disabled && <svg className="ritual-ink" viewBox="0 0 140 140" aria-hidden="true">
+            <circle className="ritual-ink-progress" cx="70" cy="70" r="62" pathLength="1"
+              strokeDasharray="1" strokeDashoffset={1 - progress} opacity={Math.min(1, progress * 40)} />
+          </svg>}
+        </span>
         <span className="ritual-label">
           {released ? releasedLabel : disabled ? disabledLabel : actionLabel}
         </span>

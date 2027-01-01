@@ -5,7 +5,7 @@
  * it back. It is a hold because this can't be undone, and the wait is the point.
  */
 import { useCallback, useMemo, useRef } from 'react'
-import type { ComponentRef, ReactNode } from 'react'
+import type { ComponentRef, ReactNode, Ref } from 'react'
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia'
 import * as Haptics from 'expo-haptics'
@@ -14,15 +14,22 @@ import Animated, {
   Easing, ReduceMotion, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
-import Svg, { Circle, Path } from 'react-native-svg'
+import Svg, { Circle, SvgXml } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
+import type { NormalizedPoint } from '@haunt/domain'
+import { emptySeal, sealMark } from '@haunt/lib/sealMark'
+import { Shiver } from '../components/ink'
 import { say } from '../dialog/say'
+import { Sign } from '../map/HauntArt'
 import { ENGULF_SKSL } from './engulfShader'
 
 const HOLD_MS = 2200
+const HOLD = 'hold to leave it here'
 const RETREAT_MS = 420
 const ORB = 140
-const RING = 2 * Math.PI * 59
+/** Wider than the seal, for the words under it. */
+const WIDE = 240
+const RING = 2 * Math.PI * 62
 /** The fog is soft enough to be drawn at a third of the size. */
 const SHRINK = 3
 
@@ -49,42 +56,54 @@ export function retreat(hold: SharedValue<number>, onGone: () => void) {
   })
 }
 
-export function Orb({ hold, label }: { hold: SharedValue<number>; label: string }) {
-  const progress = useAnimatedProps(() => ({ strokeDashoffset: RING * (1 - hold.value) }))
-  const press = useAnimatedStyle(() => ({ transform: [{ scale: 1 - Math.min(1, hold.value * 12) * 0.05 }] }))
+/** The place's own symbol, inked on the thing you hold to leave it. */
+function Seal({ hold, sigil, label, disc, resting = false }: {
+  hold: SharedValue<number>
+  sigil?: NormalizedPoint[]
+  label: string
+  /** The seal without its words, which is where the fog comes from. */
+  disc?: Ref<ComponentRef<typeof View>>
+  resting?: boolean
+}) {
+  const progress = useAnimatedProps(() => ({
+    strokeDashoffset: RING * (1 - hold.value),
+    // A round end shows as a dot before there is any line.
+    strokeOpacity: Math.min(1, hold.value * 40),
+  }))
+  // Gives at once under the thumb, then keeps sinking for as long as it is held.
+  const press = useAnimatedStyle(() => ({ transform: [{ scale: 1 - Math.min(1, hold.value * 12) * 0.05 - hold.value * 0.09 }] }))
   return (
-    <Animated.View style={[styles.orb, press]}>
-      <Svg width={ORB} height={ORB} viewBox="0 0 140 140" fill="none" stroke="#e5e5e8" strokeLinecap="round" style={StyleSheet.absoluteFill}>
-        <Path
-          d="M70 10 C104 9 129 36 130 69 C132 102 106 130 72 130 C38 132 11 106 10 72 C8 38 35 11 70 10 Z"
-          strokeWidth={1.3} strokeOpacity={0.85} strokeDasharray="30 1.4 10 1.2"
-        />
-        <Ring cx={70} cy={70} r={59} strokeWidth={2.2} strokeDasharray={RING} animatedProps={progress} transform="rotate(-90 70 70)" />
-        <Path
-          d="M24 44 Q39 22 64 20 M83 21 Q111 27 119 52 M21 88 Q31 114 57 120 M84 119 Q108 113 118 92 M43 102 Q51 99 59 101 M80 102 Q90 99 98 102 M52 36 Q58 34 63 35 M78 35 Q85 34 90 37"
-          strokeWidth={0.8} strokeOpacity={0.46}
-        />
-      </Svg>
+    <View style={styles.seal}>
+      <View ref={disc} collapsable={false} style={styles.orb}>
+        <Animated.View style={[styles.orb, press]}>
+          <Shiver frames={sealMark} resting={resting} />
+          <Sign path={sigil} size={62} weight={1.25} tint="#0b0b0d" bare />
+          <Svg width={ORB} height={ORB} viewBox="0 0 140 140" fill="none" style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Ring cx={70} cy={70} r={62} stroke="#f1f0eb" strokeWidth={4} strokeLinecap="round" strokeDasharray={RING} animatedProps={progress} transform="rotate(-90 70 70)" />
+          </Svg>
+        </Animated.View>
+      </View>
       <Text style={styles.label} maxFontSizeMultiplier={1.5}>{label}</Text>
-    </Animated.View>
+    </View>
   )
 }
 
-export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, onLetGo, onFull }: {
+export function HoldToLeave({ hold, sigil, name, waiting, onWaiting, hidden, onBegin, onLetGo, onFull }: {
   hold: SharedValue<number>
+  sigil?: NormalizedPoint[]
   name: string
-  /** What is still missing, in place of the orb. */
+  /** What is still missing, said under an empty seal. */
   waiting: string | null
   /** Goes to what is missing. */
   onWaiting: () => void
-  /** While the fog is up, a copy of the orb is drawn above it instead. */
+  /** While the fog is up, a copy of the seal is drawn above it instead. */
   hidden: boolean
   onBegin: (middle: Middle) => void
   /** The fog is all the way back after letting go early. */
   onLetGo: () => void
   onFull: () => void
 }) {
-  const area = useRef<ComponentRef<typeof View>>(null)
+  const disc = useRef<ComponentRef<typeof View>>(null)
   const full = useSharedValue(false)
   const holding = useSharedValue(false)
   const handlers = useRef({ onBegin, onLetGo, onFull })
@@ -92,7 +111,7 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
 
   const start = useCallback(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)
-    area.current?.measureInWindow((x, y, width, height) => handlers.current.onBegin({ x: x + width / 2, y: y + height / 2 }))
+    disc.current?.measureInWindow((x, y, width, height) => handlers.current.onBegin({ x: x + width / 2, y: y + height / 2 }))
   }, [])
   const gone = useCallback(() => handlers.current.onLetGo(), [])
   const taken = useCallback(() => {
@@ -137,9 +156,13 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
         accessibilityRole="button"
         accessibilityLabel={`${waiting}, to leave this haunt`}
         onPress={onWaiting}
-        style={({ pressed }) => [styles.waiting, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.seal, pressed && styles.pressed]}
       >
-        <Text style={styles.waitingText}>{waiting}</Text>
+        <View style={styles.orb}>
+          <SvgXml xml={emptySeal} width={ORB} height={ORB} style={StyleSheet.absoluteFill} />
+          <View style={styles.faint}><Sign path={sigil} size={62} weight={1.1} bare /></View>
+        </View>
+        <Text style={[styles.label, styles.waitingText]} maxFontSizeMultiplier={1.5}>{waiting}</Text>
       </Pressable>
     )
   }
@@ -163,28 +186,29 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
   return (
     <GestureDetector gesture={gesture}>
       <View
-        ref={area}
         collapsable={false}
-        style={[styles.area, hidden && styles.hidden]}
+        style={[styles.seal, hidden && styles.hidden]}
         accessible
         accessibilityRole="button"
         accessibilityLabel="leave this haunt"
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={ask}
       >
-        <Orb hold={hold} label={'hold to\nleave it here'} />
+        <Seal hold={hold} sigil={sigil} label={HOLD} disc={disc} resting={hidden} />
       </View>
     </GestureDetector>
   )
 }
 
-/** The fog over everything, the orb it came from, and whatever it lifts onto. */
-export function Engulf({ hold, middle, clock, label, children }: {
+/** The fog over everything, the seal it came from, and whatever it lifts onto. */
+export function Engulf({ hold, sigil, middle, clock, sending, left, children }: {
   hold: SharedValue<number>
   middle: Middle
   clock: SharedValue<number>
-  /** Null once the orb has done its work. */
-  label: string | null
+  sigil?: NormalizedPoint[]
+  sending: boolean
+  /** The seal has done its work. */
+  left: boolean
   children?: ReactNode
 }) {
   const { width, height } = useWindowDimensions()
@@ -198,7 +222,7 @@ export function Engulf({ hold, middle, clock, label, children }: {
   }))
   const cover = useAnimatedStyle(() => ({ opacity: Math.pow(Math.max(0, (hold.value - 0.2) / 0.8), 1.6) }))
   const small = { width: Math.ceil(width / SHRINK), height: Math.ceil(height / SHRINK) }
-  const orb = useAnimatedStyle(() => ({ opacity: withTiming(label ? 1 : 0, { duration: 320 }) }))
+  const seal = useAnimatedStyle(() => ({ opacity: withTiming(left ? 0 : 1, { duration: 320 }) }))
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal={!!children}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.cover, cover]} />
@@ -211,8 +235,8 @@ export function Engulf({ hold, middle, clock, label, children }: {
           </Canvas>
         </View>
       )}
-      <Animated.View style={[styles.floating, { left: middle.x - ORB / 2, top: middle.y - ORB / 2 }, orb]} pointerEvents="none">
-        <Orb hold={hold} label={label ?? ''} />
+      <Animated.View style={[styles.floating, { left: middle.x - WIDE / 2, top: middle.y - ORB / 2 }, seal]} pointerEvents="none">
+        <Seal hold={hold} sigil={sigil} label={left ? '' : sending ? 'leaving it here' : HOLD} resting={left} />
       </Animated.View>
       {children}
     </View>
@@ -220,14 +244,14 @@ export function Engulf({ hold, middle, clock, label, children }: {
 }
 
 const styles = StyleSheet.create({
-  area: { alignSelf: 'center', borderRadius: ORB / 2 },
+  seal: { alignSelf: 'center', width: WIDE, alignItems: 'center', gap: 6 },
   hidden: { opacity: 0 },
   orb: { width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' },
-  label: { maxWidth: 100, color: '#eeeef0', fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  waiting: { alignSelf: 'center', minHeight: 48, minWidth: 220, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1.5, borderBottomColor: 'rgba(235,235,238,0.32)' },
+  label: { color: '#eeeef0', fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  faint: { opacity: 0.45 },
   pressed: { opacity: 0.6 },
-  waitingText: { color: 'rgba(240,240,243,0.6)', fontSize: 14 },
+  waitingText: { color: 'rgba(240,240,243,0.66)' },
   cover: { backgroundColor: '#0a0b0e' },
   sheet: { position: 'absolute', left: 0, top: 0, transformOrigin: 'top left' },
-  floating: { position: 'absolute', width: ORB, height: ORB },
+  floating: { position: 'absolute', width: WIDE },
 })

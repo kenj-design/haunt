@@ -97,16 +97,16 @@ export function CountRing({ size = 42 }: { size?: number }) {
 }
 
 /** The mark a place earns once you have been: what its finder drew, in a loose ring. */
-export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1, bare = false }: { path?: NormalizedPoint[]; size?: number; weight?: number; /** Without the ring. */ bare?: boolean }) {
+export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1, bare = false, tint }: { path?: NormalizedPoint[]; size?: number; weight?: number; /** Without the ring. */ bare?: boolean; /** Ink for a pale ground, where the dark edge would only smudge it. */ tint?: string }) {
   const line = path
     .map(({ x, y, move }, index) => `${index === 0 || move ? 'M' : 'L'} ${x * 40} ${y * 40}`)
     .join(' ')
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* A dark edge, so the drawing reads over a pale road. */}
-      <Path d={line} stroke="#000" strokeOpacity={0.6} strokeWidth={3.5 * weight} />
+      {!tint && <Path d={line} stroke="#000" strokeOpacity={0.6} strokeWidth={3.5 * weight} />}
       {!bare && <Path d={RING} stroke="#f1f0eb" strokeWidth={0.8 * weight} opacity={0.65} />}
-      <Path d={line} stroke="#f1f0eb" strokeWidth={1.5 * weight} />
+      <Path d={line} stroke={tint ?? '#f1f0eb'} strokeWidth={1.5 * weight} />
     </Svg>
   )
 }

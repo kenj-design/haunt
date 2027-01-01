@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Haunt } from '@haunt/domain'
+import { PencilIcon, SendIcon } from '../components/icons'
 import { InkButton } from '../components/ink'
 import { Sign } from '../map/HauntArt'
 import { useApp } from '../state/AppState'
@@ -49,8 +50,10 @@ export function Aftermath({ haunt, photos, onPass, onOpen, onMap }: {
               : 'is here now.'}
           </Text>
           <View style={styles.next}>
-            {onPass && <InkButton onPress={onPass}>pass it on</InkButton>}
-            <InkButton quiet={!!onPass} onPress={onOpen}>{haunt.arrivalNote ? 'see haunt' : 'add a note'}</InkButton>
+            {onPass && <InkButton solid Icon={SendIcon} onPress={onPass}>pass it on</InkButton>}
+            <InkButton solid={!onPass} Icon={haunt.arrivalNote ? undefined : PencilIcon} onPress={onOpen}>
+              {haunt.arrivalNote ? 'see haunt' : 'add a note'}
+            </InkButton>
             <InkButton quiet onPress={onMap}>back to the map</InkButton>
           </View>
         </View>
@@ -65,5 +68,5 @@ const styles = StyleSheet.create({
   title: { marginTop: 26, color: color.ink, fontSize: 32, fontWeight: '600', letterSpacing: -1.3, textAlign: 'center' },
   words: { marginTop: 12, color: color.ink2, fontSize: 15, lineHeight: 23, textAlign: 'center' },
   name: { color: color.ink, fontWeight: '500' },
-  next: { alignSelf: 'stretch', marginTop: 26 },
+  next: { alignSelf: 'stretch', marginTop: 32, gap: 10 },
 })

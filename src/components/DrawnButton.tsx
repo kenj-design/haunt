@@ -1,12 +1,14 @@
 import type { MouseEventHandler, ReactNode } from 'react'
 
-export default function DrawnButton({ children, onClick, disabled }: {
+export default function DrawnButton({ children, onClick, disabled, solid }: {
   children: ReactNode
   onClick: MouseEventHandler<HTMLButtonElement>
   disabled?: boolean
+  /** Filled in: the one thing a page is for. */
+  solid?: boolean
 }) {
   return (
-    <button type="button" className="prologue-keep" onClick={onClick} disabled={disabled}>
+    <button type="button" className="prologue-keep" data-solid={solid || undefined} onClick={onClick} disabled={disabled}>
       <svg className="prologue-keep-outline" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true">
         <g className="prologue-keep-frame">
           <path d="M28 3 C68 1 96 4 132 3 S205 2 244 3 S301 1 311 13 C321 25 318 43 307 50 C295 57 263 52 231 53 S165 55 128 53 S62 55 30 53 C12 52 3 44 3 29 C2 16 10 4 28 3 Z" />

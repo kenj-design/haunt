@@ -25,6 +25,7 @@ import {
   ChevronDown,
   LockKeyhole,
   MapPin,
+  Send,
   Plus,
   Pencil,
   Share2,
@@ -141,6 +142,7 @@ export default function DropHaunt() {
   const [symbol, setSymbol] = useState(0)
   const [customSymbol, setCustomSymbol] = useState<NormalizedPoint[]>([])
   const [drawingSymbol, setDrawingSymbol] = useState(false)
+  const sigil = symbol === -1 ? customSymbol : HAUNT_SYMBOLS[symbol].path
   const [vibes, setVibes] = useState<string[]>([])
   const [arrivalNote, setArrivalNote] = useState('')
   const [radius, setRadius] = useState(DEFAULT_ZONE_RADIUS_M)
@@ -256,7 +258,7 @@ export default function DropHaunt() {
     const typedNote = arrivalNote.trim()
     const draft: HauntDraft = {
       name: name.trim(),
-      sigilPath: symbol === -1 ? customSymbol : HAUNT_SYMBOLS[symbol].path,
+      sigilPath: sigil,
       vibeTags: vibes,
       bestTimeTags: [],
       arrivalNoteKind: typedNote ? 'text' : null,
@@ -625,14 +627,15 @@ export default function DropHaunt() {
               onProgress={reportHold}
               disabled={!canSubmit || isBusy}
               onRelease={drop}
-              actionLabel="hold to add the haunt"
-              releasedLabel="added"
+              sigil={sigil}
+              actionLabel="hold to leave it here"
+              releasedLabel="leaving it here"
               disabledLabel={name.trim().length === 0 ? 'name the place first' : 'choose a place first'}
-              actionAriaLabel="Press and hold to add this haunt"
+              actionAriaLabel="Press and hold to leave this haunt"
               disabledAriaLabel={
                 name.trim().length === 0
-                  ? 'Name the place first to add this haunt'
-                  : 'Choose a place first to add this haunt'
+                  ? 'Name the place first to leave this haunt'
+                  : 'Choose a place first to leave this haunt'
               }
             />
           </div>
@@ -699,9 +702,7 @@ function Aftermath({
           </span>
         </div>
       ) : (
-        <div className="glass-panel note-reveal flex h-16 w-16 items-center justify-center rounded-full">
-          <MapPin size={22} strokeWidth={1.5} className="text-white" />
-        </div>
+        <div className="drop-aftermath-sign note-reveal"><HauntSymbol path={haunt.sigilPath} halo /></div>
       )}
 
       <h1 className="mt-7 text-[30px] font-semibold tracking-[-0.045em] text-ink">
@@ -714,23 +715,23 @@ function Aftermath({
           : 'is here now.'}
       </p>
 
-      <button
-        type="button"
-        onClick={onOpen}
-        className="pressable mt-3 min-h-11 px-3 text-[13px] text-ink-2 underline decoration-white/30 underline-offset-4 hover:text-ink"
-      >
-        {haunt.arrivalNote ? 'see haunt ↗' : 'add a note ↗'}
-      </button>
-      {canPass && (
-        <div className="mt-5 w-full">
-          <DrawnButton onClick={onPass}>pass it on</DrawnButton>
-        </div>
-      )}
-      <div className="mt-4 flex items-center justify-center gap-3">
+      <div className="mt-8 flex w-full flex-col gap-3">
+        {canPass && (
+          <DrawnButton solid onClick={onPass}>
+            <span className="inline-flex items-center gap-2"><Send size={16} strokeWidth={1.7} aria-hidden="true" />pass it on</span>
+          </DrawnButton>
+        )}
+        <DrawnButton solid={!canPass} onClick={onOpen}>
+          {haunt.arrivalNote ? 'see haunt' : (
+            <span className="inline-flex items-center gap-2"><Pencil size={16} strokeWidth={1.7} aria-hidden="true" />add a note</span>
+          )}
+        </DrawnButton>
+      </div>
+      <div className="mt-3 flex items-center justify-center gap-5">
         <button
           type="button"
           onClick={onMap}
-          className="pressable min-h-11 cursor-pointer px-2 text-[13px] text-ink-3 transition-colors duration-200 hover:text-ink-2"
+          className="pressable min-h-11 cursor-pointer px-2 text-[14px] text-ink-2 transition-colors duration-200 hover:text-ink"
         >
           back to the map
         </button>
@@ -742,7 +743,7 @@ function Aftermath({
             seed: stringSeed(haunt.id),
           }}
           name={`haunt-${haunt.id.slice(0, 8)}`}
-          className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-white/30 px-3 text-[12px] text-ink-2 transition-colors hover:border-white/60 hover:text-ink disabled:opacity-50"
+          className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 px-2 text-[14px] text-ink-2 transition-colors hover:text-ink disabled:opacity-50"
         >
           <Share2 size={13} strokeWidth={1.5} aria-hidden="true" />
           share story
