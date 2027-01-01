@@ -155,7 +155,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
               <Step
                 art={<InkArt art={art.bottle} height={large} width={wide} tilt={-1.9} />}
                 title={'Save a place.\nGive it to a friend.'}
-                body="They have to go there to read your note."
+                body="A haunt is a place that stays with you — a bench, a rooftop, a stretch of shore. Keep yours on a private map, leave a note at one, and whoever you pass it to has to go there to read it."
               >
                 <InkButton alive onPress={() => go(2)}>start haunting</InkButton>
               </Step>
@@ -165,7 +165,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
               <Step
                 art={<InkArt art={art.fogmap} height={large} width={wide} tilt={1.7} />}
                 title="Nobody gets the exact spot."
-                body="Friends see its name in the fog. Everyone else just sees fog."
+                body="A place shows on the map as fog, usually a few hundred metres wide. Friends see its name; everyone else sees only the fog. The note stays shut until you are actually standing in it."
               >
                 <InkButton alive onPress={() => go(3)}>got it</InkButton>
               </Step>
@@ -175,11 +175,12 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
               <Step
                 art={<InkArt art={art.zone} height={middle} width={wide} tilt={-1.4} />}
                 title="Let Haunt find the places around you."
-                body="While you use it, your position goes to our server to find what’s near. Friends aren’t shown where you are."
+                body="Haunt needs to know where you are to show what is near you, and to notice when you have walked into a fogged zone. While you use it, your position goes to our server to work that out. Friends aren’t shown where you are, and see only the area around a place until they reach it."
                 note={error && <Text style={[welcome.small, welcome.after]} accessibilityLiveRegion="polite">{error}</Text>}
               >
-                <InkButton alive busy={busy} onPress={() => void findMe()}>{location ? 'location is on' : 'use my location'}</InkButton>
-                {!location && <InkButton quiet disabled={busy} onPress={() => go(NAMING)}>not now</InkButton>}
+                <InkButton alive busy={busy} onPress={() => void findMe()}>{location ? 'location is on' : 'continue'}</InkButton>
+                {/* Apple wants nothing but the way on before its own question, which has a no of its own. Google wants the no here too. */}
+                {!location && (!!error || Platform.OS === 'android') && <InkButton quiet disabled={busy} onPress={() => go(NAMING)}>{error ? 'carry on without it' : 'not now'}</InkButton>}
               </Step>
             )}
 
@@ -187,7 +188,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
               <Step
                 art={<InkArt art={nameplate} height={small} width={wide * 0.7} tilt={1.5} />}
                 title="What should friends call you?"
-                body="Your login username stays private."
+                body="This is how you show up when a place is passed along. Your login username is private and can be different."
                 note={
                   <View style={styles.form}>
                     <Field
@@ -217,6 +218,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
               <Step
                 art={<InkArt art={passedNote} height={small} width={wide * 0.7} tilt={-1.6} />}
                 title="Start alone. Bring a friend when you’re ready."
+                body="A place only travels if there is someone to hand it to. Send your link, or add someone already here by their handle. Or skip this — nothing waits on it."
                 note={
                   <View style={styles.form}>
                     <PressableRow
@@ -247,11 +249,13 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
                           <Avatar handle={invite} />
                           <View style={styles.fill}>
                             <Text style={styles.handle} numberOfLines={1}>@{invite}</Text>
+                            <Text style={styles.tiny}>asked as soon as you finish here</Text>
                           </View>
                           <RoundButton label={`don’t ask @${invite}`} onPress={() => setInvites((now) => now.filter((item) => item !== invite))}><CloseIcon size={15} /></RoundButton>
                         </Panel>
                       </Animated.View>
                     ))}
+                    <Text style={styles.tiny}>Handles are exact and there is no directory to search. That is also why nobody can look you up.</Text>
                   </View>
                 }
               >
@@ -274,7 +278,8 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
                     <Text style={styles.chipText}><Text style={{ fontFamily: mono }}>@{name}</Text> · you are in</Text>
                   </View>
                 }
-                title="Start with a place you already know."
+                title="That is the whole app."
+                body="Leave a place you already know, or open the map and see what is near you that somebody else kept."
               >
                 <InkButton alive onPress={() => finish(true)}>leave my first haunt</InkButton>
                 <InkButton quiet onPress={() => finish(false)}>explore the map first</InkButton>
@@ -314,7 +319,7 @@ function Dots({ at, of, label }: { at: number; of: number; label: string }) {
   )
 }
 
-function Step({ art: picture, chip, title, body, note, children }: { art: ReactNode; chip?: ReactNode; title: string; body?: string; note?: ReactNode; children: ReactNode }) {
+function Step({ art: picture, chip, title, body, note, children }: { art: ReactNode; chip?: ReactNode; title: string; body: string; note?: ReactNode; children: ReactNode }) {
   const page = useRef<ComponentRef<typeof ScrollView>>(null)
   const insets = useSafeAreaInsets()
   // With the keyboard up, the button matters more than the drawing.
@@ -334,7 +339,7 @@ function Step({ art: picture, chip, title, body, note, children }: { art: ReactN
       <View style={welcome.art}>{picture}</View>
       {chip}
       <Text style={welcome.words} accessibilityRole="header">{title}</Text>
-      {body && <Text style={[welcome.words, welcome.after]}>{body}</Text>}
+      <Text style={[welcome.words, welcome.after]}>{body}</Text>
       {note}
       <View style={welcome.actions}>{children}</View>
     </ScrollView>
@@ -362,6 +367,7 @@ const styles = StyleSheet.create({
   off: { opacity: 0.4 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   handle: { color: color.ink, fontFamily: mono, fontSize: 14 },
+  tiny: { color: 'rgba(255,255,255,0.5)', fontSize: 12, lineHeight: 17 },
   chip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 16, borderWidth: 1, borderColor: 'rgba(235,235,238,0.4)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: '#dedee2', fontSize: 12 },
 })

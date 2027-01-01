@@ -338,11 +338,20 @@ Applied to the live project on 2026-12-31, and tested there the same way.
 ## Changing a place just after leaving it
 
 `0020_edit_after_leaving.sql` adds **`edit_haunt`**: whoever left a place may add or
-change its note, or correct its name, for thirty minutes. **Not applied to the live
-project yet.** Until it is, saving such a change says it couldn't be done.
+change its note, or correct its name, for thirty minutes. Applied to the live
+project on 2027-01-01.
 
 The time runs from `haunts.created_at`, which the app reads as the first entry of
 the lineage. A place left offline gets its full time once it has been sent.
+
+## Words that are refused
+
+`0021_refuse_abuse.sql` stops slurs, threats and sexual abuse from being saved in a
+place's name, story or note, a pass, an invite or a handle. **Not applied to the live
+project yet.** Until it is, nothing is filtered.
+
+- The list is the private `refused_words` table. Add to it from the SQL editor.
+- It reads text only. Photos still depend on reports.
 
 ## What is missing
 

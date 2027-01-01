@@ -30,6 +30,10 @@
   ],
   "rewrites": [
     {
+      "source": "/:page(privacy|terms|help)",
+      "destination": "/:page.html"
+    },
+    {
       "source": "/h/:code",
       "destination": "/index.html"
     }

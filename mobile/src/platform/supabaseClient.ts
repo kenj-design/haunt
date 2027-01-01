@@ -1,9 +1,11 @@
 /** Stands in for the web app's `src/data/supabase/client.ts`. */
 
 import { AppState } from 'react-native'
+import { requireOptionalNativeModule } from 'expo'
 import { createClient } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { config, isSupabaseConfigured } from './config'
+import { createSessionStore } from './sessionStore'
 
 export const MEDIA_BUCKET = 'haunt-media'
 export const SIGNED_URL_TTL_SECONDS = 60 * 60
@@ -33,6 +35,23 @@ const patientFetch: typeof fetch = async (input, init) => {
   }
 }
 
+/** The library's own name for it, so a session saved by an older version is found. */
+const SESSION_KEY = `sb-${config.supabase.url.replace(/^https?:\/\//, '').split('.')[0]}-auth-token`
+
+function sessionStore() {
+  // A development build from before the Keychain was added has no such module.
+  if (__DEV__ && !requireOptionalNativeModule('ExpoSecureStore')) return localStorage
+  const keychain = require('expo-secure-store') as typeof import('expo-secure-store')
+  // Nearby alerts can wake the app while the phone is locked.
+  const options = { keychainAccessible: keychain.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
+  return createSessionStore({
+    getItem: (key) => keychain.getItem(key, options),
+    setItem: (key, value) => keychain.setItem(key, value, options),
+  }, localStorage)
+}
+let store: ReturnType<typeof sessionStore> | null = null
+const session = () => (store ??= sessionStore())
+
 let client: SupabaseClient | null = null
 
 export function getSupabaseClient(): SupabaseClient {
@@ -44,7 +63,8 @@ export function getSupabaseClient(): SupabaseClient {
     auth: {
       // Named outright: with no `document`, the library would otherwise keep the
       // session in memory and sign everyone out whenever the app closes.
-      storage: localStorage,
+      storage: session(),
+      storageKey: SESSION_KEY,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
@@ -67,6 +87,5 @@ export function getSupabaseClient(): SupabaseClient {
  * session, so the next launch would walk straight back into the account.
  */
 export function forgetSession(): void {
-  const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-  for (const key of keys) if (key?.startsWith('sb-')) localStorage.removeItem(key)
+  session().removeItem(SESSION_KEY)
 }

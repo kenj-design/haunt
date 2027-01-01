@@ -5,6 +5,7 @@ import { lamp, nameplate } from '../art/generated'
 import FormScreen from '../components/FormScreen'
 import { MailIcon } from '../components/icons'
 import { InkButton } from '../components/ink'
+import { LegalLine } from '../components/LegalLine'
 import { Field, FormNote } from '../components/ui'
 import type { FieldRef } from '../components/ui'
 import { InviteCard, useHeldInvite } from '../invites/InviteCard'
@@ -144,6 +145,7 @@ export default function SignIn() {
         />
       )}
       <FormNote error={error} hint={hint} />
+      {creating && <LegalLine />}
       <InkButton alive busy={busy} disabled={!ready} onPress={() => void submit()}>{creating ? 'create account' : 'sign in'}</InkButton>
       {!creating && <InkButton quiet disabled={busy} onPress={() => show(true)}>create an account</InkButton>}
       {!creating && !held && (

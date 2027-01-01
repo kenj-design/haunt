@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { details, legalReady } from './src/legal/details'
+import { legalPages } from './src/legal/pages'
 
 const splashDir = fileURLToPath(new URL('./src/splash/', import.meta.url))
 
@@ -90,6 +92,26 @@ self.addEventListener('fetch', event => {
   }
 }
 
+/** Writes /privacy, /terms and /help, once `src/legal/details.ts` is filled in. */
+function publicPages(): Plugin {
+  const pages = legalReady ? legalPages(details) : {}
+  return {
+    name: 'haunt:public-pages',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const html = pages[`${request.url?.split('?')[0].slice(1)}.html`]
+        if (!html) return next()
+        response.setHeader('Content-Type', 'text/html; charset=utf-8')
+        response.end(html)
+      })
+    },
+    generateBundle() {
+      if (!legalReady) this.warn('no privacy, terms or help page: fill in src/legal/details.ts')
+      for (const [fileName, source] of Object.entries(pages)) this.emitFile({ type: 'asset', fileName, source })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [inlineSplash(), react(), tailwindcss(), offlineShell()],
+  plugins: [inlineSplash(), react(), tailwindcss(), publicPages(), offlineShell()],
 })

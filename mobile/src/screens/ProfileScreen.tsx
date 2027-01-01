@@ -6,12 +6,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import type { Keepsake } from '@haunt/domain'
+import { legalReady } from '@haunt/legal/details'
 import { frames, lampDark } from '../art/generated'
 import { Empty } from '../components/Empty'
-import { BellIcon, BlockIcon, KeyIcon, LocateIcon, MapIcon, SignOutIcon, TrashIcon } from '../components/icons'
+import { BellIcon, BlockIcon, KeyIcon, LocateIcon, MailIcon, MapIcon, SignOutIcon, TrashIcon } from '../components/icons'
 import { Avatar, Panel, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { TabBar } from '../components/TabBar'
+import { showHelp } from '../components/LegalLine'
 import { OfflineLine } from '../components/OfflineLine'
 import { RoundButton } from '../components/ui'
 import { say } from '../dialog/say'
@@ -116,6 +118,7 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
           <Setting Icon={LocateIcon} title="Alerts" onPress={() => navigation.navigate('Alerts')} />
           <Setting Icon={BlockIcon} title="Blocked people" onPress={() => navigation.navigate('Blocked')} />
           <Setting Icon={MapIcon} title="About the map" onPress={showCredit} />
+          {legalReady && <Setting Icon={MailIcon} title="Help and privacy" onPress={showHelp} />}
           <Setting Icon={SignOutIcon} title="Sign out" detail={username ? `@${username}` : undefined} onPress={confirmSignOut} />
           <Setting Icon={TrashIcon} title="Delete account" onPress={() => navigation.navigate('DeleteAccount')} />
         </View>
