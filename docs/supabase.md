@@ -347,8 +347,8 @@ the lineage. A place left offline gets its full time once it has been sent.
 ## Words that are refused
 
 `0021_refuse_abuse.sql` stops slurs, threats and sexual abuse from being saved in a
-place's name, story or note, a pass, an invite or a handle. **Not applied to the live
-project yet.** Until it is, nothing is filtered.
+place's name, story or note, a pass, an invite or a handle. Applied to the live
+project on 2027-01-01, and tested there in a transaction that undid itself.
 
 - The list is the private `refused_words` table. Add to it from the SQL editor.
 - It reads text only. Photos still depend on reports.
