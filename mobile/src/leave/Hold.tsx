@@ -6,7 +6,7 @@
  */
 import { useCallback, useMemo, useRef } from 'react'
 import type { ComponentRef, ReactNode } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia'
 import * as Haptics from 'expo-haptics'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -16,6 +16,7 @@ import Animated, {
 import type { SharedValue } from 'react-native-reanimated'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
+import { say } from '../dialog/say'
 import { ENGULF_SKSL } from './engulfShader'
 
 const HOLD_MS = 2200
@@ -140,18 +141,19 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
 
   /** Holding isn't possible with a screen reader on, so it asks outright instead. */
   const ask = () =>
-    Alert.alert(`Leave ${name} here?`, undefined, [
-      { text: 'Not yet', style: 'cancel' },
-      {
-        text: 'Leave it',
+    say({
+      title: `Leave ${name} here?`,
+      choices: [{
+        text: 'leave it',
         onPress: () => {
           start()
           hold.value = withTiming(1, timing(600), (done) => {
             if (done) scheduleOnRN(taken)
           })
         },
-      },
-    ])
+      }],
+      stay: 'not yet',
+    })
 
   return (
     <GestureDetector gesture={gesture}>

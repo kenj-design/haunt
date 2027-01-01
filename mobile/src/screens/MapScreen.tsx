@@ -5,7 +5,7 @@
  * camera moves, and which places are too close together to tell apart.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, BackHandler, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, BackHandler, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Camera, Layer, Map, UserLocation } from '@maplibre/maplibre-react-native'
 import type { CameraRef, MapRef, StyleSpecification, ViewState } from '@maplibre/maplibre-react-native'
 import * as Haptics from 'expo-haptics'
@@ -26,6 +26,7 @@ import { TabBar } from '../components/TabBar'
 import { LocateIcon, PlusIcon } from '../components/icons'
 import { OfflineLine, useOfflineWords } from '../components/OfflineLine'
 import { RoundButton } from '../components/ui'
+import { say } from '../dialog/say'
 import { HauntMarker } from '../map/HauntMarker'
 import { MissedVisit } from '../map/MissedVisit'
 import { NearbySheet } from '../map/NearbySheet'
@@ -223,10 +224,10 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
       if (!(await locate())) {
         const settings = await blockedBySettings()
         if (settings) offerSettings(settings)
-        else Alert.alert('Couldn’t find you', 'Your phone didn’t get a position. Try again in a moment, or by a window.')
+        else say({ title: 'Couldn’t find you', why: 'Your phone didn’t get a position. Try again in a moment, or by a window.' })
       }
     } catch (cause) {
-      Alert.alert('Something went wrong', cause instanceof Error ? cause.message : undefined)
+      say({ title: 'Something went wrong', why: cause instanceof Error ? cause.message : undefined })
     } finally {
       setLocating(false)
     }

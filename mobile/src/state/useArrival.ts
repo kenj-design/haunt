@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react'
-import { AccessibilityInfo, Alert, Linking } from 'react-native'
+import { AccessibilityInfo, Linking } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import * as Location from 'expo-location'
+import { lampDark } from '../art/generated'
+import { say } from '../dialog/say'
 import { useApp } from './AppState'
 
 /** What in Settings is stopping Haunt from telling where the phone is, if anything. */
@@ -15,10 +17,13 @@ export async function blockedBySettings(): Promise<string | null> {
 }
 
 export function offerSettings(why: string) {
-  Alert.alert('Haunt can’t see where you are', why, [
-    { text: 'Not now', style: 'cancel' },
-    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-  ])
+  say({
+    title: 'Haunt can’t see where you are',
+    why,
+    art: lampDark,
+    choices: [{ text: 'open Settings', onPress: () => void Linking.openSettings() }],
+    stay: 'not now',
+  })
 }
 
 /** Saying "I'm here", and what to tell someone when they aren't. */

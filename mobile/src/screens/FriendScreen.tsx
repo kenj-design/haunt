@@ -19,8 +19,8 @@ export default function FriendScreen({ route, navigation }: NativeStackScreenPro
   const asked = snapshot?.friendRequests.some((one) => one.handle === handle && one.direction === 'incoming')
   const more = () =>
     choose(handle, [
-      { text: `Report ${handle}`, onPress: () => navigation.navigate('Report', { handle }) },
-      { text: `Block ${handle}`, onPress: () => confirmBlock(handle, () => block(handle), navigation.goBack) },
+      { text: `report ${handle}`, onPress: () => navigation.navigate('Report', { handle }) },
+      { text: `block ${handle}`, onPress: () => confirmBlock(handle, () => block(handle), navigation.goBack) },
     ])
   return (
     <View style={styles.page}>

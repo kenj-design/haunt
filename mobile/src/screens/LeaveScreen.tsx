@@ -1,7 +1,7 @@
 /** Leaving a haunt: what the place is, where it is, then the fog. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
-import { Alert, AccessibilityInfo, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { AccessibilityInfo, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Camera, Map } from '@maplibre/maplibre-react-native'
 import type { StyleSpecification } from '@maplibre/maplibre-react-native'
 import { useIsFocused, usePreventRemove } from '@react-navigation/native'
@@ -14,10 +14,12 @@ import { HAUNT_SYMBOLS } from '@haunt/components/HauntSymbol'
 import { GRADIENT_SWATCHES, VIBE_TAGS } from '@haunt/domain'
 import type { Haunt, HauntDraft, NormalizedPoint } from '@haunt/domain'
 import { hauntMapStyle } from '@haunt/lib/mapStyle'
+import { emptyGround } from '../art/generated'
 import { Header } from '../components/Header'
 import { CheckIcon, DownIcon, LockIcon, PencilIcon, PeopleIcon } from '../components/icons'
 import { InkButton, Panel, Pill } from '../components/ink'
 import { FormNote } from '../components/ui'
+import { say } from '../dialog/say'
 import { Aftermath } from '../leave/Aftermath'
 import { DrawSign } from '../leave/DrawSign'
 import { Engulf, HoldToLeave, retreat } from '../leave/Hold'
@@ -125,10 +127,13 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
   usePreventRemove(!left && (started || sending), ({ data }) => {
     // Mid-send the place is already on its way: there is nothing to walk out on.
     if (sending) return
-    Alert.alert('Discard this haunt?', 'What you’ve started here won’t be kept.', [
-      { text: 'Keep going', style: 'cancel' },
-      { text: 'Discard it', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
-    ])
+    say({
+      title: 'Discard this haunt?',
+      why: 'What you’ve started here won’t be kept.',
+      art: emptyGround,
+      choices: [{ text: 'discard it', harm: true, onPress: () => navigation.dispatch(data.action) }],
+      stay: 'keep going',
+    })
   })
 
   // Without this a swipe drags the page half away before it springs back.

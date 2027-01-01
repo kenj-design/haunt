@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { lampDark } from './art/generated'
 import { InkArt } from './components/InkArt'
 import { InkButton } from './components/ink'
+import { Dialogs } from './dialog/Dialogs'
 import { Navigator } from './navigation'
 import SignIn from './screens/SignIn'
 import Welcome from './screens/Welcome'
@@ -71,7 +72,7 @@ export default function App() {
       <StatusBar style="light" />
       <AppProvider>
         <GestureHandlerRootView style={styles.fill}>
-          <Screens />
+          <Dialogs><Screens /></Dialogs>
         </GestureHandlerRootView>
       </AppProvider>
     </SafeAreaProvider>

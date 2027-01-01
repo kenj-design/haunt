@@ -59,8 +59,8 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
   const more = () => {
     const handle = haunt.finderHandle
     choose(haunt.name, [
-      { text: 'Report this place', onPress: () => navigation.navigate('Report', { handle, hauntId: haunt.id, name: haunt.name }) },
-      { text: `Block ${handle}`, onPress: () => confirmBlock(handle, () => block(handle), () => navigation.popTo('Map')) },
+      { text: 'report this place', onPress: () => navigation.navigate('Report', { handle, hauntId: haunt.id, name: haunt.name }) },
+      { text: `block ${handle}`, onPress: () => confirmBlock(handle, () => block(handle), () => navigation.popTo('Map')) },
     ])
   }
 

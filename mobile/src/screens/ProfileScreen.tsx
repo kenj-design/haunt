@@ -1,12 +1,12 @@
 /** You: what you left, what you kept, who you know, and the account itself. */
 import { useState } from 'react'
 import type { ComponentType } from 'react'
-import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import type { Keepsake } from '@haunt/domain'
-import { frames } from '../art/generated'
+import { frames, lampDark } from '../art/generated'
 import { Empty } from '../components/Empty'
 import { BellIcon, BlockIcon, KeyIcon, LocateIcon, MapIcon, SignOutIcon, TrashIcon } from '../components/icons'
 import { Avatar, Panel, Pill } from '../components/ink'
@@ -14,6 +14,7 @@ import { PressableRow } from '../components/PressableRow'
 import { TabBar } from '../components/TabBar'
 import { OfflineLine } from '../components/OfflineLine'
 import { RoundButton } from '../components/ui'
+import { say } from '../dialog/say'
 import { Sign } from '../map/HauntArt'
 import type { Screens } from '../navigation'
 import { People } from '../people/People'
@@ -23,11 +24,15 @@ import { useApp } from '../state/AppState'
 import { color, column } from '../theme'
 
 const showCredit = () =>
-  Alert.alert('About the map', 'Haunt draws its own map from OpenStreetMap data, © OpenStreetMap contributors, prepared by OpenMapTiles and OpenFreeMap.', [
-    { text: 'OpenStreetMap license', onPress: () => void Linking.openURL('https://www.openstreetmap.org/copyright') },
-    { text: 'OpenMapTiles', onPress: () => void Linking.openURL('https://www.openmaptiles.org/') },
-    { text: 'Done', style: 'cancel' },
-  ])
+  say({
+    title: 'About the map',
+    why: 'Haunt draws its own map from OpenStreetMap data, © OpenStreetMap contributors, prepared by OpenMapTiles and OpenFreeMap.',
+    choices: [
+      { text: 'OpenStreetMap license', onPress: () => void Linking.openURL('https://www.openstreetmap.org/copyright') },
+      { text: 'OpenMapTiles', onPress: () => void Linking.openURL('https://www.openmaptiles.org/') },
+    ],
+    stay: 'done',
+  })
 
 export default function ProfileScreen({ navigation }: NativeStackScreenProps<Screens, 'Profile'>) {
   const { snapshot, username, signOut, refresh, waiting } = useApp()
@@ -38,10 +43,13 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
   const mine = haunts.filter(({ finderHandle }) => finderHandle === user.handle).reverse()
 
   const confirmSignOut = () =>
-    Alert.alert('Sign out of this phone?', 'Your places stay where they are. Coming back takes your username and password. There is no other way in.' + (waiting.length ? ' What hasn’t been sent yet stays on this phone, and goes when you sign back in here.' : ''), [
-      { text: 'Stay signed in', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-    ])
+    say({
+      title: 'Sign out of this phone?',
+      why: 'Your places stay where they are. Coming back takes your username and password. There is no other way in.' + (waiting.length ? ' What hasn’t been sent yet stays on this phone, and goes when you sign back in here.' : ''),
+      art: lampDark,
+      choices: [{ text: 'sign out', harm: true, onPress: () => void signOut() }],
+      stay: 'stay signed in',
+    })
 
   return (
     <View style={styles.page}>

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ComponentRef, ReactNode } from 'react'
-import { AccessibilityInfo, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
@@ -15,6 +15,7 @@ import { isValidUsername } from '@haunt/lib/username'
 import { nameplate, passedNote } from '../art/generated'
 import * as art from '../art/welcome'
 import { AddPersonIcon, BackIcon, CheckIcon, CloseIcon, ShareIcon } from '../components/icons'
+import { say } from '../dialog/say'
 import { InkArt } from '../components/InkArt'
 import { Avatar, InkButton, Panel } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
@@ -125,7 +126,7 @@ export default function Welcome({ onDone }: { onDone: (leaveFirst: boolean) => v
       const missed: string[] = []
       // One at a time: a name that doesn't exist should say so on its own.
       for (const invite of invites) await askToKnow(`@${invite}`).catch((cause) => missed.push(`@${invite}: ${reason(cause)}`))
-      if (missed.length) Alert.alert(missed.length === 1 ? 'One person wasn’t asked' : 'Some people weren’t asked', `${missed.join('\n')}\n\nYou can ask again from your profile.`)
+      if (missed.length) say({ title: missed.length === 1 ? 'One person wasn’t asked' : 'Some people weren’t asked', why: `${missed.join('\n')}\n\nYou can ask again from your profile.` })
     })()
   }
 

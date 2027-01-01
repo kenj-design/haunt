@@ -1,6 +1,6 @@
 /** What Haunt may interrupt for. Both are off until someone turns them on here. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { AppState, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { chooseNear, chosen, keepNews, keepWatch, nearBlockedBy, newsReady, stopNews } from '../alerts/phone'
@@ -8,15 +8,18 @@ import { worthWatching } from '../alerts/rules'
 import type { Watched } from '../alerts/rules'
 import { Header } from '../components/Header'
 import { Panel } from '../components/ink'
+import { say } from '../dialog/say'
 import type { Screens } from '../navigation'
 import { useApp } from '../state/AppState'
 import { color, column } from '../theme'
 
 const offerSettings = (why: string) =>
-  Alert.alert('Your phone won’t allow that yet', why, [
-    { text: 'Not now', style: 'cancel' },
-    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-  ])
+  say({
+    title: 'Your phone won’t allow that yet',
+    why,
+    choices: [{ text: 'open Settings', onPress: () => void Linking.openSettings() }],
+    stay: 'not now',
+  })
 
 export default function AlertsScreen({ navigation }: NativeStackScreenProps<Screens, 'Alerts'>) {
   const { snapshot, location, savePushToken, forgetPushToken } = useApp()
@@ -50,7 +53,7 @@ export default function AlertsScreen({ navigation }: NativeStackScreenProps<Scre
       const why = await work()
       if (why) offerSettings(why)
     } catch (cause) {
-      Alert.alert('That didn’t work', cause instanceof Error ? cause.message : undefined)
+      say({ title: 'That didn’t work', why: cause instanceof Error ? cause.message : undefined })
     } finally {
       setOn(chosen())
       await check()

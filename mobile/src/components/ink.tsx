@@ -12,15 +12,25 @@ import { color } from '../theme'
 
 /** Stretched to whatever it sits in, as the web's backgrounds are. */
 const brightLine = cardLine.replace(/ (?:stroke-)?opacity=("|')[^"']*\1/g, '')
+/** The same shape, filled in and with no line. */
+const cardShape = cardLine.replace(/ stroke=("|')[^"']*\1/, '').replace(/fill=("|')none\1/, `fill="${color.panel}"`)
 const Drawn = ({ xml }: { xml: string }) => (
   <View style={StyleSheet.absoluteFill} pointerEvents="none">
     <SvgXml xml={xml} width="100%" height="100%" />
   </View>
 )
 
-export function Panel({ children, bright = false, style }: { children: ReactNode; /** Being typed in. */ bright?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Panel({ children, bright = false, cut = false, style }: {
+  children: ReactNode
+  /** Being typed in. */
+  bright?: boolean
+  /** Over other things, where a fill that strays past the line would show. */
+  cut?: boolean
+  style?: StyleProp<ViewStyle>
+}) {
   return (
-    <View style={[styles.panel, style]}>
+    <View style={[cut ? null : styles.panel, style]}>
+      {cut && <View style={styles.edge} pointerEvents="none"><Drawn xml={cardShape} /></View>}
       {children}
       <View style={styles.edge} pointerEvents="none"><Drawn xml={bright ? brightLine : cardLine} /></View>
     </View>
@@ -50,6 +60,7 @@ export function InkButton({
   disabled = false,
   quiet = false,
   alive = false,
+  harm = false,
 }: {
   children: string
   /** For screen readers, when the words alone don't say enough. */
@@ -60,6 +71,8 @@ export function InkButton({
   quiet?: boolean
   /** Its line shivers like the drawing above it. */
   alive?: boolean
+  /** What it does can't be taken back. */
+  harm?: boolean
 }) {
   const off = disabled || busy
   return (
@@ -72,7 +85,7 @@ export function InkButton({
       style={({ pressed }) => [styles.button, disabled && styles.faded, pressed && styles.pressed]}
     >
       {!quiet && (alive && !disabled ? <Shiver /> : <Drawn xml={buttonLine} />)}
-      {busy ? <ActivityIndicator size="small" color={color.ink2} /> : <Text style={[styles.label, quiet && styles.quiet]}>{children}</Text>}
+      {busy ? <ActivityIndicator size="small" color={color.ink2} /> : <Text style={[styles.label, quiet && styles.quiet, harm && styles.harm]}>{children}</Text>}
     </Pressable>
   )
 }
@@ -126,6 +139,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7, transform: [{ scale: 0.985 }] },
   label: { color: '#f2f2f4', fontSize: 16, fontWeight: '500', letterSpacing: -0.2 },
   quiet: { color: '#bdbdc2', fontSize: 15 },
+  harm: { color: color.fof },
   pill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 15, paddingVertical: 7 },
   pillFill: { borderRadius: 17, overflow: 'hidden', backgroundColor: '#232326' },
   pillText: { color: '#fff', fontSize: 12, fontWeight: '500' },

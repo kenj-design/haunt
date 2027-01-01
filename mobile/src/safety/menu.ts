@@ -1,38 +1,19 @@
 /** What can be done about a place or a person, one tap out of the way. */
-import { ActionSheetIOS, Alert, Platform } from 'react-native'
+import { say } from '../dialog/say'
 
-type Choice = { text: string; onPress: () => void }
-
-/** Android's own dialog fits three buttons, so never offer more than two choices. */
-export function choose(title: string, choices: [Choice] | [Choice, Choice]) {
-  if (Platform.OS !== 'ios') {
-    Alert.alert(title, undefined, [{ text: 'Cancel', style: 'cancel' }, ...choices], { cancelable: true })
-    return
-  }
-  ActionSheetIOS.showActionSheetWithOptions(
-    {
-      title,
-      options: [...choices.map(({ text }) => text), 'Cancel'],
-      cancelButtonIndex: choices.length,
-      destructiveButtonIndex: choices.map((_, index) => index),
-      userInterfaceStyle: 'dark',
-    },
-    (index) => choices[index]?.onPress(),
-  )
-}
+export const choose = (title: string, choices: { text: string; onPress: () => void }[]) =>
+  say({ title, choices: choices.map((choice) => ({ ...choice, harm: true })), stay: 'never mind' })
 
 export function confirmBlock(handle: string, block: () => Promise<void>, after: () => void) {
-  Alert.alert(
-    `Block ${handle}?`,
-    'You won’t see each other’s places, names or notes, and you’ll stop being friends. They aren’t told.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Block',
-        style: 'destructive',
-        onPress: () => void block().then(after, (cause) =>
-          Alert.alert(`${handle} isn’t blocked`, cause instanceof Error ? cause.message : 'That didn’t go through.')),
-      },
-    ],
-  )
+  say({
+    title: `Block ${handle}?`,
+    why: 'You won’t see each other’s places, names or notes, and you’ll stop being friends. They aren’t told.',
+    choices: [{
+      text: 'block',
+      harm: true,
+      onPress: () => void block().then(after, (cause) =>
+        say({ title: `${handle} isn’t blocked`, why: cause instanceof Error ? cause.message : 'That didn’t go through.' })),
+    }],
+    stay: 'never mind',
+  })
 }

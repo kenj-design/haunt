@@ -1,10 +1,11 @@
 /** The photos going with a haunt: a fanned stack, and choosing what is in it. */
 import { useState } from 'react'
-import { ActionSheetIOS, Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { CloseIcon, PlusIcon } from '../components/icons'
+import { say } from '../dialog/say'
 import { color } from '../theme'
 
 export interface Photo {
@@ -45,18 +46,15 @@ export function PhotoFan({ photos }: { photos: Photo[] }) {
 /** Asks where the photo should come from. Resolves null if they think better of it. */
 function askSource(): Promise<'camera' | 'library' | null> {
   return new Promise((resolve) => {
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: ['Take a photo', 'Choose from your photos', 'Cancel'], cancelButtonIndex: 2, userInterfaceStyle: 'dark' },
-        (choice) => resolve(choice === 0 ? 'camera' : choice === 1 ? 'library' : null),
-      )
-      return
-    }
-    Alert.alert('Add a photo', undefined, [
-      { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-      { text: 'Your photos', onPress: () => resolve('library') },
-      { text: 'Camera', onPress: () => resolve('camera') },
-    ], { cancelable: true, onDismiss: () => resolve(null) })
+    say({
+      title: 'Add a photo',
+      choices: [
+        { text: 'take a photo', onPress: () => resolve('camera') },
+        { text: 'choose from your photos', onPress: () => resolve('library') },
+      ],
+      stay: 'never mind',
+      onStay: () => resolve(null),
+    })
   })
 }
 
@@ -71,10 +69,12 @@ async function pick(room: number): Promise<ImagePicker.ImagePickerResult | null>
   const { granted, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync()
   if (granted) return ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
   if (!canAskAgain) {
-    Alert.alert('Haunt can’t use the camera', 'Allow the camera for Haunt in Settings, or choose a photo you already have.', [
-      { text: 'Not now', style: 'cancel' },
-      { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-    ])
+    say({
+      title: 'Haunt can’t use the camera',
+      why: 'Allow the camera for Haunt in Settings, or choose a photo you already have.',
+      choices: [{ text: 'open Settings', onPress: () => void Linking.openSettings() }],
+      stay: 'not now',
+    })
   }
   return null
 }

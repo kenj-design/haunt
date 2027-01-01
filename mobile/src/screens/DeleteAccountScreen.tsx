@@ -1,9 +1,9 @@
 /** Leaving Haunt for good. Slow on purpose: a password, then one more question. */
 import { useState } from 'react'
-import { Alert } from 'react-native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { usePreventRemove } from '@react-navigation/native'
 import { archway } from '../art/generated'
+import { say } from '../dialog/say'
 import FormScreen from '../components/FormScreen'
 import { InkButton } from '../components/ink'
 import { Field, FormNote } from '../components/ui'
@@ -30,10 +30,12 @@ export default function DeleteAccountScreen({ navigation }: NativeStackScreenPro
   }
   const ask = () => {
     if (password.length < 8 || busy) return
-    Alert.alert(`Delete ${snapshot?.user.handle ?? 'your account'} for good?`, 'This can’t be undone, by you or by us.', [
-      { text: 'Keep my account', style: 'cancel' },
-      { text: 'Delete everything', style: 'destructive', onPress: () => void remove() },
-    ])
+    say({
+      title: `Delete ${snapshot?.user.handle ?? 'your account'} for good?`,
+      why: 'This can’t be undone, by you or by us.',
+      choices: [{ text: 'delete everything', harm: true, onPress: () => void remove() }],
+      stay: 'keep my account',
+    })
   }
 
   return (
