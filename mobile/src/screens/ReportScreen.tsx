@@ -58,7 +58,7 @@ export default function ReportScreen({ route, navigation }: NativeStackScreenPro
           <Text style={styles.big} accessibilityRole="header">Thank you for saying so</Text>
           <Text style={styles.words}>
             {hauntId ? 'It’s off your map, and we’ll look at it. ' : 'We’ll look at it. '}
-            {handle} isn’t told who said something. If you don’t want to come across them again, you can block them too.
+            {handle} isn’t told who said something.
           </Text>
           <View style={styles.wide}>
             <InkButton onPress={toMap}>back to the map</InkButton>

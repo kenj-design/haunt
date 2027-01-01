@@ -39,7 +39,6 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
   const eligibleFriends = friends.filter(
     (friend) => !alreadyHere.has(friend.handle.toLowerCase()),
   )
-  const excludedCount = friends.length - eligibleFriends.length
 
   const confirm = async () => {
     if (!to || !haunt) return
@@ -89,14 +88,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
 
       {step === 1 && (
         <div className="fade-in px-5 pt-6">
-          <p className="text-[13px] text-ink-2">
-            {haunt.audience === 'circle'
-              ? 'Choose someone from your circle. One person, one quiet invitation.'
-              : haunt.audience === 'wanderers'
-                ? 'It can find wanderers on its own — or you can guide one person there.'
-                : 'One friend. That’s how a haunt begins to travel.'}
-          </p>
-          <div className="mt-4 flex flex-col gap-2">
+          <div className="flex flex-col gap-2">
             {eligibleFriends.map((f) => {
               const on = to === f.handle
               return (
@@ -130,12 +122,6 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
               </p>
             )}
           </div>
-          {eligibleFriends.length > 0 && excludedCount > 0 && (
-            <p className="mt-3 px-1 text-[11px] leading-[1.45] text-ink-3">
-              {excludedCount === 1 ? 'one friend has' : `${excludedCount} friends have`} already
-              been here, so they’re not on this list.
-            </p>
-          )}
           <div className="mt-8">
             {eligibleFriends.length > 0 ? (
               <PrimaryButton disabled={!to} onClick={() => setStep(2)}>
@@ -173,8 +159,7 @@ export default function PassHaunt({ hauntId }: { hauntId: string }) {
             <div className="ink-pass-preview p-4">
               <p className="text-[14px] font-medium text-ink">{haunt.name}</p>
               <p className="mt-0.5 text-[11px] text-ink-3">
-                passed by <span className="font-mono">{user.handle}</span> · zone only, no exact
-                spot
+                passed by <span className="font-mono">{user.handle}</span>
               </p>
               {note.trim() && (
                 <p className="mt-3 border-l border-unvisited/70 pl-3 text-[12px] leading-relaxed text-ink-2 italic">

@@ -36,6 +36,7 @@ import type {
 } from '../dataSource'
 import type { CurrentUser, Friend, FriendRequest, Haunt, HauntDraft } from '../../domain'
 import { getSupabaseClient, MEDIA_BUCKET, SIGNED_URL_TTL_SECONDS } from './client'
+import { NETWORK_FAILURE, toDataErrorFrom } from './errors'
 import { requestUserLocation } from '../../lib/geo'
 import { isLocalPhoto, preparePhoto } from './preparePhoto'
 import {
@@ -69,39 +70,6 @@ const GEOLOCATION_TIMEOUT_MS = 8_000
  * to matter.
  */
 const POSITION_TTL_MS = 60_000
-
-/**
- * Postgres error codes, translated into something the UI can act on.
- *
- * The RPCs raise these deliberately — `42501` for a rule the caller broke,
- * `P0002` for something that isn't theirs to see. An RLS rejection also surfaces
- * as `42501`, which is the same answer from the app's point of view.
- */
-/** Each browser words a dead connection its own way; Safari's is "Load failed". */
-const NETWORK_FAILURE = /fetch|network|connection|load failed/i
-
-export function toDataErrorFrom(error: PostgrestError | Error, fallback: string): DataError {
-  if (!('code' in error)) {
-    return new DataError('network', fallback, { cause: error })
-  }
-  const message = error.message || fallback
-  if ((!error.code && NETWORK_FAILURE.test(message)) || !navigator.onLine) {
-    return new DataError('network', fallback, { cause: error })
-  }
-  switch (error.code) {
-    case 'PGRST116': // no rows where exactly one was expected
-    case 'P0002':
-      return new DataError('not-found', message, { cause: error })
-    case '42501': // insufficient privilege, including an RLS refusal
-    case '28000':
-      return new DataError('not-permitted', message, { cause: error })
-    case '23505': // unique violation
-    case '23514': // check violation
-      return new DataError('conflict', message, { cause: error })
-    default:
-      return new DataError('unknown', message, { cause: error })
-  }
-}
 
 /** Unwraps a Supabase response, turning its error into a `DataError`. */
 function unwrap<T>(
@@ -309,11 +277,12 @@ export function createSupabaseDataSource(
     // so the keepsakes take their names from it rather than asking again.
     const byId = new Map(haunts.map((haunt) => [haunt.id, haunt]))
     const keepsakes = keepsakeRows.map((row) => toKeepsake(row, byId.get(row.haunt_id)))
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('onboarded')
-      .eq('id', userId)
-      .single()
+    // Not knowing must not read as "new here": that would walk someone with an
+    // account back through the welcome, and have them choose a name again.
+    const profile = unwrap<{ onboarded: boolean }>(
+      await supabase.from('profiles').select('onboarded').eq('id', userId).single(),
+      "couldn't read your profile",
+    )
 
     return {
       user,
@@ -323,7 +292,7 @@ export function createSupabaseDataSource(
       notifications: rows.map(toNotification),
       friendRequests,
       missedVisitId: (missed.data as string | null) ?? null,
-      onboarded: Boolean(profile?.onboarded),
+      onboarded: Boolean(profile.onboarded),
       notificationsUnread: rows.some((row) => row.read_at === null),
     }
   }
@@ -446,6 +415,16 @@ export function createSupabaseDataSource(
       return readHaunt(hauntId)
     },
 
+    async editHaunt(hauntId: string, name: string, note: string): Promise<Haunt> {
+      const { error } = await supabase.rpc('edit_haunt', {
+        p_haunt: hauntId,
+        p_name: name.trim(),
+        p_note: note.trim(),
+      })
+      if (error) throw toDataErrorFrom(error, "couldn't change that haunt")
+      return readHaunt(hauntId)
+    },
+
     async passHaunt(hauntId: string, toHandle: string, note: string): Promise<PassResult> {
       const { error } = await supabase.rpc('pass_haunt', {
         p_haunt: hauntId,
@@ -543,7 +522,9 @@ async function uploadPhotos(
 
       if (error) {
         const lost = !navigator.onLine || NETWORK_FAILURE.test(error.message)
-        throw new DataError(lost ? 'network' : 'unknown', "couldn't upload that photo", {
+        // Storage refuses an ended session in words, not with a code of its own.
+        const over = /jwt/i.test(error.message)
+        throw new DataError(lost ? 'network' : over ? 'signed-out' : 'unknown', "couldn't upload that photo", {
           cause: error,
         })
       }

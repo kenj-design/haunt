@@ -20,7 +20,7 @@ import { color, COLUMN, mono } from '../theme'
 const LIFT_MS = 3200
 
 export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: SharedValue<number>; opening?: boolean }) {
-  const { waiting } = useApp()
+  const { snapshot, waiting } = useApp()
   /** Made it, but the server hasn't been told, and it alone has the words. */
   const saved = waiting.some(({ change }) => change.kind === 'arrive' && change.hauntId === haunt.id) && haunt.status !== 'locked'
   const sealed = haunt.status === 'locked' || saved
@@ -39,7 +39,7 @@ export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: S
   }, [clear, sealed, still])
 
   return (
-    <Panel style={styles.panel}>
+    <Panel style={[styles.panel, (starts || !!haunt.arrivalNote) && styles.roomy]}>
       {sealed ? (
         <View style={styles.sealed}>
           <LockIcon size={16} tint="rgba(236,235,242,0.8)" />
@@ -47,10 +47,10 @@ export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: S
         </View>
       ) : (
         <Animated.View entering={starts ? FadeIn.delay(still ? 0 : 700).duration(still ? 160 : 1400) : undefined}>
-          <Text style={styles.from}>
-            {haunt.finderHandle === '???' || !haunt.arrivalNote ? 'the note' : <><Text style={styles.handle}>{haunt.finderHandle}</Text> left this here</>}
-          </Text>
-          <Text style={styles.words} selectable>{haunt.arrivalNote || 'no note was left here.'}</Text>
+          {!!haunt.arrivalNote && haunt.finderHandle !== '???' && haunt.finderHandle !== snapshot?.user.handle && (
+            <Text style={styles.from}><Text style={styles.handle}>{haunt.finderHandle}</Text> left this here</Text>
+          )}
+          {haunt.arrivalNote ? <Text style={styles.words} selectable>{haunt.arrivalNote}</Text> : <Text style={styles.none}>no note was left here</Text>}
         </Animated.View>
       )}
       {foggy && (
@@ -63,12 +63,15 @@ export function Note({ haunt, clock, opening = false }: { haunt: Haunt; clock: S
 }
 
 const styles = StyleSheet.create({
-  panel: { minHeight: 168, justifyContent: 'center', padding: 24, overflow: 'hidden' },
+  panel: { justifyContent: 'center', padding: 24, overflow: 'hidden' },
+  roomy: { minHeight: 168 },
   sealed: { alignItems: 'center', gap: 10 },
   waiting: { textAlign: 'center', lineHeight: 22, color: color.noteInk, fontSize: 15, letterSpacing: -0.2, textShadowColor: '#000', textShadowRadius: 8 },
-  from: { color: 'rgba(236,235,242,0.62)', fontSize: 13 },
+  from: { marginBottom: 12, color: 'rgba(236,235,242,0.62)', fontSize: 13 },
   handle: { fontFamily: mono },
-  words: { marginTop: 12, color: color.noteInk, fontSize: 21, fontWeight: '500', lineHeight: 31, letterSpacing: -0.4 },
-  fog: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  words: { color: color.noteInk, fontSize: 21, fontWeight: '500', lineHeight: 31, letterSpacing: -0.4 },
+  none: { color: color.ink3, fontSize: 14, textAlign: 'center' },
+  // Just inside the drawn line, which wanders in from the panel's own edge.
+  fog: { position: 'absolute', left: 2.5, right: 2.5, top: 2.5, bottom: 2.5, borderRadius: 9, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   behind: { zIndex: -1 },
 })

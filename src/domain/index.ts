@@ -17,7 +17,7 @@ export type {
   ShroudTemperament,
 } from './haunt'
 export type { HauntDraft } from './haunt'
-export { isGroupFounded, isHauntActive, newHauntFromDraft } from './haunt'
+export { isGroupFounded, isHauntActive, EDIT_MINUTES, editMinutesLeft, newHauntFromDraft } from './haunt'
 
 export type {
   CurrentUser,

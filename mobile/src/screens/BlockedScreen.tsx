@@ -43,7 +43,7 @@ export default function BlockedScreen({ navigation }: NativeStackScreenProps<Scr
       <Header title="Blocked people" onBack={navigation.goBack} />
       <ScrollView contentContainerStyle={[column, styles.body, { paddingBottom: insets.bottom + 32 }]}>
         <Text style={styles.small}>
-          You and they can’t see each other’s places, names or notes. Unblocking doesn’t make you friends again: one of you has to ask.
+          Unblocking someone doesn’t make you friends again.
         </Text>
         {!people && !error && <ActivityIndicator color={color.ink3} accessibilityLabel="loading" />}
         {people?.length === 0 && <Text style={styles.none}>nobody</Text>}

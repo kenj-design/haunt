@@ -510,7 +510,6 @@ function SelectedPlaceCard({
               {haunt.distanceLabel}
             </p>
           </div>
-          <span className="shrink-0 text-[10px] text-white/42">tap to open</span>
         </div>
         <div
           className="mt-3 h-[82px] overflow-hidden rounded-[18px] border border-white/[0.11]"
@@ -1271,8 +1270,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
             <div className="mt-2 flex flex-col items-center premium-card px-5 py-8">
               <Stamp slot="mapEmpty" className="w-[150px]" />
               <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
-                nothing close by yet. leave one where you are, or wait for a friend
-                to pass you theirs.
+                nothing close by yet
               </p>
               <div className="mt-5 w-full">
                 <DrawnButton onClick={() => navigate({ name: 'drop' })}>leave a haunt</DrawnButton>

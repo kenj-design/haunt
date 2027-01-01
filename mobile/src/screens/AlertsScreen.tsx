@@ -56,7 +56,7 @@ export default function AlertsScreen({ navigation }: NativeStackScreenProps<Scre
       say({ title: 'That didn’t work', why: cause instanceof Error ? cause.message : undefined })
     } finally {
       setOn(chosen())
-      await check()
+      await check().catch(() => undefined)
       setBusy(false)
     }
   }
@@ -80,17 +80,12 @@ export default function AlertsScreen({ navigation }: NativeStackScreenProps<Scre
       <Header title="Alerts" onBack={navigation.goBack} />
       <ScrollView contentContainerStyle={[column, styles.body, { paddingBottom: insets.bottom + 32 }]}>
         <Choice title="When I’m near a place" on={on.near} busy={busy} onChange={near} stopped={stopped}>
-          Haunt uses your location in the background, even when the app is closed, to tell you when you walk into the area around a
-          place a friend left. Your phone works it out by itself. Where you are isn’t sent to anyone.
+          Haunt uses your location in the background, even when the app is closed, to tell you when you’re near a place a friend
+          left. Your phone works this out by itself, without sending us where you are.
         </Choice>
         {newsReady && (
-          <Choice title="When something happens" on={on.news} busy={busy} onChange={news} stopped={null}>
-            Someone reaches one of your places, passes you theirs, or wants to know you.
-          </Choice>
+          <Choice title="Visits, passes and friend requests" on={on.news} busy={busy} onChange={news} stopped={null} />
         )}
-        <Text style={styles.small}>
-          Once a day for each place at most, only for places you haven’t been to, and never for ones you haven’t been let into.
-        </Text>
       </ScrollView>
     </View>
   )
@@ -103,7 +98,7 @@ function Choice({ title, on, busy, stopped, onChange, children }: {
   /** Why it is on, but not working. */
   stopped: string | null
   onChange: (wanted: boolean) => void
-  children: string
+  children?: string
 }) {
   return (
     <Panel style={styles.choice}>
@@ -119,7 +114,7 @@ function Choice({ title, on, busy, stopped, onChange, children }: {
           thumbColor="#f7f7f8"
         />
       </View>
-      <Text style={styles.small}>{children}</Text>
+      {children && <Text style={styles.small}>{children}</Text>}
       {on && stopped && (
         <Text style={styles.stopped} accessibilityRole="button" onPress={() => void Linking.openSettings()}>
           Not working. {stopped}

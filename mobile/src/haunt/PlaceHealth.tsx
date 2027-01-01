@@ -8,33 +8,29 @@ import { color } from '../theme'
 export function PlaceHealth({ health }: { health: Haunt['health'] }) {
   const [open, setOpen] = useState(false)
   const rows = [
-    ['visits', health.velocity, '50%'],
-    ['closeness', health.networkDistance, '30%'],
-    ['passes that led to visits', health.conversion, '20%'],
+    ['visits', health.velocity],
+    ['closeness', health.networkDistance],
+    ['passes that led to visits', health.conversion],
   ] as const
   const words = health.score >= 80 ? 'clear and well kept' : health.score >= 50 ? 'resting under a light fog' : 'fading into the fog'
   return (
     <View>
       <PressableRow label={`place health, ${health.score} of 100, ${words}`} expanded={open} onPress={() => setOpen(!open)}>
-        <View>
-          <Text style={styles.title}>place health</Text>
-          <Text style={styles.small}>only you can see this</Text>
-        </View>
+        <Text style={styles.title}>place health</Text>
         <Text style={styles.score}>{health.score}<Text style={styles.small}> / 100</Text></Text>
       </PressableRow>
       {open && (
         <View style={styles.details}>
           <Text style={styles.words}>{words}</Text>
-          {rows.map(([label, value, weight]) => (
+          {rows.map(([label, value]) => (
             <View key={label}>
               <View style={styles.label}>
-                <Text style={styles.small}>{label} · {weight}</Text>
+                <Text style={styles.small}>{label}</Text>
                 <Text style={styles.small}>{value}</Text>
               </View>
               <View style={styles.track}><View style={[styles.bar, { width: `${Math.min(100, Math.max(0, value))}%` }]} /></View>
             </View>
           ))}
-          <Text style={styles.small}>More activity thickens the fog on friends’ maps; quiet clears it.</Text>
         </View>
       )}
     </View>

@@ -88,7 +88,7 @@ export default function Profile({
             {handle ?? 'this person'}
           </h1>
           <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
-            you don't know each other any more, so there is nothing here to show.
+            you don’t know each other any more
           </p>
         </div>
       </div>
@@ -200,9 +200,6 @@ export default function Profile({
           */}
           <div className="mt-8 px-5">
             <p className="text-[14px] font-medium tracking-[-0.015em] text-ink-2">Know someone?</p>
-            <p className="mt-1 text-[11px] leading-[1.45] text-ink-3">
-              Type their handle exactly. There's no list to browse.
-            </p>
             <div className="mt-3 flex items-center gap-2">
               <div className="glass-control flex flex-1 items-center rounded-[20px] px-4 py-3">
                 <span className="font-mono text-[13px] text-ink-3">@</span>
@@ -218,7 +215,7 @@ export default function Profile({
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="theirname"
+                  placeholder="their exact handle"
                   className="ml-1 w-full bg-transparent font-mono text-[13px] text-ink placeholder:text-ink-3"
                 />
               </div>
@@ -257,8 +254,7 @@ export default function Profile({
               <div className="mt-3 flex flex-col items-center premium-card px-4 py-7">
                 <Stamp slot="friendsEmpty" className="w-[168px]" />
                 <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
-                  no one yet. haunts travel through people, so this is where the map
-                  starts filling in.
+                  no one yet
                 </p>
               </div>
             ) : (
@@ -289,7 +285,7 @@ export default function Profile({
               <div className="mt-3 flex flex-col items-center premium-card px-4 py-7">
                 <Stamp slot="keepsakesEmpty" className="w-[168px]" />
                 <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-3">
-                  nothing kept yet. each place you log a visit to leaves one here.
+                  nothing kept yet
                 </p>
               </div>
             )}
@@ -330,9 +326,6 @@ export default function Profile({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-ink">Username and password</span>
-                  <span className="mt-0.5 block text-[10px] text-ink-3">
-                    change your sign-in details
-                  </span>
                 </span>
                 <span className="shrink-0 text-[11px] text-ink-3">change →</span>
               </button>
@@ -410,9 +403,6 @@ export default function Profile({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-medium text-ink">Replay onboarding</span>
-                <span className="mt-0.5 block text-[10px] text-ink-3">
-                  walk through the intro again without clearing your places
-                </span>
               </span>
               <span className="shrink-0 text-[11px] text-ink-3">open →</span>
             </button>
@@ -453,9 +443,6 @@ export default function Profile({
                 : `${friend?.mutualCount ?? 0} mutual friends`}
             </p>
           </div>
-          <p className="mt-10 px-10 text-center text-[12px] leading-relaxed text-ink-3">
-            their haunts reach you through trust, not a list.
-          </p>
         </>
       )}
     </div>

@@ -69,7 +69,7 @@ export const HauntMarker = memo(function HauntMarker({
         accessibilityLabel={label}
         onAccessibilityTap={() => onOpen(haunts)}
       >
-        <Animated.View style={[styles.frame, emerge]}>
+        <Animated.View collapsable={false} style={[styles.frame, emerge]}>
           {haunts.slice(0, MAX_GATHERED).map((haunt) => (
             <Layer key={haunt.id} haunt={haunt} viewer={viewer} ids={ids} boxes={boxes} clock={clock} />
           ))}
@@ -126,7 +126,7 @@ function Layer({
   }
   const arrived = haunt.status === 'arrived' && !hidden
   return (
-    <Animated.View style={[styles.layer, style]}>
+    <Animated.View collapsable={false} style={[styles.layer, style]}>
       <View style={[styles.layer, { opacity: hidden ? 0.55 : arrived ? 0.5 : 1 }]}>
         <Fog haunt={haunt} size={size} clock={clock} />
       </View>

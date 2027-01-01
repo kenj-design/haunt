@@ -28,7 +28,8 @@ export type Screens = {
   Map: { show?: string; nearby?: boolean } | undefined
   Leave: undefined
   /** `opening` when the note was unsealed on the way in, so the fog still lifts. */
-  Haunt: { id: string; opening?: boolean }
+  /** `editing` opens the page with its words ready to change. */
+  Haunt: { id: string; opening?: boolean; editing?: boolean }
   Lineage: { id: string }
   Pass: { id: string }
   Profile: undefined

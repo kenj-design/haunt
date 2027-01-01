@@ -130,6 +130,8 @@ export interface Haunt {
   visitorCount: number
   residues: HauntResidue[]
   lineage: LineageEntry[]
+  /** ISO datetime it reached the server. Unset while it is still only on the phone. */
+  leftAt?: string
   /** Everyone who found it. A solo find holds just the finder. */
   founders: string[]
   health: HauntHealth
@@ -144,6 +146,17 @@ export interface Haunt {
   passedByHandle?: string
   /** Viewer-resolved: the note that came with that pass. */
   passerNote: string | null
+}
+
+/** How long whoever left a place has to add or change its words. The server decides. */
+export const EDIT_MINUTES = 30
+
+/** Minutes left to change a place's words, rounded up. Zero once it's too late. */
+export function editMinutesLeft(haunt: Pick<Haunt, 'leftAt'>, now = Date.now()): number {
+  if (!haunt.leftAt) return 0
+  const left = Math.ceil(EDIT_MINUTES - (now - new Date(haunt.leftAt).getTime()) / 60_000)
+  // A phone whose clock runs slow would otherwise promise more than there is.
+  return Math.min(EDIT_MINUTES, Math.max(0, left))
 }
 
 /** True when more than one person was there for the finding. */

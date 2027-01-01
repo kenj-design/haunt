@@ -19,7 +19,7 @@ export function GonePlace({ onBack }: { onBack: () => void }) {
         <InkArt art={archway} height={112} tilt={-1.4} />
         <Text style={styles.title} accessibilityRole="header">this place isn’t here any more</Text>
         <Text style={styles.words}>
-          some haunts are only for one person, or one season. if you made it, the keepsake stays yours.
+          if you made it, the keepsake stays yours
         </Text>
         <View style={styles.button}><InkButton onPress={onBack}>back to the map</InkButton></View>
       </View>

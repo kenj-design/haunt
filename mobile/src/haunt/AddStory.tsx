@@ -40,7 +40,7 @@ export function AddStory({ haunt }: { haunt: Haunt }) {
         <View style={styles.fill}>
           <Text style={styles.title}>add a story</Text>
           {/* The server opens a place to the circle when it gets a story. */}
-          <Text style={styles.small}>{haunt.audience === 'circle' ? 'friends read it before they go' : 'saving one opens this place to your circle'}</Text>
+          {haunt.audience !== 'circle' && <Text style={styles.small}>saving one opens this place to your circle</Text>}
         </View>
         <PencilIcon size={16} tint={color.ink3} />
       </PressableRow>

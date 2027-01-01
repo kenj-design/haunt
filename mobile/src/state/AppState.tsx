@@ -81,6 +81,8 @@ interface AppValue {
   dismissMissedVisit: (hauntId: string) => Promise<void>
   passHaunt: (hauntId: string, toHandle: string, note: string) => Promise<void>
   addStory: (hauntId: string, story: string) => Promise<void>
+  /** Changes the name and note of a place left moments ago. */
+  editHaunt: (hauntId: string, name: string, note: string) => Promise<void>
   /** Asks by exact handle. If they had already asked, it makes you friends. */
   askToKnow: (handle: string) => Promise<void>
   answerRequest: (handle: string, accept: boolean) => Promise<void>
@@ -165,6 +167,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const leave = useCallback(async (unasked = false) => {
     visit.current += 1
+    // Saying goodbye to the server can take a while on a bad signal. Nothing may
+    // start, or look as if the tap was missed, in the meantime.
+    setStatus('loading')
     const unsent = waitingNow.current.length > 0
     // While there is still a session to do it with.
     await quietPhone((token) => connect().safety.forgetPushToken(token), unasked)
@@ -296,11 +301,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [connect, leave, outbox, readWaiting])
 
-  const locate = useCallback(async () => {
+  /** `reached` is whether the server answered too. */
+  const findAndRead = useCallback(async (): Promise<{ found: boolean; reached: boolean }> => {
     const current = visit.current
     // A refusal is remembered for a minute, and settings may have changed since.
     clearCachedPosition()
     let found: UserLocation | null = null
+    let reached = true
     try {
       await new Promise<void>((resolve, reject) => {
         void reading(async (data) => {
@@ -314,15 +321,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (cause) {
       const { code } = toDataError(cause, '')
       if (code !== 'network' && navigator.onLine) throw cause
-      if (current !== visit.current) return false
+      if (current !== visit.current) return { found: false, reached: false }
+      reached = false
       setConnection('offline')
       // The phone knows where it is without any help.
       found = await requestUserLocation({ enableHighAccuracy: true, timeout: 8_000, maximumAge: 60_000 })
     }
-    if (current !== visit.current) return false
+    if (current !== visit.current) return { found: false, reached: false }
     if (found) setLocation(found)
-    return found !== null
+    return { found: found !== null, reached }
   }, [reading])
+  const locate = useCallback(async () => (await findAndRead()).found, [findAndRead])
 
   /**
    * Sends one change, or keeps it on the phone if there is no connection.
@@ -372,7 +381,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             const fresh = await data.loadSnapshot().catch(() => null)
             if (fresh && alreadyLanded(change, fresh)) return void take(() => fresh)
           }
-          if (failure.code !== 'network' && navigator.onLine) {
+          // Signed out from elsewhere: kept like anything unsent, for when they're
+          // back. The refresh that follows is what shows them the way in.
+          if (failure.code !== 'network' && failure.code !== 'signed-out' && navigator.onLine) {
             if (current === visit.current) doubtful.current.add(subject)
             throw failure
           }
@@ -407,9 +418,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const current = visit.current
     try {
       const permission = await Location.getForegroundPermissionsAsync()
-      if (permission.granted) await locate()
+      let reached = true
+      if (permission.granted) reached = (await findAndRead()).reached
       else await reading((data) => data.loadSnapshot())
-      return navigator.onLine
+      return reached && navigator.onLine
     } catch (cause) {
       if (current !== visit.current) return false
       // What is already on the map is better than an error over it, unless the
@@ -419,7 +431,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       else setConnection(code === 'network' || !navigator.onLine ? 'offline' : 'trouble')
       return false
     }
-  }, [leave, locate, reading])
+  }, [findAndRead, leave, reading])
   useEffect(() => {
     let due: ReturnType<typeof setTimeout> | undefined
     // On the next turn, so whatever asked for it has finished first.
@@ -466,6 +478,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const username = session?.username ?? null
 
+  /** What to say about a failure. If the session has ended, the refresh shows the way in. */
+  const sorry = useCallback((cause: unknown, words: string) => {
+    const failure = toDataError(cause, words)
+    if (failure.code === 'signed-out') refreshAgain.current()
+    return spoken(failure)
+  }, [])
+
   /** For what can't wait on the phone. `patch` is what the screen should show at once. */
   const now = useCallback(async (act: (safety: Safety) => Promise<void>, patch: (seen: AppSnapshot) => Partial<AppSnapshot>) => {
     const current = visit.current
@@ -476,11 +495,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setServer((seen) => seen && { ...seen, ...patch(seen) })
       refreshAgain.current()
     } catch (cause) {
-      throw spoken(toDataError(cause, 'that didn’t go through'))
+      throw sorry(cause, 'that didn’t go through')
     } finally {
       edits.current += 1
     }
-  }, [connect])
+  }, [connect, sorry])
   const readInvite = useCallback((code: string) => connect().invites.read(code), [connect])
   const acceptInvite = useCallback(async (code: string) => {
     edits.current += 1
@@ -489,6 +508,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       id = await connect().invites.accept(code)
     } catch (cause) {
       const failure = toDataError(cause, 'couldn’t open that invite')
+      if (failure.code === 'signed-out') refreshAgain.current()
       if (failure.code !== 'network') throw failure
       setConnection('offline')
       return null
@@ -546,7 +566,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         try {
           setServer(await connect().data.completeOnboarding(`@${handle}`))
         } catch (cause) {
-          throw spoken(toDataError(cause, "couldn't claim that handle"))
+          throw sorry(cause, "couldn't claim that handle")
         }
       },
       finishWelcome: () => setStatus('ready'),
@@ -560,6 +580,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         (await send({ kind: 'drop', hauntId, draft })) ?? newHauntFromDraft(draft, { id: hauntId, finderHandle: server?.user.handle ?? '' }),
       dismissMissedVisit: async (hauntId) => void (await send({ kind: 'dismiss', hauntId })),
       passHaunt: async (hauntId, toHandle, note) => void (await send({ kind: 'pass', hauntId, toHandle, note })),
+      editHaunt: async (hauntId, name, note) => void (await send({ kind: 'edit', hauntId, name, note })),
       addStory: async (hauntId, story) => void (await send({ kind: 'share', hauntId, story })),
       askToKnow: async (handle) => void (await send({ kind: 'ask', handle })),
       answerRequest: async (handle, accept) => void (await send({ kind: accept ? 'accept' : 'ignore', handle })),
@@ -576,7 +597,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })),
       unblock: (handle) => now((safety) => safety.unblock(handle), () => ({})),
       blockedPeople: () => connect().safety.blocked().catch((cause) => {
-        throw spoken(toDataError(cause, 'couldn’t read who you blocked'))
+        throw sorry(cause, 'couldn’t read who you blocked')
       }),
       report: (subject, reason, details) => now(
         (safety) => safety.report(subject, reason, details),
@@ -587,7 +608,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return Promise.reject(new Error('this place is still only on your phone. try again once it’s been sent'))
         }
         return connect().invites.make(hauntId, note).catch((cause) => {
-          throw spoken(toDataError(cause, 'couldn’t make that invite'))
+          throw sorry(cause, 'couldn’t make that invite')
         })
       },
       readInvite,
@@ -597,7 +618,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!who) throw new Error('you are signed out')
         await prove(password)
         await connect().safety.deleteAccount(who).catch((cause) => {
-          throw spoken(toDataError(cause, 'couldn’t delete your account'))
+          throw sorry(cause, 'couldn’t delete your account')
         })
         outbox.forget(who, outbox.all(who).map(({ id }) => id))
         await leave()
@@ -607,7 +628,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       forgetPushToken: (token) => connect().safety.forgetPushToken(token),
       refresh,
     }),
-    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting, now, prove, session, readInvite, acceptInvite],
+    [status, bootError, signedOutNote, snapshot, server, connection, waiting, username, location, locate, load, connect, leave, send, refresh, outbox, readWaiting, now, sorry, prove, session, readInvite, acceptInvite],
   )
 
   return <Context.Provider value={value}>{children}</Context.Provider>

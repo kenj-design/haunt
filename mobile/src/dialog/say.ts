@@ -44,6 +44,24 @@ export function hush() {
   unanswered.forEach(({ onStay }) => onStay?.())
 }
 export const showing = () => line[0] ?? null
+/** Answers the one on show by changing nothing. False when there is none. */
+export function stay() {
+  const now = line[0]
+  if (now) answer(now.id, now.onStay)
+  return !!now
+}
+
+/** Pages in a window of their own, newest last. The pop-up has to be drawn in the top one to be seen. */
+let windows: object[] = []
+export const topWindow = () => windows.at(-1) ?? null
+export function openWindow(one: object) {
+  windows = [...windows, one]
+  watching.forEach((tell) => tell())
+  return () => {
+    windows = windows.filter((other) => other !== one)
+    watching.forEach((tell) => tell())
+  }
+}
 export function watch(tell: () => void) {
   watching.add(tell)
   return () => void watching.delete(tell)

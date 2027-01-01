@@ -76,6 +76,7 @@ export function PlaceCard({
   const inner = screen.width - floatMargin(screen.width) * 2 - 28 - 2
   return (
     <Animated.View
+      collapsable={false}
       style={[styles.card, style]}
       onLayout={({ nativeEvent: { layout } }) => {
         size.value = { y: screen.height - 40 - layout.height, height: layout.height }
@@ -98,7 +99,6 @@ export function PlaceCard({
           style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
         >
           <Artwork haunt={first} hidden={hidden} width={inner} height={104} clock={clock} style={styles.picture} />
-          <Text style={styles.hint}>tap to open</Text>
         </Pressable>
       ) : (
         <ScrollView style={styles.choices}>
@@ -152,7 +152,6 @@ const styles = StyleSheet.create({
   banner: { marginTop: 14 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
   picture: { borderRadius: 18 },
-  hint: { position: 'absolute', right: 14, bottom: 11, color: 'rgba(255,255,255,0.85)', fontSize: 12, textShadowColor: '#000', textShadowRadius: 6 },
   choices: { maxHeight: 260, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 10 },
   rowPressed: { backgroundColor: 'rgba(255,255,255,0.06)' },

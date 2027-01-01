@@ -63,6 +63,7 @@ export function NearbySheet({
 
   return (
     <Animated.View
+      collapsable={false}
       style={[styles.sheet, { height, bottom, left: side, right: side }, style]}
       pointerEvents={open ? 'auto' : 'none'}
       accessibilityElementsHidden={!open}
@@ -81,7 +82,7 @@ export function NearbySheet({
         {haunts.length === 0 && (
           <View style={styles.none}>
             {open && <InkArt art={emptyGround} width={168} height={128} tilt={-1.4} />}
-            <Text style={styles.empty}>nothing close by yet. leave one where you are, or wait for a friend to pass you theirs.</Text>
+            <Text style={styles.empty}>nothing close by yet</Text>
             <View style={styles.wide}><InkButton onPress={onLeave}>leave a haunt</InkButton></View>
           </View>
         )}

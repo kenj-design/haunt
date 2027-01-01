@@ -335,6 +335,15 @@ Applied to the live project on 2026-12-31, and tested there the same way.
 - **`accept_invite`** makes the pass and asks the sender to be friends. It doesn't
   make them friends: a forwarded link must not open somebody's whole circle.
 
+## Changing a place just after leaving it
+
+`0020_edit_after_leaving.sql` adds **`edit_haunt`**: whoever left a place may add or
+change its note, or correct its name, for thirty minutes. **Not applied to the live
+project yet.** Until it is, saving such a change says it couldn't be done.
+
+The time runs from `haunts.created_at`, which the app reads as the first entry of
+the lineage. A place left offline gets its full time once it has been sent.
+
 ## What is missing
 
 **Geofencing.** `visits.near_at` is what the missed-visit prompt reads, and

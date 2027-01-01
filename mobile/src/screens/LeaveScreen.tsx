@@ -21,6 +21,7 @@ import { InkButton, Panel, Pill } from '../components/ink'
 import { FormNote } from '../components/ui'
 import { say } from '../dialog/say'
 import { Aftermath } from '../leave/Aftermath'
+import { LONGEST_NAME, LONGEST_NOTE } from '../leave/limits'
 import { DrawSign } from '../leave/DrawSign'
 import { Engulf, HoldToLeave, retreat } from '../leave/Hold'
 import type { Middle } from '../leave/Hold'
@@ -37,8 +38,6 @@ import { whoCanGo } from '../people/rules'
 import { useApp } from '../state/AppState'
 import { color, column, mono } from '../theme'
 
-const LONGEST_NAME = 50
-const LONGEST_NOTE = 280
 const MOST_FEELINGS = 3
 /** Solid fog between the hold ending and the place being sent. */
 const THRESHOLD_MS = 600
@@ -173,10 +172,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
 
           <Panel style={styles.note}>
             <View style={styles.between}>
-              <View style={styles.fill}>
-                <Text style={styles.label}>note</Text>
-                <Text style={styles.small}>optional · opens on arrival</Text>
-              </View>
+              <Text style={styles.label}>note</Text>
               {/* Up here, because the keyboard covers the foot of the card. */}
               <View style={styles.corner}>
                 {note.length > 0 && <Text style={[styles.count, note.length >= LONGEST_NOTE && styles.full]}>{note.length} / {LONGEST_NOTE}</Text>}
@@ -189,7 +185,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
               maxLength={LONGEST_NOTE}
               multiline
               scrollEnabled={false}
-              placeholder="write a note…"
+              placeholder="for whoever gets here…"
               placeholderTextColor={color.hint}
               accessibilityLabel="note, opens on arrival"
               selectionColor={color.unvisited}
@@ -273,9 +269,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
             <View style={styles.between}>
               <View style={styles.fill}>
                 <Text style={styles.label}>{placeLabel(chosen, spot, finding)} · {radius} m radius</Text>
-                <Text style={styles.small}>
-                  {radius < TIGHT_M ? 'this tight, friends can nearly see the exact spot' : 'friends see the area, not the exact spot'}
-                </Text>
+                {radius < TIGHT_M && <Text style={styles.small}>this tight, friends can nearly see the exact spot</Text>}
               </View>
               <Text style={styles.change}>{spot ? 'change' : 'choose'}</Text>
             </View>
@@ -296,7 +290,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
             </Pressable>
             {asking && (
               <Animated.View entering={FadeInDown.duration(180)} style={styles.people}>
-                <Text style={styles.small}>{friends.length ? 'choose who was there' : 'no friends here yet, so this one is just yours'}</Text>
+                {friends.length === 0 && <Text style={styles.small}>no friends here yet</Text>}
                 {friends.map(({ handle }) => {
                   const on = withFriends.includes(handle)
                   return (
@@ -353,7 +347,7 @@ export default function LeaveScreen({ navigation }: NativeStackScreenProps<Scree
               haunt={left}
               photos={photos}
               onPass={whoCanGo(left, friends).length > 0 ? () => navigation.replace('Pass', { id: left.id }) : undefined}
-              onOpen={() => navigation.replace('Haunt', { id: left.id })}
+              onOpen={() => navigation.replace('Haunt', { id: left.id, editing: !left.arrivalNote })}
               onMap={() => navigation.popTo('Map', { show: left.id })}
             />
           )}

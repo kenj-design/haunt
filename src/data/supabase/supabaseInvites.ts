@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DataError } from '../dataSource'
 import { getSupabaseClient } from './client'
-import { toDataErrorFrom } from './supabaseDataSource'
+import { toDataErrorFrom } from './errors'
 
 /** What a link says before anyone has signed in. `null` when there is nothing left to open. */
 export type Invite = { from: string; name: string; note: string } | 'used' | null

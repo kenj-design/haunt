@@ -92,19 +92,16 @@ export default function MemoryCollage({
       <div className="memory-section-heading">
         <div>
           <p className="text-[14px] font-medium tracking-[-0.015em] text-ink-2">Places you left behind</p>
-          <p className="mt-1 text-[11px] text-ink-3">a little scrapbook of your haunts</p>
         </div>
         <span className="memory-count">{haunts.length}</span>
       </div>
 
       {!current ? (
         <div className="memory-paper memory-empty">
-          <span className="memory-kicker">YOUR FIELD NOTES</span>
           <div className="memory-empty-frame" aria-hidden="true">
             <MapPin size={25} strokeWidth={1.1} />
           </div>
           <h2>Your first page is waiting.</h2>
-          <p>Leave a haunt with a photo and a note. It will find its way back here.</p>
           <button type="button" className="memory-open pressable" onClick={onCreate}>
             leave a haunt <ArrowRight size={15} strokeWidth={1.5} />
           </button>
@@ -120,7 +117,7 @@ export default function MemoryCollage({
             {haunts.map((haunt, position) => {
               const depth = (position - index + haunts.length) % haunts.length
               const visible = depth < 3
-              const previewNote = haunt.arrivalNote || 'A place worth keeping.'
+              const previewNote = haunt.arrivalNote
               const photo = haunt.photoUrls[0]
               return (
                 <button
@@ -143,7 +140,6 @@ export default function MemoryCollage({
                       <path className="memory-folded-flecks" d="M18 72 l2 -1 M35 78 l3 1 M70 83 l2 -1 M94 75 l3 1 M119 84 l3 -1 M159 80 l2 1 M185 74 l3 -1 M220 82 l2 1 M250 74 l2 -1 M16 154 l3 1 M55 158 l2 -1 M174 162 l3 1 M235 155 l2 -1" />
                     </svg>
                     <span className="memory-folded-heading">
-                      <span className="memory-folded-kicker">A PLACE YOU LEFT BEHIND</span>
                       <span className="memory-folded-title">{haunt.name}</span>
                       <span className="memory-folded-copy">{previewNote}</span>
                     </span>
@@ -153,7 +149,6 @@ export default function MemoryCollage({
                     <span className="memory-folded-photo" style={photo ? undefined : { background: haunt.photoGradient }}>
                       {photo ? <img src={photo} alt="" draggable={false} /> : <span>no photo left here</span>}
                     </span>
-                    <span className="memory-folded-open-hint">tap to unfold</span>
                   </span>
                 </button>
               )
@@ -161,7 +156,6 @@ export default function MemoryCollage({
             <span className="memory-stack-date">{current.lineage[0]?.time || 'your place'}</span>
           </div>
           <div className="memory-stack-tools">
-            <span>swipe for another · tap to unfold</span>
             {haunts.length > 1 && (
               <div className="memory-stack-arrows" aria-label="Browse your haunts">
                 <button type="button" className="pressable tap-slop" onClick={() => move(-1)} aria-label="previous haunt"><ArrowLeft size={15} strokeWidth={1.5} /></button>
@@ -185,7 +179,6 @@ export default function MemoryCollage({
           }}
         >
           <div className="memory-masthead">
-            <span className="memory-kicker">YOUR FIELD NOTES</span>
             <span className="memory-masthead-actions">
               <span className="memory-page-number">{String(Math.min(index, haunts.length - 1) + 1).padStart(2, '0')} / {String(haunts.length).padStart(2, '0')}</span>
               <button ref={closeButton} type="button" className="memory-collapse pressable tap-slop" onClick={() => closePage()} aria-label="close scrapbook page"><X size={15} strokeWidth={1.5} /></button>
@@ -222,15 +215,11 @@ export default function MemoryCollage({
               </>
             ) : (
               <div className="memory-photo-placeholder" style={{ background: current.photoGradient }}>
-                <span>no photograph<br />just the feeling</span>
               </div>
             )}
           </div>
 
-          <div className="memory-note">
-            <span className="memory-note-label">THE NOTE YOU LEFT</span>
-            <blockquote>{note ? `“${note}”` : 'No note was left here.'}</blockquote>
-          </div>
+          {note && <div className="memory-note"><blockquote>“{note}”</blockquote></div>}
 
           <div className="memory-footer">
             <div className="memory-pager" aria-label="Scrapbook pages">

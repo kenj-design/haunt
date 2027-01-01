@@ -109,8 +109,7 @@ export default function AccountCredentials({
           {setup ? 'Set your username and password.' : 'Change your sign-in details.'}
         </h1>
         <p className="mt-3 text-[14px] leading-[1.5] text-white/50">
-          The username you sign in with is not the handle friends see — it can be
-          something else entirely, and nobody is shown it.
+          Nobody is shown your username.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">

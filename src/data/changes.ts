@@ -19,6 +19,8 @@ export type Change =
   /** The id is chosen up front so sending twice can only ever make one place. */
   | { kind: 'drop'; hauntId: string; draft: HauntDraft }
   | { kind: 'share'; hauntId: string; story: string }
+  /** Both, as they should read afterwards. Only for a while after leaving. */
+  | { kind: 'edit'; hauntId: string; name: string; note: string }
   | { kind: 'pass'; hauntId: string; toHandle: string; note: string }
   | { kind: 'ask'; handle: string }
   | { kind: 'accept'; handle: string }
@@ -76,6 +78,10 @@ export async function sendChange(
     }
     case 'share': {
       const haunt = await source.shareHaunt(change.hauntId, change.story)
+      return { haunt, patch: (current) => ({ haunts: withHaunt(current, haunt.id, () => haunt) }) }
+    }
+    case 'edit': {
+      const haunt = await source.editHaunt(change.hauntId, change.name, change.note)
       return { haunt, patch: (current) => ({ haunts: withHaunt(current, haunt.id, () => haunt) }) }
     }
     case 'pass': {
@@ -176,6 +182,15 @@ export function showChange(change: Change, current: AppSnapshot): Partial<AppSna
           story: change.story.trim(),
         })),
       }
+    case 'edit':
+      return {
+        haunts: withHaunt(current, change.hauntId, (haunt) => ({
+          ...haunt,
+          name: change.name.trim(),
+          arrivalNote: change.note.trim(),
+          arrivalNoteKind: change.note.trim() ? 'text' : null,
+        })),
+      }
     case 'pass':
       return {
         haunts: withHaunt(current, change.hauntId, (haunt) => ({
@@ -239,6 +254,12 @@ export function alreadyLanded(change: Change, server: AppSnapshot): boolean {
       return haunt !== undefined
     case 'share':
       return haunt !== undefined && haunt.story === change.story.trim()
+    case 'edit':
+      return (
+        haunt !== undefined &&
+        haunt.name === change.name.trim() &&
+        haunt.arrivalNote === change.note.trim()
+      )
     case 'pass':
       return Boolean(
         haunt?.lineage.some(
@@ -289,6 +310,8 @@ export function describeChange(change: Change, haunts: Haunt[]): string {
       return `left ${change.draft.name}`
     case 'share':
       return `wrote the story of ${name}`
+    case 'edit':
+      return `changed the words at ${name}`
     case 'pass':
       return `passed ${name} to ${change.toHandle}`
     case 'ask':

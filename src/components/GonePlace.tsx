@@ -22,8 +22,7 @@ export default function GonePlace() {
           this place isn’t here any more
         </h1>
         <p className="mt-3 text-[13px] leading-relaxed text-ink-3">
-          some haunts are only for one person, or one season. if you made it, the
-          keepsake stays yours.
+          if you made it, the keepsake stays yours
         </p>
         <div className="mt-8 w-full">
           <DrawnButton onClick={() => setTab('map')}>back to the map</DrawnButton>

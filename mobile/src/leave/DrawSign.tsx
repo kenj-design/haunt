@@ -40,7 +40,6 @@ export function DrawSign({ initial, onCancel, onSave }: {
       <GestureHandlerRootView style={styles.page}>
         <Header title="draw a symbol" onBack={onCancel} />
         <View style={[styles.body, column, { paddingBottom: insets.bottom + 24 }]}>
-          <Text style={styles.hint}>make a mark for this place</Text>
           <GestureDetector gesture={draw}>
             <View
               style={[styles.pad, { width: side, height: side }]}
@@ -91,7 +90,6 @@ function Tool({ label, off, onPress, children }: { label: string; off: boolean; 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.page },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
-  hint: { marginBottom: 18, color: 'rgba(240,240,243,0.6)', fontSize: 14 },
   pad: { borderWidth: 1, borderColor: 'rgba(240,240,243,0.58)', borderRadius: 11, overflow: 'hidden' },
   empty: { ...StyleSheet.absoluteFill, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: 'rgba(240,240,243,0.45)', fontSize: 14 },

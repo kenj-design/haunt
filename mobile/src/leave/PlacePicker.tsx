@@ -19,6 +19,8 @@ import { Header } from '../components/Header'
 import { LocateIcon } from '../components/icons'
 import { InkButton } from '../components/ink'
 import { RoundButton } from '../components/ui'
+import { DialogsInside } from '../dialog/Dialogs'
+import { stay } from '../dialog/say'
 import { Fog } from '../map/HauntArt'
 import type { Shroud, Size } from '../map/HauntArt'
 import { useApp } from '../state/AppState'
@@ -118,7 +120,7 @@ export function PlacePicker({ spot, radius, shroud, clock, onCancel, onChoose }:
   }
 
   return (
-    <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={onCancel}>
+    <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={() => { if (!stay()) onCancel() }}>
       <GestureHandlerRootView style={styles.page}>
         <Header title="choose the place" onBack={onCancel} />
         <View style={styles.fill}>
@@ -165,11 +167,12 @@ export function PlacePicker({ spot, radius, shroud, clock, onCancel, onChoose }:
               onSettle={(next) => goTo(view.current, next)}
             />
             <Text style={styles.hint} accessibilityLiveRegion="polite">
-              {note ?? (metres < TIGHT_M ? 'this tight, friends can nearly see the exact spot' : 'friends see the area, not the exact spot')}
+              {note ?? (metres < TIGHT_M ? 'this tight, friends can nearly see the exact spot' : '')}
             </Text>
             <InkButton onPress={choose}>use this place</InkButton>
           </View>
         </View>
+        <DialogsInside />
       </GestureHandlerRootView>
     </Modal>
   )

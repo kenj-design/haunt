@@ -110,9 +110,6 @@ export default function Lineage({ hauntId }: { hauntId: string }) {
           )}
         </div>
 
-        <p className="mt-8 text-center text-[11px] text-ink-3">
-          a haunt travels only as far as people are willing to go
-        </p>
       </div>
     </div>
   )

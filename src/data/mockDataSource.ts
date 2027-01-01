@@ -12,7 +12,7 @@
  */
 
 import { config } from '../config'
-import { newHauntFromDraft } from '../domain'
+import { editMinutesLeft, newHauntFromDraft } from '../domain'
 import type { CurrentUser, Friend, FriendRequest, Haunt, Keepsake, LineageEntry } from '../domain'
 import {
   seedFriends,
@@ -263,10 +263,10 @@ export function createMockDataSource(options: MockDataSourceOptions = {}): Haunt
 
     dropHaunt(draft, hauntId) {
       return call<DropResult>(() => {
-        const haunt = newHauntFromDraft(draft, {
-          id: hauntId,
-          finderHandle: store.user.handle,
-        })
+        const haunt: Haunt = {
+          ...newHauntFromDraft(draft, { id: hauntId, finderHandle: store.user.handle }),
+          leftAt: new Date().toISOString(),
+        }
         const user: CurrentUser = {
           ...store.user,
           hauntsDropped: store.user.hauntsDropped + 1,
@@ -285,6 +285,23 @@ export function createMockDataSource(options: MockDataSourceOptions = {}): Haunt
           audience: 'circle',
           visibility: 'friend',
           story: story.trim(),
+        }
+        return commit({ ...store, haunts: replaceHaunt(updated) }, updated)
+      })
+    },
+
+    editHaunt(hauntId, name, note) {
+      return call(() => {
+        const haunt = requireHaunt(hauntId)
+        if (editMinutesLeft(haunt) === 0) {
+          throw new DataError('not-permitted', 'the 30 minutes to change this place are up')
+        }
+        const arrivalNote = note.trim()
+        const updated: Haunt = {
+          ...haunt,
+          name: name.trim(),
+          arrivalNote,
+          arrivalNoteKind: arrivalNote ? 'text' : null,
         }
         return commit({ ...store, haunts: replaceHaunt(updated) }, updated)
       })

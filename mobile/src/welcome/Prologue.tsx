@@ -25,7 +25,7 @@ function Reveal({ at, settled, over, children }: { at: number; settled: boolean;
     shown.value = settled ? withTiming(1, { duration: 500, easing }) : withDelay(at, withTiming(1, { duration: 1400, easing }))
   }, [at, settled, shown])
   const style = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: (1 - shown.value) * 5 }] }))
-  return <Animated.View style={[over && StyleSheet.absoluteFill, style]}>{children}</Animated.View>
+  return <Animated.View collapsable={false} style={[over && StyleSheet.absoluteFill, style]}>{children}</Animated.View>
 }
 
 export function Prologue({ page, artHeight, artWidth, onNext }: { page: number; artHeight: number; artWidth: number; onNext: () => void }) {

@@ -118,6 +118,8 @@ export interface AppState {
    */
   dropHaunt: (draft: HauntDraft) => Promise<Haunt | null>
   shareHaunt: (hauntId: string, story: string) => Promise<boolean>
+  /** Resolves true once the change is saved, here or on the server. */
+  editHaunt: (hauntId: string, name: string, note: string) => Promise<boolean>
   passHaunt: (hauntId: string, toHandle: string, note: string) => Promise<boolean>
   sendFriendRequest: (handle: string) => Promise<boolean>
   acceptRequest: (handle: string) => Promise<boolean>

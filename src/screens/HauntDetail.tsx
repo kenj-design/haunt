@@ -18,7 +18,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
   Expand,
@@ -28,6 +27,7 @@ import {
   Lock,
   LockKeyhole,
   MessageSquare,
+  Pencil,
   UserRound,
   Users,
   Volume2,
@@ -42,11 +42,12 @@ import {
   ScreenHeader,
   VibePill,
 } from '../components/ui'
+import VisitStamp from '../components/VisitStamp'
 import ShareStory from '../components/ShareStory'
 import { inviteLabel } from '../lib/invite'
 import { stringSeed } from '../lib/seed'
 import PhotoGallery from '../components/PhotoGallery'
-import { isGroupFounded } from '../domain'
+import { EDIT_MINUTES, editMinutesLeft, isGroupFounded } from '../domain'
 import type { Haunt } from '../domain'
 
 const LIFESPAN_DETAILS = {
@@ -78,14 +79,14 @@ function ArrivalNoteContent({ haunt }: { haunt: Haunt }) {
   // nothing on the phone to show yet. Say when there will be.
   if (waiting.some(({ change }) => change.kind === 'arrive' && change.hauntId === haunt.id)) {
     return (
-      <p className="mt-3 text-[14px] leading-[1.6] text-note-ink/80">
+      <p className="text-[14px] leading-[1.6] text-note-ink/80">
         saved that you made it. the note opens once you’re back online.
       </p>
     )
   }
   return (
-    <p className="mt-3 text-[20px] font-medium leading-[1.5] tracking-[-0.02em] text-note-ink">
-      {haunt.arrivalNote || 'no note was left here.'}
+    <p className="text-[20px] font-medium leading-[1.5] tracking-[-0.02em] text-note-ink">
+      {haunt.arrivalNote || 'no note was left here'}
     </p>
   )
 }
@@ -110,9 +111,6 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
         <span className="notes-share-copy">
           <span id="share-haunt-heading" className="notes-share-title">
             add a story
-          </span>
-          <span className="notes-share-subtext">
-            optional · visible before arrival
           </span>
         </span>
         <ChevronDown
@@ -151,15 +149,110 @@ function ShareHauntPanel({ haunt }: { haunt: Haunt }) {
   )
 }
 
+/** A short while to fix the words on a place just left, for whoever left it. */
+function EditWordsPanel({ haunt }: { haunt: Haunt }) {
+  const { editHaunt, isBusy, waiting } = useApp()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState(haunt.name)
+  const [note, setNote] = useState(haunt.arrivalNote)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 10_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  // The time starts once the place is on the map, so one still on the phone has all of it.
+  const unsent = waiting.some(({ change }) => change.kind === 'drop' && change.hauntId === haunt.id)
+  const minutes = unsent ? EDIT_MINUTES : editMinutesLeft(haunt, now)
+  // Someone mid-sentence keeps their words on screen, even if they're too late.
+  if (!open && !minutes) return null
+  const same = name.trim() === haunt.name && note.trim() === haunt.arrivalNote
+
+  return (
+    <section className="notes-share-section notes-detail-share-section premium-card mt-4" aria-labelledby="edit-words-heading">
+      <button
+        type="button"
+        className="notes-share-row pressable"
+        aria-expanded={open}
+        onClick={() => {
+          if (!open) {
+            setName(haunt.name)
+            setNote(haunt.arrivalNote)
+          }
+          setOpen(!open)
+        }}
+      >
+        <span className="notes-share-icon" aria-hidden="true">
+          <Pencil size={15} strokeWidth={1.45} />
+        </span>
+        <span className="notes-share-copy">
+          <span id="edit-words-heading" className="notes-share-title">
+            {haunt.arrivalNote ? 'change the note or name' : 'add a note'}
+          </span>
+          <span className="notes-share-subtext">
+            {unsent
+              ? `for ${EDIT_MINUTES} minutes once it’s sent`
+              : minutes
+                ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`
+                : 'the time to change this is up'}
+          </span>
+        </span>
+        <ChevronDown
+          size={16}
+          strokeWidth={1.45}
+          className={`notes-share-chevron ${open ? 'is-open' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+      {open && (
+        <div className="notes-post-share-panel">
+          <label className="notes-edit-label">
+            note
+            <textarea
+              value={note}
+              placeholder="for whoever gets here…"
+              maxLength={280}
+              rows={5}
+              onChange={(event) => setNote(event.target.value)}
+              className="notes-story-editor notes-post-share-editor"
+            />
+          </label>
+          <label className="notes-edit-label">
+            name
+            <input
+              value={name}
+              placeholder="name this place"
+              maxLength={50}
+              onChange={(event) => setName(event.target.value)}
+              className="notes-story-editor notes-edit-name"
+            />
+          </label>
+          <div className="notes-story-counter" aria-live="polite">
+            {name.trim() ? `${note.length} / 280` : 'it needs a name'}
+          </div>
+          <button
+            type="button"
+            disabled={!minutes || !name.trim() || same || isBusy}
+            className="notes-post-share-action pressable"
+            onClick={() => void editHaunt(haunt.id, name.trim(), note.trim()).then((saved) => saved && setOpen(false))}
+          >
+            <span>{isBusy ? 'saving…' : 'save'}</span>
+            <ArrowRight size={15} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** Only the finder ever sees the score as numbers; everyone else
  *  just watches the zone fade on the map. */
 function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
   const [isOpen, setIsOpen] = useState(false)
 
   const rows = [
-    { label: 'visits', value: haunt.health.velocity, weight: '50%' },
-    { label: 'closeness', value: haunt.health.networkDistance, weight: '30%' },
-    { label: 'passes that led to visits', value: haunt.health.conversion, weight: '20%' },
+    { label: 'visits', value: haunt.health.velocity },
+    { label: 'closeness', value: haunt.health.networkDistance },
+    { label: 'passes that led to visits', value: haunt.health.conversion },
   ]
 
   const healthStatus = haunt.health.score >= 80
@@ -179,7 +272,6 @@ function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
         <span className="score-icon" aria-hidden="true"><LockKeyhole size={15} strokeWidth={1.5} /></span>
         <span className="score-heading">
           <span className="score-title">place health</span>
-          <span className="score-subtitle">only you can see this</span>
         </span>
         <span className="score-value">{haunt.health.score}<span> / 100</span></span>
         <span className="score-chevron" aria-hidden="true">
@@ -193,14 +285,13 @@ function ScoreBreakdown({ haunt }: { haunt: Haunt }) {
             {rows.map((row) => (
               <div key={row.label}>
                 <div className="score-row-label">
-                  <span>{row.label} <span className="score-weight">· {row.weight}</span></span>
+                  <span>{row.label}</span>
                   <span>{row.value}</span>
                 </div>
                 <div className="score-track"><div style={{ transform: `scaleX(${row.value / 100})` }} /></div>
               </div>
             ))}
           </div>
-          <p className="score-explanation">More activity thickens the fog on friends’ maps; quiet clears it.</p>
         </div>
       )}
     </section>
@@ -259,11 +350,13 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
   if (!haunt) return <GonePlace />
   const audience =
     haunt.audience === 'self'
-      ? { icon: Lock, label: 'only you', note: 'this haunt is kept close' }
+      ? { icon: Lock, words: 'only you can see this' }
       : haunt.audience === 'wanderers'
-        ? { icon: Footprints, label: 'wanderers', note: 'anyone nearby may encounter it' }
-        : { icon: Users, label: 'your circle', note: 'friends see its name, everyone else sees fog' }
+        ? { icon: Footprints, words: 'anyone nearby may come across this' }
+        : { icon: Users, words: 'shared with your circle' }
   const AudienceIcon = audience.icon
+  // Whoever left it has obviously been.
+  const stamp = isFof || isOwn || haunt.status === 'locked' ? null : haunt.status === 'visited' ? 'visited' : 'you made it'
   // Belt and braces: a shrouded haunt's photos never arrive, and are not shown
   // even if some other backend hands them over.
 
@@ -355,6 +448,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
             {photos.length === 0 && (
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
             )}
+            {stamp && <VisitStamp key={stamp}>{stamp}</VisitStamp>}
             <div className="relative z-10">
               <h1 className="text-[30px] font-semibold tracking-[-0.045em] text-ink">{isFof ? '???' : haunt.name}</h1>
               <p className="mt-1 text-[12px] text-ink-2">
@@ -379,24 +473,6 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
           {/* tags + lineage */}
           {!isFof && (
             <>
-              {(haunt.status === 'visited' || haunt.status === 'arrived') && (
-                <div className="mt-4 flex items-center">
-                  <span
-                    className={`haunt-ink-status inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-medium tracking-[-0.01em] backdrop-blur-xl ${
-                      haunt.status === 'visited'
-                        ? 'border-visited/25 bg-visited/[0.09] text-visited'
-                        : 'note-reveal border-unvisited/25 bg-unvisited/[0.09] text-unvisited'
-                    }`}
-                  >
-                    {haunt.status === 'visited' ? (
-                      <Check size={11} strokeWidth={2} />
-                    ) : (
-                      <Footprints size={11} strokeWidth={1.8} />
-                    )}
-                    {haunt.status === 'visited' ? 'visited' : 'you made it'}
-                  </span>
-                </div>
-              )}
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {haunt.vibeTags.map((t) => (
                   <VibePill key={t} label={t} />
@@ -406,15 +482,10 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                 ))}
               </div>
               {isOwn && (
-                <div className="premium-card mt-4 flex items-center gap-3 rounded-[22px] px-4 py-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.055] text-white/68">
-                    <AudienceIcon size={14} strokeWidth={1.5} />
-                  </span>
-                  <div>
-                    <p className="text-[11px] font-semibold text-ink">{audience.label}</p>
-                    <p className="mt-0.5 text-[9px] text-ink-3">{audience.note}</p>
-                  </div>
-                </div>
+                <p className="mt-4 flex items-center gap-2.5 px-1 text-[12px] text-ink-3">
+                  <AudienceIcon size={14} strokeWidth={1.5} aria-hidden="true" />
+                  {audience.words}
+                </p>
               )}
               {/* Until there are words for it. A haunt is shared from the moment
                   it lands now, so this panel is about the story, not the audience. */}
@@ -459,15 +530,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
           )}
 
           {/* story */}
-          {isFof ? (
-            <div className="premium-card mt-5 rounded-[26px] p-5 text-center">
-              <Lock size={16} strokeWidth={1.5} className="mx-auto text-ink-3" />
-              <p className="mt-2.5 text-[13px] leading-relaxed text-ink-2">
-                Somewhere in this zone, a friend of a friend keeps a place. Its story stays
-                locked until it's passed to you.
-              </p>
-            </div>
-          ) : haunt.story ? (
+          {!isFof && haunt.story ? (
             <div className="mt-5">
               <p className="text-[14px] leading-[1.7] text-ink">{haunt.story}</p>
             </div>
@@ -489,9 +552,6 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                   mark that I’m here
                 </PrimaryButton>
                 <PrimaryButton disabled>pass this haunt</PrimaryButton>
-                <p className="text-center text-[11px] text-ink-3">
-                  you can pass a haunt once you've been
-                </p>
               </div>
             </>
           )}
@@ -522,7 +582,6 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
                 >
                   log this visit
                 </PrimaryButton>
-                <p className="text-center text-[10px] text-ink-3">logging it leaves a keepsake on your profile</p>
                 <PrimaryButton variant="ghost" onClick={goBack}>
                   maybe later
                 </PrimaryButton>
@@ -532,12 +591,17 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
 
           {haunt.status === 'visited' && (
             <div className="mt-6">
-              <div className="glass-panel relative overflow-hidden rounded-[26px] p-6">
-                <p className="text-[12px] font-medium tracking-[-0.01em] text-note-ink/62">
-                  {haunt.finderHandle === '???' ? 'the note' : `${haunt.finderHandle} left this here`}
-                </p>
-                <ArrivalNoteContent haunt={haunt} />
-              </div>
+              {(!isOwn || haunt.arrivalNote) && (
+                <div className="glass-panel relative overflow-hidden rounded-[26px] p-6">
+                  {!isOwn && haunt.arrivalNote && haunt.finderHandle !== '???' && (
+                    <p className="mb-3 text-[12px] font-medium tracking-[-0.01em] text-note-ink/62">
+                      {haunt.finderHandle} left this here
+                    </p>
+                  )}
+                  <ArrivalNoteContent haunt={haunt} />
+                </div>
+              )}
+              {isOwn && <EditWordsPanel key={haunt.id} haunt={haunt} />}
               {isOwn && <ScoreBreakdown haunt={haunt} />}
               {isGroupFounded(haunt) && (
                 <div className="premium-card mt-4 flex items-center gap-2.5 rounded-[22px] px-4 py-3.5">

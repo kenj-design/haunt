@@ -5,20 +5,22 @@
  * answers open one (the camera, the photos, Settings) and two can't come and go
  * at once.
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ComponentRef, ReactNode } from 'react'
 import { AccessibilityInfo, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native'
-import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated'
+import Animated, { Easing, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { InkArt } from '../components/InkArt'
 import { InkButton, Panel } from '../components/ink'
 import { useApp } from '../state/AppState'
 import { color } from '../theme'
-import { answer, hush, showing, watch } from './say'
+import { answer, hush, openWindow, showing, topWindow, watch } from './say'
 
 export function Dialogs({ children }: { children: ReactNode }) {
   const { status } = useApp()
-  const saying = useSyncExternalStore(watch, showing)
+  const above = useSyncExternalStore(watch, topWindow)
+  const asked = useSyncExternalStore(watch, showing)
+  const saying = above ? null : asked
   // A question about someone's places means nothing once they're signed out.
   useEffect(() => {
     if (status === 'signed-out') hush()
@@ -33,11 +35,26 @@ export function Dialogs({ children }: { children: ReactNode }) {
   )
 }
 
+/** Goes last inside a `Modal`, which covers the page and any pop-up drawn on it. */
+export function DialogsInside() {
+  const [me] = useState(() => ({}))
+  useEffect(() => openWindow(me), [me])
+  const above = useSyncExternalStore(watch, topWindow)
+  const saying = useSyncExternalStore(watch, showing)
+  return above === me && saying ? <Dialog key={saying.id} {...saying} /> : null
+}
+
 function Dialog({ id, title, why, art, choices = [], stay = 'ok', onStay }: NonNullable<ReturnType<typeof showing>>) {
   const insets = useSafeAreaInsets()
   const heading = useRef<ComponentRef<typeof Text>>(null)
   const leave = () => answer(id, onStay)
   const leaving = useRef(leave)
+  const still = useReducedMotion()
+  const low = useSharedValue(still ? 0 : 1)
+  useEffect(() => {
+    low.value = withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) })
+  }, [low])
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: low.value * 22 }] }))
   leaving.current = leave
   useEffect(() => {
     Keyboard.dismiss()
@@ -64,7 +81,8 @@ function Dialog({ id, title, why, art, choices = [], stay = 'ok', onStay }: NonN
       style={[StyleSheet.absoluteFill, styles.over, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}
     >
       <Pressable style={StyleSheet.absoluteFill} onPress={leave} accessible={false} importantForAccessibility="no" />
-      <Animated.View entering={FadeInDown.duration(260)} style={styles.place}>
+      {/* Never collapsed: once it has risen the phone would fold this view away, and moving the canvas inside it empties the drawing for good. */}
+      <Animated.View collapsable={false} style={[styles.place, rise]}>
         <Panel cut style={styles.card}>
           <ScrollView alwaysBounceVertical={false} contentContainerStyle={styles.inside}>
             {art && <View style={styles.art}><InkArt art={art} height={118} width={190} tilt={-1.4} /></View>}

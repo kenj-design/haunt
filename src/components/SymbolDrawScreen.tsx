@@ -59,7 +59,6 @@ export default function SymbolDrawScreen({ initial, onCancel, onSave }: {
         <h1>draw a symbol</h1>
       </header>
       <div className="symbol-draw-content">
-        <p className="symbol-draw-hint">make a mark for this place</p>
         <div className="symbol-draw-pad">
           <svg viewBox="0 0 100 100" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} aria-label="drawing area" role="img">
             <path d={line} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />

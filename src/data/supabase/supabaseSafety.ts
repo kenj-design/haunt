@@ -8,7 +8,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import { DataError } from '../dataSource'
 import { getSupabaseClient, MEDIA_BUCKET } from './client'
-import { toDataErrorFrom } from './supabaseDataSource'
+import { toDataErrorFrom } from './errors'
 
 /** As the `reports` table spells them. */
 export type ReportReason = 'hurtful' | 'sexual' | 'child' | 'danger' | 'private' | 'spam' | 'other'

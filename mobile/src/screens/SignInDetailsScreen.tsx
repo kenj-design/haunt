@@ -59,7 +59,7 @@ export default function SignInDetailsScreen({ navigation }: NativeStackScreenPro
       art={key}
       tilt={-1.2}
       title="Change how you sign in."
-      body="This is not the name friends see. Keep the password somewhere safe: with no email address on the account, nobody can send you a new one."
+      body="Keep your password safe. There’s no email, so nobody can send you a new one."
       onBack={navigation.goBack}
     >
       <Field accessibilityLabel="current password" placeholder="current password" secureTextEntry autoComplete="current-password" textContentType="password" value={current} onChangeText={edit(setCurrent)} />

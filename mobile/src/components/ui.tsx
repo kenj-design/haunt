@@ -20,8 +20,11 @@ export function Field({
   // iOS writes the strong password it offers in black, for a box it expects to be
   // pale. It arrives all at once, where typing comes a letter at a time.
   const [filled, setFilled] = useState(false)
+  const had = input.value?.length ?? 0
+  // A form empties its own boxes once it has saved, which nothing here hears about.
+  const pale = filled && had > 0
   const change = (text: string) => {
-    if (input.secureTextEntry) setFilled((before) => text.length > 0 && (before || text.length - (input.value?.length ?? 0) > 7))
+    if (input.secureTextEntry) setFilled(text.length > 0 && (pale || text.length - had > 7))
     onChangeText?.(text)
   }
   // Return can arrive before the last letter has been drawn, and a form would
@@ -31,7 +34,7 @@ export function Field({
     submit.current = onSubmitEditing
   })
   return (
-    <Panel bright={focused} style={[styles.field, filled && styles.fieldFilled]}>
+    <Panel bright={focused} style={[styles.field, pale && styles.fieldFilled]}>
       {prefix && <Text style={styles.prefix}>{prefix}</Text>}
       <TextInput
         ref={ref}
@@ -46,7 +49,7 @@ export function Field({
         onSubmitEditing={onSubmitEditing && ((event) => requestAnimationFrame(() => submit.current?.(event)))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.input, filled && styles.inputFilled]}
+        style={[styles.input, pale && styles.inputFilled]}
       />
     </Panel>
   )

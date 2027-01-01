@@ -87,6 +87,8 @@ export function toHaunt(row: HauntFeedRow, signedPhotoUrls: string[] = []): Haun
     visitorCount: row.visitor_count,
     residues: [],
     lineage: row.lineage.map(toLineageEntry),
+    // Oldest first, and the finding is where every chain begins.
+    leftAt: row.lineage[0]?.happened_at,
     founders: row.founder_handles,
     health: row.health
       ? {

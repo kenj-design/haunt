@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { answer, hush, say, showing } from '../src/dialog/say.ts'
+import { answer, hush, openWindow, say, showing, stay, topWindow } from '../src/dialog/say.ts'
 
 test('one pop-up shows at a time, and a second waits its turn', () => {
   say({ title: 'first' })
@@ -38,4 +38,24 @@ test('going away counts as staying, so nobody is left waiting', () => {
   hush()
   assert.equal(stayed, 2)
   assert.equal(showing(), null)
+})
+
+test('the phone’s back button answers by changing nothing', () => {
+  let stayed = 0
+  assert.equal(stay(), false)
+  say({ title: 'a', onStay: () => stayed++ })
+  assert.equal(stay(), true)
+  assert.equal(stayed, 1)
+  assert.equal(showing(), null)
+})
+
+test('a page in a window of its own draws the pop-up, until it closes', () => {
+  const [one, two] = [{}, {}]
+  const closeOne = openWindow(one)
+  const closeTwo = openWindow(two)
+  assert.equal(topWindow(), two)
+  closeOne()
+  assert.equal(topWindow(), two)
+  closeTwo()
+  assert.equal(topWindow(), null)
 })

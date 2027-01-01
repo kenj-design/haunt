@@ -4,7 +4,7 @@
  * Quiet when there is nothing to do about it, and a button once there is
  * something to look at: what's still waiting, and anything that was refused.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
@@ -31,8 +31,12 @@ export function OfflineLine({ style }: { style?: StyleProp<ViewStyle> }) {
   const { waiting } = useApp()
   const words = useOfflineWords()
   const [open, setOpen] = useState(false)
-  if (!words) return null
   const some = waiting.length > 0
+  // Once everything is sent the list goes, and mustn't come back by itself.
+  useEffect(() => {
+    if (!some) setOpen(false)
+  }, [some])
+  if (!words) return null
   return (
     <Animated.View entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={[styles.place, style]} pointerEvents="box-none">
       <Pressable

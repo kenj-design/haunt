@@ -49,17 +49,13 @@ export function Scrapbook({ haunts, onOpen, onLeave }: { haunts: Haunt[]; onOpen
   return (
     <View>
       <View style={styles.head}>
-        <View style={styles.fill}>
-          <Text style={styles.title} accessibilityRole="header">Places you left behind</Text>
-          <Text style={styles.small}>a little scrapbook of your haunts</Text>
-        </View>
+        <Text style={[styles.title, styles.fill]} accessibilityRole="header">Places you left behind</Text>
         <Text style={styles.small}>{haunts.length}</Text>
       </View>
       {!current ? (
         <Panel style={styles.empty}>
           <View style={styles.frame}><PinIcon size={26} weight={1.1} /></View>
           <Text style={styles.name}>Your first page is waiting.</Text>
-          <Text style={[styles.small, styles.center]}>Leave a haunt with a photo and a note. It will find its way back here.</Text>
           <View style={styles.wide}><InkButton onPress={onLeave}>leave a haunt</InkButton></View>
         </Panel>
       ) : open ? (
@@ -67,16 +63,11 @@ export function Scrapbook({ haunts, onOpen, onLeave }: { haunts: Haunt[]; onOpen
       ) : (
         <Stack haunts={haunts} at={at} onMove={go} onUnfold={() => setOpen(true)} />
       )}
-      {current && (
+      {haunts.length > 1 && (
         <View style={styles.tools}>
-          <Text style={[styles.small, styles.fill]}>{open ? '' : haunts.length > 1 ? 'swipe for another · tap to unfold' : 'tap to unfold'}</Text>
-          {haunts.length > 1 && (
-            <>
-              <RoundButton label="previous haunt" onPress={() => go(-1)}><BackIcon size={16} /></RoundButton>
-              {!open && <Text style={styles.small} accessibilityLabel={`${at + 1} of ${haunts.length}`}>{at + 1} / {haunts.length}</Text>}
-              <RoundButton label="next haunt" onPress={() => go(1)}><ArrowIcon size={16} /></RoundButton>
-            </>
-          )}
+          <RoundButton label="previous haunt" onPress={() => go(-1)}><BackIcon size={16} /></RoundButton>
+          {!open && <Text style={styles.small} accessibilityLabel={`${at + 1} of ${haunts.length}`}>{at + 1} / {haunts.length}</Text>}
+          <RoundButton label="next haunt" onPress={() => go(1)}><ArrowIcon size={16} /></RoundButton>
         </View>
       )}
     </View>
@@ -148,6 +139,7 @@ function Folded({ haunt, depth, order, drag, onPress }: { haunt: Haunt; depth: n
 
   return (
     <Animated.View
+      collapsable={false}
       style={[styles.card, { zIndex: order }, style]}
       pointerEvents={front ? 'auto' : 'none'}
       accessibilityElementsHidden={!front}
@@ -161,7 +153,7 @@ function Folded({ haunt, depth, order, drag, onPress }: { haunt: Haunt; depth: n
         </Svg>
         <View style={styles.words}>
           <Text style={styles.cardName} numberOfLines={1} maxFontSizeMultiplier={1.3}>{haunt.name}</Text>
-          <Text style={styles.cardNote} numberOfLines={2} maxFontSizeMultiplier={1.2}>{haunt.arrivalNote || 'A place worth keeping.'}</Text>
+          <Text style={styles.cardNote} numberOfLines={2} maxFontSizeMultiplier={1.2}>{haunt.arrivalNote}</Text>
         </View>
         {/* Without a photo, the sign is the picture already. */}
         {haunt.photoUrls.length > 0 && <View style={styles.mark}><Sign path={haunt.sigilPath} size={42} weight={0.8} /></View>}
@@ -184,7 +176,7 @@ function Page({ haunt, count, onClose, onOpen }: { haunt: Haunt; count: string; 
     transform: [{ perspective: 900 }, { rotateX: `${(1 - unfolded.value) * -58}deg` }],
   }))
   return (
-    <Animated.View style={[styles.unfolded, style]}>
+    <Animated.View collapsable={false} style={[styles.unfolded, style]}>
       <View style={styles.page}>
         <View style={styles.head}>
           <View style={styles.fill}>
@@ -212,13 +204,9 @@ function Page({ haunt, count, onClose, onOpen }: { haunt: Haunt; count: string; 
         ) : (
           <View style={styles.bare}>
             <Sign path={haunt.sigilPath} size={112} weight={0.5} />
-            <Text style={styles.small}>no photograph, just the feeling</Text>
           </View>
         )}
-        <View style={styles.note}>
-          <Text style={styles.small}>the note you left</Text>
-          <Text style={styles.quote}>{haunt.arrivalNote.trim() ? `“${haunt.arrivalNote.trim()}”` : 'No note was left here.'}</Text>
-        </View>
+        {!!haunt.arrivalNote.trim() && <View style={styles.note}><Text style={styles.quote}>“{haunt.arrivalNote.trim()}”</Text></View>}
         <InkButton onPress={onOpen}>open haunt</InkButton>
       </View>
     </Animated.View>
@@ -228,7 +216,6 @@ function Page({ haunt, count, onClose, onOpen }: { haunt: Haunt; count: string; 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   wide: { alignSelf: 'stretch' },
-  center: { textAlign: 'center' },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   title: { color: color.ink2, fontSize: 15, fontWeight: '500' },
   small: { color: color.ink3, fontSize: 12, lineHeight: 18 },
@@ -244,7 +231,7 @@ const styles = StyleSheet.create({
   mark: { position: 'absolute', top: 12, right: 14 },
   picture: { position: 'absolute', left: 22, bottom: 16, borderRadius: 4, transform: [{ rotate: '-3deg' }] },
   date: { position: 'absolute', bottom: 10, color: '#b6b6bc', fontSize: 12 },
-  tools: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tools: { minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 },
   unfolded: { marginTop: 16, marginBottom: 12, transformOrigin: 'top' },
   // A plain line: the drawn one stretches thick on something this tall.
   page: {

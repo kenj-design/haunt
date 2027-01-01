@@ -46,7 +46,7 @@ export default function DeleteAccountScreen({ navigation }: NativeStackScreenPro
       onBack={() => !busy && navigation.goBack()}
     >
       <Field accessibilityLabel="your password" placeholder="your password" secureTextEntry autoComplete="current-password" textContentType="password" editable={!busy} value={password} onChangeText={(text) => { setPassword(text); setError(null) }} returnKeyType="go" onSubmitEditing={ask} />
-      <FormNote error={error} hint="your password, to prove this is you" />
+      <FormNote error={error} hint={null} />
       <InkButton busy={busy} disabled={password.length < 8} onPress={ask}>delete my account</InkButton>
     </FormScreen>
   )

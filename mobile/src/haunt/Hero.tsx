@@ -7,6 +7,7 @@ import type { Haunt } from '@haunt/domain'
 import { FogSheet, Sign } from '../map/HauntArt'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { COLUMN, color, mono } from '../theme'
+import { Stamp } from './Stamp'
 
 const GUTTER = 16
 const PORTRAIT = 4 / 5
@@ -24,11 +25,14 @@ export function Hero({
   haunt,
   hidden,
   clock,
+  stamp,
   onOpen,
 }: {
   haunt: Haunt
   hidden: boolean
   clock: SharedValue<number>
+  /** What is pressed across the picture, if anything. */
+  stamp: string | null
   onOpen: (photos: string[], index: number) => void
 }) {
   const screen = useWindowDimensions()
@@ -39,6 +43,7 @@ export function Hero({
   const clear = Math.max(16, insets.right - (screen.width - width) / 2)
   const [broken, setBroken] = useState<string[]>([])
   const [index, setIndex] = useState(0)
+  const [first] = useState(stamp)
   // A sealed haunt's photos never arrive, and aren't shown even if some do.
   const photos = hidden ? [] : haunt.photoUrls.filter((url) => !broken.includes(url))
   const page = Math.min(index, Math.max(photos.length - 1, 0))
@@ -51,7 +56,7 @@ export function Hero({
   const frame = useAnimatedStyle(() => ({ height: Math.min(width / ratio.value, tallest) }))
 
   return (
-    <Animated.View style={[styles.hero, { width }, frame]}>
+    <Animated.View collapsable={false} style={[styles.hero, { width }, frame]}>
       {photos.length > 0 ? (
         <ScrollView
           horizontal
@@ -95,6 +100,7 @@ export function Hero({
           {photos.map((_, at) => <View key={at} style={[styles.dot, at === page && styles.dotOn]} />)}
         </View>
       )}
+      {stamp && <Stamp key={stamp} fresh={stamp !== first}>{stamp}</Stamp>}
       <View style={styles.words} pointerEvents="none">
         <Text style={styles.name} accessibilityRole="header">{hidden ? '???' : haunt.name}</Text>
         {hidden ? (

@@ -14,11 +14,11 @@ import * as Haptics from 'expo-haptics'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { AppSnapshot } from '@haunt/data/dataSource'
-import type { Haunt } from '@haunt/domain'
 import { hauntInviteLink } from '@haunt/lib/hauntInvite'
 import { bench } from '../art/generated'
 import { Empty } from '../components/Empty'
 import { GonePlace } from '../components/GonePlace'
+import type { Haunt } from '@haunt/domain'
 import { Header } from '../components/Header'
 import { SendIcon, ShareIcon } from '../components/icons'
 import { InkButton, Panel } from '../components/ink'
@@ -34,15 +34,6 @@ import { color, column, mono } from '../theme'
 const LONGEST = 180
 /** Chosen in place of a friend. No handle has a space in it. */
 const BY_LINK = 'by link'
-const WHY = {
-  circle: 'Choose someone from your circle. One person, one quiet invitation.',
-  wanderers: 'It can find wanderers on its own, or you can guide one person there.',
-  self: 'One friend. That’s how a haunt begins to travel.',
-} as const
-
-/** What the server shows someone who has been passed a place, before they go. */
-const seen = ({ photoUrls, story }: Haunt) =>
-  ['its name', 'the zone', photoUrls.length > 0 && 'its photos', !!story && 'its story'].filter(Boolean).join(', ')
 
 export default function PassScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Pass'>) {
   const { snapshot } = useApp()
@@ -68,7 +59,6 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
 
   const { friends, user } = snapshot
   const free = whoCanGo(haunt, friends)
-  const been = friends.length - free.length
 
   const back = () => {
     setError(null)
@@ -117,7 +107,6 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
         <View style={styles.badge}><ShareIcon size={16} /></View>
         <View style={styles.fill}>
           <Text style={styles.name}>someone not on Haunt yet</Text>
-          <Text style={styles.small}>send them a link to this place</Text>
         </View>
         <View style={[styles.mark, byLink && styles.marked]} />
       </Panel>
@@ -144,10 +133,10 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
           <Text style={styles.big} accessibilityRole="header">{link ? 'your link is ready' : `passed to ${to}`}</Text>
           <Text style={[styles.words, styles.center]}>
             {link
-              ? `It opens ${haunt.name} for the first person to use it, any time in the next 30 days. They’ll also ask to be your friend.`
+              ? 'It works once, for 30 days.'
               : unsent
               ? `Saved on this phone. ${haunt.name} reaches them once you’re back online.`
-              : `${haunt.name} is theirs to find now. They can see ${seen(haunt)} and your note. The exact spot, and the note waiting there, stay sealed until they make it.`}
+              : `${haunt.name} is theirs to find now.`}
           </Text>
           <View style={styles.wide}>
             {link && <InkButton onPress={() => share(link)}>send the link</InkButton>}
@@ -181,7 +170,6 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
             </Panel>
             {free.length > 0 ? (
               <>
-                <Text style={styles.words}>{WHY[haunt.audience]}</Text>
                 <View style={styles.people} accessibilityRole="radiogroup">
                   {free.map((friend) => (
                     <PersonRow
@@ -196,9 +184,6 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
                   ))}
                   {outsider}
                 </View>
-                {been > 0 && (
-                  <Text style={styles.small}>{been === 1 ? 'one friend has' : `${been} friends have`} already been here, so they’re not on this list.</Text>
-                )}
                 {onward}
               </>
             ) : (
@@ -241,7 +226,7 @@ function Pass({ haunt, snapshot }: { haunt: Haunt; snapshot: AppSnapshot }) {
                   <Artwork haunt={{ ...haunt, status: 'locked' }} hidden={false} width={48} height={48} style={styles.thumb} />
                   <View style={styles.fill}>
                     <Text style={styles.name} numberOfLines={1}>{haunt.name}</Text>
-                    <Text style={styles.small}>passed by <Text style={styles.mono}>{user.handle}</Text> · zone only, no exact spot</Text>
+                    <Text style={styles.small}>passed by <Text style={styles.mono}>{user.handle}</Text></Text>
                   </View>
                 </View>
                 {!!note.trim() && <Text style={styles.quote}>“{note.trim()}”</Text>}

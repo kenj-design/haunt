@@ -219,9 +219,12 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const findMe = async () => {
     if (locating) return
     setLocating(true)
+    const before = settled.current
     settled.current = false
+    let found = false
     try {
-      if (!(await locate())) {
+      found = await locate()
+      if (!found) {
         const settings = await blockedBySettings()
         if (settings) offerSettings(settings)
         else say({ title: 'Couldn’t find you', why: 'Your phone didn’t get a position. Try again in a moment, or by a window.' })
@@ -229,6 +232,8 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
     } catch (cause) {
       say({ title: 'Something went wrong', why: cause instanceof Error ? cause.message : undefined })
     } finally {
+      // Or the map would leap away later, when a position next turns up.
+      if (!found) settled.current = before
       setLocating(false)
     }
   }

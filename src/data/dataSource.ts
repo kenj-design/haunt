@@ -166,6 +166,9 @@ export interface HauntDataSource {
   /** Opens a haunt the finder had kept private up to their circle. */
   shareHaunt(hauntId: string, story: string): Promise<Haunt>
 
+  /** Changes the name and arrival note of a place its finder left moments ago. */
+  editHaunt(hauntId: string, name: string, note: string): Promise<Haunt>
+
   /** Hands a haunt to one person, with the note that has to come with it. */
   passHaunt(hauntId: string, toHandle: string, note: string): Promise<PassResult>
 

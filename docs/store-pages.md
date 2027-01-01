@@ -90,7 +90,7 @@ every day.*
 
 | Question | Answer |
 | --- | --- |
-| Data linked to the person | precise location, photos, audio, other user content, user ID |
+| Data linked to the person | precise location, photos, other user content, user ID, contacts (the friends list). The same list is in `mobile/app.json`; change both together. Add audio if the app gets voice notes, and device ID when news from friends is turned on |
 | Used for tracking | no |
 | Encrypted on the way | yes |
 | Can be deleted | yes, in the app and on request |

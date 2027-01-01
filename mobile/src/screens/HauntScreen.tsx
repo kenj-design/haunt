@@ -16,11 +16,12 @@ import { isGroupFounded } from '@haunt/domain'
 import type { Haunt } from '@haunt/domain'
 import { GonePlace } from '../components/GonePlace'
 import { Header } from '../components/Header'
-import { ArrowIcon, CalendarIcon, CheckIcon, FootprintsIcon, LockIcon, MoreIcon, PeopleIcon, PersonIcon } from '../components/icons'
-import { Avatar, InkButton, Line, Panel, Pill } from '../components/ink'
+import { ArrowIcon, CalendarIcon, FootprintsIcon, LockIcon, MoreIcon, PeopleIcon, PersonIcon } from '../components/icons'
+import { Avatar, InkButton, Line, Pill } from '../components/ink'
 import { PressableRow } from '../components/PressableRow'
 import { FormNote, RoundButton } from '../components/ui'
 import { AddStory } from '../haunt/AddStory'
+import { EditWords } from '../haunt/EditWords'
 import { Hero } from '../haunt/Hero'
 import { Note } from '../haunt/Note'
 import { PlaceHealth } from '../haunt/PlaceHealth'
@@ -33,9 +34,9 @@ import { useArrival } from '../state/useArrival'
 import { color, column, mono } from '../theme'
 
 const AUDIENCE = {
-  self: { Icon: LockIcon, label: 'only you', note: 'this haunt is kept close' },
-  wanderers: { Icon: FootprintsIcon, label: 'wanderers', note: 'anyone nearby may encounter it' },
-  circle: { Icon: PeopleIcon, label: 'your circle', note: 'friends see its name, everyone else sees fog' },
+  self: { Icon: LockIcon, words: 'only you can see this' },
+  wanderers: { Icon: FootprintsIcon, words: 'anyone nearby may come across this' },
+  circle: { Icon: PeopleIcon, words: 'shared with your circle' },
 } as const
 
 /** Midday, so no time zone tips it into the day before. */
@@ -46,15 +47,18 @@ export default function HauntScreen({ route, navigation }: NativeStackScreenProp
   const { snapshot } = useApp()
   const haunt = snapshot?.haunts.find(({ id }) => id === route.params.id)
   if (!snapshot || !haunt) return <GonePlace onBack={navigation.goBack} />
-  return <Place haunt={haunt} viewer={snapshot.user.handle} opening={route.params.opening} navigation={navigation} />
+  // An alert or an invite can swap the place on this page for another.
+  return <Place key={haunt.id} haunt={haunt} viewer={snapshot.user.handle} opening={route.params.opening} editing={route.params.editing} navigation={navigation} />
 }
 
-function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: string; opening?: boolean } & Pick<NativeStackScreenProps<Screens, 'Haunt'>, 'navigation'>) {
+function Place({ haunt, viewer, opening, editing, navigation }: { haunt: Haunt; viewer: string; opening?: boolean; editing?: boolean } & Pick<NativeStackScreenProps<Screens, 'Haunt'>, 'navigation'>) {
   const insets = useSafeAreaInsets()
   const clock = useFogClock(useIsFocused())
   const own = haunt.finderHandle === viewer
   const hidden = isHidden(haunt, viewer)
   const { status } = haunt
+  // Whoever left it has obviously been.
+  const stamp = hidden || own || status === 'locked' ? null : status === 'visited' ? 'visited' : 'you made it'
   const { block } = useApp()
   const more = () => {
     const handle = haunt.finderHandle
@@ -68,31 +72,17 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
     <View style={styles.page}>
       {/* Up here, so the note doesn't move as it opens. */}
       <Header onBack={navigation.goBack}>
-        {!hidden && status !== 'locked' && (
-          <Animated.View key={status} entering={FadeIn.duration(420)} style={styles.status}>
-            {status === 'visited' ? <CheckIcon size={13} tint="#dedee2" weight={2} /> : <FootprintsIcon size={13} tint="#dedee2" />}
-            <Text style={styles.statusText}>{status === 'visited' ? 'visited' : 'you made it'}</Text>
-          </Animated.View>
-        )}
         {!hidden && !own && (
-          <View style={status === 'locked' && styles.right}>
+          <View style={styles.right}>
             <RoundButton label="report or block" onPress={more}><MoreIcon size={18} weight={3} /></RoundButton>
           </View>
         )}
       </Header>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[column, { paddingBottom: insets.bottom + 32 }]}>
-        <Hero haunt={haunt} hidden={hidden} clock={clock} onOpen={(photos, index) => navigation.navigate('Photos', { photos, index })} />
+        <Hero haunt={haunt} hidden={hidden} clock={clock} stamp={stamp} onOpen={(photos, index) => navigation.navigate('Photos', { photos, index })} />
         <View style={styles.body}>
           {hidden ? (
-            <>
-              <Panel style={styles.kept}>
-                <LockIcon size={18} tint={color.ink3} />
-                <Text style={styles.keptText}>
-                  Somewhere in this zone, a friend of a friend keeps a place. Its story stays locked until it’s passed to you.
-                </Text>
-              </Panel>
-              <InkButton disabled>locked until someone lets you in</InkButton>
-            </>
+            <InkButton disabled>locked until someone lets you in</InkButton>
           ) : (
             <>
               {haunt.vibeTags.length + haunt.bestTimeTags.length > 0 && (
@@ -101,7 +91,8 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
                 </View>
               )}
               {!!haunt.story && <Text style={styles.story}>{haunt.story}</Text>}
-              <Note haunt={haunt} clock={clock} opening={opening} />
+              {(!own || !!haunt.arrivalNote) && <Note haunt={haunt} clock={clock} opening={opening} />}
+              {own && <EditWords haunt={haunt} startOpen={editing} />}
               {status === 'arrived' && !!haunt.passerNote && (
                 <Animated.View entering={FadeIn.duration(600)} style={styles.told}>
                   <Text style={styles.toldBy}><Text style={styles.handle}>{haunt.passedByHandle ?? haunt.finderHandle}</Text> told you</Text>
@@ -118,7 +109,7 @@ function Place({ haunt, viewer, opening, navigation }: { haunt: Haunt; viewer: s
                 <Line Icon={PeopleIcon}>founded together by <Text style={styles.handle}>{haunt.founders.join(', ')}</Text></Line>
               )}
               {own && status === 'visited' && !haunt.story && <AddStory haunt={haunt} />}
-              {own && <Audience haunt={haunt} />}
+              {own && <Line Icon={AUDIENCE[haunt.audience].Icon}>{AUDIENCE[haunt.audience].words}</Line>}
               {own && status === 'visited' && <PlaceHealth health={haunt.health} />}
               <PressableRow label="the haunting: everyone this place has passed through" onPress={() => navigation.navigate('Lineage', { id: haunt.id })}>
                 <View style={styles.chain}>
@@ -168,7 +159,7 @@ function Actions({ haunt, onLater, onPass }: { haunt: Haunt; onLater: () => void
   if (haunt.status === 'visited') {
     return (
       <View>
-        {saved && <FormNote error={null} hint={waiting.some(({ change }) => change.kind === 'visit' && change.hauntId === haunt.id) ? 'saved. the keepsake comes once you’re online' : 'visit logged. the keepsake is yours'} />}
+        {saved && waiting.some(({ change }) => change.kind === 'visit' && change.hauntId === haunt.id) && <FormNote error={null} hint="saved. the keepsake comes once you’re online" />}
         <InkButton onPress={onPass}>pass this haunt</InkButton>
       </View>
     )
@@ -177,7 +168,7 @@ function Actions({ haunt, onLater, onPass }: { haunt: Haunt; onLater: () => void
     return (
       <View>
         <InkButton busy={saving} onPress={() => void log()}>log this visit</InkButton>
-        <FormNote error={failed} hint={haunt.lifespan === 'single' ? 'logging it leaves you a keepsake, and this place goes for good' : 'logging it leaves a keepsake on your profile'} />
+        {(failed || haunt.lifespan === 'single') && <FormNote error={failed} hint="logging it leaves you a keepsake, and this place goes for good" />}
         <InkButton quiet disabled={saving} onPress={onLater}>maybe later</InkButton>
       </View>
     )
@@ -185,33 +176,15 @@ function Actions({ haunt, onLater, onPass }: { haunt: Haunt; onLater: () => void
   return (
     <View>
       <InkButton busy={busy} onPress={() => void attempt(haunt.id)}>mark that I’m here</InkButton>
-      <FormNote error={error} hint={busy ? 'checking where you are' : 'the note opens once you’re at the place'} />
+      <FormNote error={error} hint={busy ? 'checking where you are' : null} />
     </View>
   )
 }
 
-function Audience({ haunt }: { haunt: Haunt }) {
-  const { Icon, label, note } = AUDIENCE[haunt.audience]
-  return (
-    <Panel style={styles.audience}>
-      <Icon size={17} />
-      <View style={styles.fill}>
-        <Text style={styles.audienceLabel}>{label}</Text>
-        <Text style={styles.small}>{note}</Text>
-      </View>
-    </Panel>
-  )
-}
-
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   page: { flex: 1, backgroundColor: color.page },
   body: { paddingHorizontal: 20, paddingTop: 16, gap: 18 },
-  kept: { alignItems: 'center', gap: 12, padding: 22 },
-  keptText: { color: color.ink2, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-  status: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: 'rgba(235,235,238,0.48)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#111215' },
   right: { marginLeft: 'auto' },
-  statusText: { color: '#dedee2', fontSize: 12, fontWeight: '500' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   story: { color: color.ink, fontSize: 16, lineHeight: 26 },
   told: { borderLeftWidth: 1, borderLeftColor: 'rgba(235,235,238,0.6)', paddingLeft: 16, paddingVertical: 4 },
@@ -220,6 +193,4 @@ const styles = StyleSheet.create({
   handle: { fontFamily: mono },
   chain: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   small: { color: color.ink3, fontSize: 12, lineHeight: 17 },
-  audience: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 14 },
-  audienceLabel: { color: color.ink, fontSize: 14, fontWeight: '600' },
 })

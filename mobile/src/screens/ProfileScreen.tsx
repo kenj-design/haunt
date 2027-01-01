@@ -102,7 +102,7 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
 
         <View style={styles.section}>
           <Text style={styles.title} accessibilityRole="header">Keepsakes <Text style={styles.count}>· {keepsakes.length}</Text></Text>
-          {keepsakes.length === 0 && <Empty art={frames}>nothing kept yet. each place you log a visit to leaves one here.</Empty>}
+          {keepsakes.length === 0 && <Empty art={frames}>nothing kept yet</Empty>}
           <View style={styles.shelf}>
             {keepsakes.map((keepsake) => (
               <Kept key={keepsake.id} keepsake={keepsake} gone={!haunts.some(({ id }) => id === keepsake.hauntId)} onPress={() => navigation.navigate('Haunt', { id: keepsake.hauntId })} />
@@ -112,12 +112,12 @@ export default function ProfileScreen({ navigation }: NativeStackScreenProps<Scr
 
         <View style={styles.section}>
           <Text style={styles.title} accessibilityRole="header">Account</Text>
-          <Setting Icon={KeyIcon} title="Username and password" detail="change your sign-in details" onPress={() => navigation.navigate('SignInDetails')} />
-          <Setting Icon={LocateIcon} title="Alerts" detail="when you’re near a place a friend left" onPress={() => navigation.navigate('Alerts')} />
-          <Setting Icon={BlockIcon} title="Blocked people" detail="who you’ve blocked, and how to undo it" onPress={() => navigation.navigate('Blocked')} />
-          <Setting Icon={MapIcon} title="About the map" detail="where the streets come from" onPress={showCredit} />
-          <Setting Icon={SignOutIcon} title="Sign out" detail={username ? `signed in with the username ${username}` : 'end the session on this phone'} onPress={confirmSignOut} />
-          <Setting Icon={TrashIcon} title="Delete account" detail="everything you made, gone for good" onPress={() => navigation.navigate('DeleteAccount')} />
+          <Setting Icon={KeyIcon} title="Username and password" onPress={() => navigation.navigate('SignInDetails')} />
+          <Setting Icon={LocateIcon} title="Alerts" onPress={() => navigation.navigate('Alerts')} />
+          <Setting Icon={BlockIcon} title="Blocked people" onPress={() => navigation.navigate('Blocked')} />
+          <Setting Icon={MapIcon} title="About the map" onPress={showCredit} />
+          <Setting Icon={SignOutIcon} title="Sign out" detail={username ? `@${username}` : undefined} onPress={confirmSignOut} />
+          <Setting Icon={TrashIcon} title="Delete account" onPress={() => navigation.navigate('DeleteAccount')} />
         </View>
       </ScrollView>
 
@@ -177,13 +177,13 @@ function Kept({ keepsake, gone, onPress }: { keepsake: Keepsake; gone: boolean; 
   )
 }
 
-function Setting({ Icon, title, detail, onPress }: { Icon: ComponentType<{ size?: number; tint?: string }>; title: string; detail: string; onPress: () => void }) {
+function Setting({ Icon, title, detail, onPress }: { Icon: ComponentType<{ size?: number; tint?: string }>; title: string; detail?: string; onPress: () => void }) {
   return (
-    <PressableRow label={`${title}, ${detail}`} onPress={onPress}>
+    <PressableRow label={detail ? `${title}, ${detail}` : title} onPress={onPress}>
       <Icon size={18} />
       <View style={styles.fill}>
         <Text style={styles.setting}>{title}</Text>
-        <Text style={styles.small}>{detail}</Text>
+        {detail && <Text style={styles.small}>{detail}</Text>}
       </View>
     </PressableRow>
   )

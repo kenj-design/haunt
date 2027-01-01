@@ -86,6 +86,7 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
 }) {
   const area = useRef<ComponentRef<typeof View>>(null)
   const full = useSharedValue(false)
+  const holding = useSharedValue(false)
   const handlers = useRef({ onBegin, onLetGo, onFull })
   handlers.current = { onBegin, onLetGo, onFull }
 
@@ -115,6 +116,7 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
     .shouldCancelWhenOutside(false)
     .onStart(() => {
       full.value = false
+      holding.value = true
       hold.value = withTiming(1, timing(HOLD_MS * (1 - hold.value)), (done) => {
         if (!done) return
         full.value = true
@@ -122,9 +124,12 @@ export function HoldToLeave({ hold, name, waiting, onWaiting, hidden, onBegin, o
       })
       scheduleOnRN(start)
     })
-    .onFinalize((_event, began) => {
-      if (began && !full.value) retreat(hold, gone)
-    }), [full, gone, hold, start, taken])
+    .onFinalize(() => {
+      // However it ended: a call or a notification pulled down takes the touch
+      // away without it being lifted, and that must never leave the haunt.
+      if (holding.value && !full.value) retreat(hold, gone)
+      holding.value = false
+    }), [full, gone, hold, holding, start, taken])
 
   if (waiting) {
     return (

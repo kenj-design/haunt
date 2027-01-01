@@ -445,7 +445,6 @@ export default function DropHaunt() {
                 <h2 id="arrival-heading" className="notes-section-label notes-main-note-title">
                   note
                 </h2>
-                <p className="notes-main-note-subtext">optional · opens on arrival</p>
               </div>
               <LockKeyhole size={14} strokeWidth={1.45} aria-hidden="true" />
             </div>
@@ -507,11 +506,9 @@ export default function DropHaunt() {
                 <span id="zone-heading" className="notes-zone-title">
                   {manualLocation ? 'place chosen' : location ? 'where you are' : 'choose a place'} · {radius} m radius
                 </span>
-                <span className="notes-zone-subtext">
-                  {radius < TIGHT_ZONE_RADIUS_M
-                    ? 'this tight, friends can nearly see the exact spot'
-                    : 'friends see the area, not the exact spot'}
-                </span>
+                {radius < TIGHT_ZONE_RADIUS_M && (
+                  <span className="notes-zone-subtext">this tight, friends can nearly see the exact spot</span>
+                )}
               </span>
               <button
                 type="button"
@@ -587,11 +584,7 @@ export default function DropHaunt() {
             </button>
             {askGroup && (
               <div className="notes-group-panel">
-                <p className="notes-group-helper">
-                  {friends.length === 0
-                    ? 'no friends here yet, so this one is just yours'
-                    : 'choose who was there'}
-                </p>
+                {friends.length === 0 && <p className="notes-group-helper">no friends here yet</p>}
                 <div className="notes-group-list">
                   {friends.map((friend) => {
                     const selected = whosHere.includes(friend.handle)
@@ -726,25 +719,19 @@ function Aftermath({
         <span className="text-ink">{haunt.name}</span>{' '}
         {unsent
           ? 'is saved on this phone. It goes on the map for others once you’re back online.'
-          : `is here. Friends see its name in a ${haunt.zone.radiusM} m area. Others see fog.`}
+          : 'is here now.'}
       </p>
-      {haunt.arrivalNoteKind && (
-        <p className="mt-2 text-[12px] leading-relaxed text-ink-3">
-          your note opens on arrival
-        </p>
-      )}
 
       <button
         type="button"
         onClick={onOpen}
         className="pressable mt-3 min-h-11 px-3 text-[13px] text-ink-2 underline decoration-white/30 underline-offset-4 hover:text-ink"
       >
-        see haunt ↗
+        {haunt.arrivalNote ? 'see haunt ↗' : 'add a note ↗'}
       </button>
       {canPass && (
         <div className="mt-5 w-full">
           <DrawnButton onClick={onPass}>pass it on</DrawnButton>
-          <p className="mt-2 text-[12px] text-ink-3">or pass it on later</p>
         </div>
       )}
       <div className="mt-4 flex items-center justify-center gap-3">

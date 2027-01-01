@@ -85,7 +85,6 @@ export default function LineageScreen({ route, navigation }: NativeStackScreenPr
             </View>
           )}
         </View>
-        <Text style={[styles.small, styles.end]}>a haunt travels only as far as people are willing to go</Text>
       </ScrollView>
     </View>
   )
@@ -111,5 +110,4 @@ const styles = StyleSheet.create({
   noteCard: { marginTop: 10, paddingHorizontal: 16, paddingVertical: 12 },
   note: { color: color.noteInk, fontSize: 14, lineHeight: 21 },
   empty: { alignItems: 'center', gap: 16, paddingVertical: 24 },
-  end: { textAlign: 'center' },
 })

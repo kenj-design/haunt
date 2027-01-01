@@ -22,7 +22,7 @@ export default function ArrivalNoteComposer({
           rows={3}
           maxLength={MAX_NOTE_LENGTH}
           onChange={(event) => onTextChange(event.target.value.slice(0, MAX_NOTE_LENGTH))}
-          placeholder="write a note…"
+          placeholder="for whoever gets here…"
           className="notes-arrival-editor"
         />
       </div>

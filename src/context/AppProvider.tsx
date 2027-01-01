@@ -758,6 +758,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [perform],
   )
 
+  const editHaunt = useCallback(
+    async (hauntId: string, name: string, note: string) =>
+      (await perform({ kind: 'edit', hauntId, name, note }, "couldn't change that haunt")) !== null,
+    [perform],
+  )
+
   const passHaunt = useCallback(
     async (hauntId: string, toHandle: string, note: string) =>
       (await perform({ kind: 'pass', hauntId, toHandle, note }, "couldn't pass that haunt")) !== null,
@@ -894,6 +900,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logVisit,
       dropHaunt,
       shareHaunt,
+      editHaunt,
       passHaunt,
       sendFriendRequest,
       acceptRequest,
@@ -932,6 +939,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     logVisit,
     dropHaunt,
     shareHaunt,
+    editHaunt,
     passHaunt,
     sendFriendRequest,
     acceptRequest,

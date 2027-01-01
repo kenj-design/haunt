@@ -46,12 +46,11 @@ export function Aftermath({ haunt, photos, onPass, onOpen, onMap }: {
           <Text style={styles.words}>
             <Text style={styles.name}>{haunt.name}</Text> {unsent
               ? 'is saved on this phone. It goes on the map for others once you’re back online.'
-              : `is here. Friends see its name in a ${haunt.zone.radiusM} m area. Others see fog.`}
+              : 'is here now.'}
           </Text>
-          {haunt.arrivalNoteKind && <Text style={styles.small}>your note opens on arrival</Text>}
           <View style={styles.next}>
             {onPass && <InkButton onPress={onPass}>pass it on</InkButton>}
-            <InkButton quiet={!!onPass} onPress={onOpen}>see haunt</InkButton>
+            <InkButton quiet={!!onPass} onPress={onOpen}>{haunt.arrivalNote ? 'see haunt' : 'add a note'}</InkButton>
             <InkButton quiet onPress={onMap}>back to the map</InkButton>
           </View>
         </View>
@@ -66,6 +65,5 @@ const styles = StyleSheet.create({
   title: { marginTop: 26, color: color.ink, fontSize: 32, fontWeight: '600', letterSpacing: -1.3, textAlign: 'center' },
   words: { marginTop: 12, color: color.ink2, fontSize: 15, lineHeight: 23, textAlign: 'center' },
   name: { color: color.ink, fontWeight: '500' },
-  small: { marginTop: 8, color: color.ink3, fontSize: 13 },
   next: { alignSelf: 'stretch', marginTop: 26 },
 })

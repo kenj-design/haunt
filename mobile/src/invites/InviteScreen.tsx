@@ -47,8 +47,8 @@ export function InviteScreen({ held, invite, over, onBack, onJoin, onSignIn }: {
     )
   }
   return (
-    <FormScreen key="paste" art={envelope} tilt={-1.6} title="Got an invite?" big body="Paste the link your friend sent you." onBack={onBack}>
-      <Field accessibilityLabel="invite link" placeholder="invite link" value={text} onChangeText={take} returnKeyType="done" />
+    <FormScreen key="paste" art={envelope} tilt={-1.6} title="Got an invite?" big onBack={onBack}>
+      <Field accessibilityLabel="invite link" placeholder="paste the link" value={text} onChangeText={take} returnKeyType="done" />
       <FormNote error={over} hint={wrong ? NOT_ONE : null} />
       {Platform.OS === 'ios' && Clipboard.isPasteButtonAvailable ? (
         // Apple's own button, which pastes without asking for permission first.

@@ -382,9 +382,7 @@ export default function Onboarding() {
               Save a place.<br />Give it to a<br />friend.
             </h1>
             <p className="mt-4 max-w-[318px] text-[16px] leading-[1.6] text-white/86">
-              A haunt is a place that stays with you — a bench, a rooftop, a stretch
-              of shore. Keep yours on a private map, leave a note at one, and whoever
-              you pass it to has to go there to read it.
+              They have to go there to read your note.
             </p>
             <div className="onboarding-actions">
               <DrawnButton onClick={() => setStep(2)}>start haunting</DrawnButton>
@@ -403,9 +401,7 @@ export default function Onboarding() {
               Nobody gets the exact spot.
             </h1>
             <p className="mt-5 text-[16px] leading-[1.6] text-white/86">
-              A place shows on the map as fog, usually a few hundred metres wide.
-              Friends see its name; everyone else sees only the fog. The note stays
-              shut until you are actually standing in it.
+              Friends see its name in the fog. Everyone else just sees fog.
             </p>
             <div className="onboarding-actions">
               <DrawnButton onClick={() => setStep(3)}>got it</DrawnButton>
@@ -424,9 +420,8 @@ export default function Onboarding() {
               Let Haunt find the places around you.
             </h1>
             <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
-              Haunt needs to know where you are to show what is near you, and to
-              notice when you have walked into a fogged zone. Your exact position
-              stays private — friends only ever see the area around a place.
+              While you use it, your position goes to our server to find what’s near.
+              Friends aren’t shown where you are.
             </p>
             {locationMessage && (
               <p className="mt-4 text-[11px] leading-[1.45] text-white/44">{locationMessage}</p>
@@ -457,8 +452,7 @@ export default function Onboarding() {
               What should friends call you?
             </h1>
             <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
-              This is how you show up when a place is passed along. Your login
-              username is private and can be different.
+              Your login username stays private.
             </p>
             <div className="onboarding-field mt-7 flex items-center rounded-[24px] px-5 py-4">
               <span className="font-mono text-[17px] text-white/38">@</span>
@@ -519,11 +513,6 @@ export default function Onboarding() {
             <h1 className="text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
               Start alone. Bring a friend when you’re ready.
             </h1>
-            <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
-              A place only travels if there is someone to hand it to. Send your link,
-              or add someone already here by their handle. Or skip this — nothing
-              waits on it.
-            </p>
 
             <div className="mt-6 flex flex-col gap-2.5">
               <InviteAction icon={Link2} label="copy invite link" onClick={copyInvite} />
@@ -582,10 +571,6 @@ export default function Onboarding() {
                 <UserRoundPlus size={14} strokeWidth={1.7} />
               </button>
             </form>
-            <p className="mt-2 px-1 text-[10px] leading-[1.45] text-white/34">
-              Handles are exact and there is no directory to search. That is also why
-              nobody can look you up.
-            </p>
 
             <div className="onboarding-stagger mt-3 flex flex-col gap-2">
               {invites.map((invite) => (
@@ -631,12 +616,8 @@ export default function Onboarding() {
             </div>
             <div className="onboarding-handle-chip">@{handle || 'you'} · you are in</div>
             <h1 className="mt-5 text-[16px] font-normal leading-[1.6] tracking-normal text-white/86">
-              That is the whole app.
+              Start with a place you already know.
             </h1>
-            <p className="mt-3 text-[16px] leading-[1.6] text-white/86">
-              Leave a place you already know, or open the map and see what is near you
-              that somebody else kept.
-            </p>
             <div className="onboarding-actions">
               <DrawnButton onClick={() => void finish(true)}>
                 drop my first haunt
@@ -722,7 +703,6 @@ function InviteRow({ handle, onRemove }: { handle: string; onRemove: () => void 
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-mono text-[12px] font-medium text-white/88">@{handle}</p>
-        <p className="truncate text-[10px] text-white/38">asked as soon as you finish here</p>
       </div>
       <button
         type="button"

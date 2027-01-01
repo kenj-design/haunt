@@ -87,17 +87,14 @@ export function People({ snapshot, onFriend }: { snapshot: AppSnapshot; onFriend
       )}
 
       <View style={styles.section}>
-        <View>
-          <Text style={styles.title} accessibilityRole="header">Know someone?</Text>
-          <Text style={styles.small}>Type their handle exactly. There’s no list to browse.</Text>
-        </View>
+        <Text style={styles.title} accessibilityRole="header">Know someone?</Text>
         <View style={styles.ask}>
           <View style={styles.fill}>
             <Field
               ref={field}
               prefix="@"
               accessibilityLabel="handle to ask"
-              placeholder="theirname"
+              placeholder="their exact handle"
               value={handle}
               onChangeText={(text) => {
                 setHandle(cleanHandle(text))
@@ -115,10 +112,7 @@ export function People({ snapshot, onFriend }: { snapshot: AppSnapshot; onFriend
           <Line key={request.handle} Icon={ClockIcon}><Text style={styles.mono}>{request.handle}</Text> hasn’t answered yet</Line>
         ))}
         <PressableRow label="invite someone who isn’t here yet" onPress={invite}>
-          <View style={styles.fill}>
-            <Text style={styles.handleless}>Not here yet?</Text>
-            <Text style={styles.small}>send them a link that asks for you</Text>
-          </View>
+          <Text style={styles.handleless}>invite someone new</Text>
           <ShareIcon size={17} />
         </PressableRow>
       </View>
@@ -126,7 +120,7 @@ export function People({ snapshot, onFriend }: { snapshot: AppSnapshot; onFriend
       <View style={styles.section}>
         <Text style={styles.title} accessibilityRole="header">Friends <Text style={styles.count}>· {friends.length}</Text></Text>
         {friends.length === 0 && (
-          <Empty art={bench}>no one yet. haunts travel through people, so this is where the map starts filling in.</Empty>
+          <Empty art={bench}>no one yet</Empty>
         )}
         {friends.map((friend) => <PersonRow key={friend.handle} friend={friend} onPress={() => onFriend(friend.handle)} />)}
       </View>
@@ -138,7 +132,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   section: { gap: 10 },
   title: { color: color.ink2, fontSize: 15, fontWeight: '500' },
-  small: { marginTop: 3, color: color.ink3, fontSize: 12, lineHeight: 17 },
   count: { color: color.ink3 },
   mono: { fontFamily: mono },
   request: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11 },

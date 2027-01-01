@@ -43,13 +43,12 @@ export default function FriendScreen({ route, navigation }: NativeStackScreenPro
             <Panel style={styles.mutual}>
               <Text style={styles.words}>{friend.mutualCount === 1 ? '1 mutual friend' : `${friend.mutualCount} mutual friends`}</Text>
             </Panel>
-            <Text style={styles.small}>their haunts reach you through trust, not a list.</Text>
           </>
         ) : (
           <Text style={styles.small}>
             {asked
-              ? 'they want to know your places. you can say yes, or ignore it, on your profile.'
-              : 'you don’t know each other, so there is nothing here to show.'}
+              ? 'they want to know your places. answer on your profile'
+              : 'you don’t know each other yet'}
           </Text>
         )}
       </ScrollView>

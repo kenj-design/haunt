@@ -54,8 +54,7 @@ export default function Notifications() {
         <div className="mx-4 mt-6 flex flex-col items-center premium-card px-5 py-9">
           <Stamp slot="newsEmpty" className="w-[168px]" />
           <p className="mt-4 text-center text-[13px] leading-relaxed text-ink-3">
-            nothing yet. this fills in when someone reaches one of your places, or
-            hands one on.
+            nothing yet
           </p>
         </div>
       )}
@@ -81,9 +80,6 @@ export default function Notifications() {
           </button>
         ))}
       </div>
-      <p className="mt-10 px-10 text-center text-[11px] leading-relaxed text-ink-3">
-        haunt only speaks when something happened in the real world
-      </p>
     </div>
   )
 }
