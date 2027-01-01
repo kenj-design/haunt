@@ -49,7 +49,7 @@ export function legalPages(raw: typeof Details): Record<string, string> {
 <h2>Who sees what</h2>
 <p>Friends see the area around your places, never the exact spot, until they arrive. People further out see fog without a name. Anyone holding an invite link you made can read your name, the place’s name and your note, but not where it is.</p>
 <h2>Who helps us run it</h2>
-<p>Supabase stores the data. Vercel hosts the website. OpenFreeMap supplies the app’s map and Esri the website’s, and each sees which map areas are loaded. Expo, Apple and Google deliver notifications. These companies may handle data outside your country. We don’t sell data, show adverts or track you across other apps.</p>
+<p>Supabase stores the data. Vercel hosts the website. OpenFreeMap supplies the map, and sees which areas of it are loaded. Expo, Apple and Google deliver notifications. These companies may handle data outside your country. We don’t sell data, show adverts or track you across other apps.</p>
 <h2>How long we keep it, and deleting it</h2>
 <p>We keep your data while you have an account. In the app, profile → delete account removes your account, places, photos and notes at once. Copies in our provider’s backups go when those backups expire. A report you made about somebody else is kept, without your name.</p>
 <h2>Your choices</h2>

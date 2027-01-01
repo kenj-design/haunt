@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
+import { Map as MapLibreMap } from 'maplibre-gl'
+import type { MapMouseEvent } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import HauntShader from './HauntShader'
 import {
   MAP_CENTER,
   MAP_MAX_ZOOM,
-  TILE_ATTRIBUTION,
-  TILE_URL_TEMPLATE,
   zoneDiameterPx,
 } from '../lib/geo'
+import { MAP_ATTRIBUTION, hauntMapStyle } from '../lib/mapStyle'
 
 export interface PickedLocation {
   lat: number
@@ -52,7 +52,7 @@ export default function LocationPickerMap({
   onChange: (location: PickedLocation) => void
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<L.Map | null>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
   const locationRef = useRef(location)
   const radiusRef = useRef(radius)
   const onChangeRef = useRef(onChange)
@@ -67,10 +67,10 @@ export default function LocationPickerMap({
   syncRef.current = () => {
     const map = mapRef.current
     if (!map) return
-    const point = map.latLngToContainerPoint(locationRef.current ?? map.getCenter())
+    const point = map.project(locationRef.current ?? map.getCenter())
     setMarkerPoint({ left: point.x, top: point.y })
     setRadiusPixels(
-      zoneDiameterPx(radius, map.getCenter().lat, map.getZoom(), RADIUS_PX_BOUNDS),
+      zoneDiameterPx(radius, (locationRef.current ?? map.getCenter()).lat, map.getZoom() + 1, RADIUS_PX_BOUNDS),
     )
   }
 
@@ -79,43 +79,40 @@ export default function LocationPickerMap({
     if (!container) return
 
     const sync = () => syncRef.current()
-    const choose = (event: L.LeafletMouseEvent) =>
-      onChangeRef.current({ lat: event.latlng.lat, lng: event.latlng.lng })
-    let map: L.Map | null = null
+    const choose = (event: MapMouseEvent) => {
+      const { lat, lng } = event.lngLat.wrap()
+      onChangeRef.current({ lat, lng })
+    }
+    let map: MapLibreMap | null = null
 
     const createMap = () => {
       const selected = locationRef.current
-      map = L.map(container, {
-        center: selected ? [selected.lat, selected.lng] : MAP_CENTER,
-        zoom: framingZoom(radiusRef.current, selected?.lat ?? MAP_CENTER[0]),
-        minZoom: PICKER_MIN_ZOOM,
-        maxZoom: MAP_MAX_ZOOM,
-        zoomControl: false,
-        attributionControl: false,
-        dragging: true,
-        touchZoom: true,
-        scrollWheelZoom: true,
+      map = new MapLibreMap({
+        container,
+        style: hauntMapStyle(),
+        center: [selected?.lng ?? MAP_CENTER[1], selected?.lat ?? MAP_CENTER[0]],
+        // MapLibre counts zoom one step coarser than the scale the app is written in.
+        zoom: framingZoom(radiusRef.current, selected?.lat ?? MAP_CENTER[0]) - 1,
+        minZoom: PICKER_MIN_ZOOM - 1,
+        maxZoom: MAP_MAX_ZOOM - 1,
+        // Flat and facing north, so the ring drawn over it stays true to its size.
+        maxPitch: 0,
+        // A flick on a map this small would otherwise throw the pin out of sight.
+        dragPan: { maxSpeed: 500 },
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
         doubleClickZoom: false,
-        keyboard: false,
         boxZoom: false,
-        inertia: true,
-        inertiaDeceleration: 3400,
-        inertiaMaxSpeed: 420,
-        zoomAnimation: true,
-        fadeAnimation: true,
-        zoomSnap: 0.5,
-        zoomDelta: 0.5,
+        keyboard: false,
+        attributionControl: false,
       })
-
-      L.tileLayer(TILE_URL_TEMPLATE, {
-        minZoom: PICKER_MIN_ZOOM,
-        maxZoom: MAP_MAX_ZOOM,
-        crossOrigin: true,
-        attribution: TILE_ATTRIBUTION,
-      }).addTo(map)
+      map.touchZoomRotate.disableRotation()
+      map.on('error', (event) => console.error('[map]', event.error?.message ?? String(event)))
 
       mapRef.current = map
-      map.on('move zoom moveend zoomend resize', sync)
+      map.on('move', sync)
+      map.on('resize', sync)
       map.on('click', choose)
       sync()
     }
@@ -127,7 +124,7 @@ export default function LocationPickerMap({
         createMap()
         return
       }
-      map.invalidateSize({ pan: false })
+      map.resize()
       sync()
     })
     observer.observe(container)
@@ -135,7 +132,8 @@ export default function LocationPickerMap({
 
     return () => {
       observer.disconnect()
-      map?.off('move zoom moveend zoomend resize', sync)
+      map?.off('move', sync)
+      map?.off('resize', sync)
       map?.off('click', choose)
       map?.remove()
       mapRef.current = null
@@ -145,8 +143,8 @@ export default function LocationPickerMap({
   // Going back to "where I am" can move the zone clean off the map.
   useEffect(() => {
     const map = mapRef.current
-    if (map && location && !map.getBounds().contains([location.lat, location.lng])) {
-      map.setView([location.lat, location.lng], map.getZoom(), { animate: false })
+    if (map && location && !map.getBounds().contains([location.lng, location.lat])) {
+      map.jumpTo({ center: [location.lng, location.lat] })
     }
     syncRef.current()
   }, [location])
@@ -156,7 +154,7 @@ export default function LocationPickerMap({
     const map = mapRef.current
     if (map) {
       const centre = locationRef.current ?? map.getCenter()
-      map.setView([centre.lat, centre.lng], framingZoom(radius, centre.lat), { animate: false })
+      map.jumpTo({ center: [centre.lng, centre.lat], zoom: framingZoom(radius, centre.lat) - 1 })
     }
     syncRef.current()
   }, [radius])
@@ -164,8 +162,8 @@ export default function LocationPickerMap({
   const zoomMap = (direction: 1 | -1) => {
     const map = mapRef.current
     if (!map) return
-    const nextZoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + direction))
-    map.flyTo(map.getCenter(), nextZoom, { duration: 0.45 })
+    if (direction > 0) map.zoomIn({ duration: 320 })
+    else map.zoomOut({ duration: 320 })
   }
 
   return (
@@ -174,8 +172,7 @@ export default function LocationPickerMap({
       role="application"
       aria-label="Choose the haunt zone on the world map. Drag to explore, pinch or use the controls to zoom, and tap to place it."
     >
-      <div ref={containerRef} className="haunt-leaflet-map absolute inset-0 z-0" />
-      <div className="pointer-events-none absolute inset-0 z-[1] bg-black/20" />
+      <div ref={containerRef} className="absolute inset-0 z-0 h-full w-full" />
       {location && <>
       <span
         className="pointer-events-none absolute z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/28 bg-white/[0.035] shadow-[0_0_34px_rgba(255,255,255,.1)] backdrop-blur-[2px] transition-[width,height] duration-75"
@@ -210,7 +207,7 @@ export default function LocationPickerMap({
         </button>
       </div>
       <span className="pointer-events-none absolute right-2.5 bottom-2 z-10 text-[7px] tracking-wide text-white/42">
-        {TILE_ATTRIBUTION}
+        {MAP_ATTRIBUTION}
       </span>
     </div>
   )

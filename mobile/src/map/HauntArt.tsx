@@ -84,18 +84,28 @@ export function Fog({ haunt, size, clock }: { haunt: Shroud; size: SharedValue<S
   )
 }
 
+const RING =
+  'M20.3 3.8c8.2-.4 15.2 6.5 15.5 14.7.4 8.5-6 15.9-14.5 16.5C12.9 35.6 5.2 29.4 4.5 21 3.7 12.7 10.1 5 18.4 4.2'
+
+/** What a count sits in: the ring of a sign, filled dark so the number reads over fog. */
+export function CountRing({ size = 42 }: { size?: number }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox={`0 0 ${(40 * 72) / size} ${(40 * 72) / size}`} fill="none">
+      <Path d={RING} transform={`translate(${((72 / size) - 1) * 20} ${((72 / size) - 1) * 20})`} fill="rgba(9,10,13,0.86)" stroke="#f1f0eb" strokeWidth={1.3} strokeLinecap="round" />
+    </Svg>
+  )
+}
+
 /** The mark a place earns once you have been: what its finder drew, in a loose ring. */
 export function Sign({ path = HAUNT_SYMBOLS[0].path, size = 38, weight = 1, bare = false }: { path?: NormalizedPoint[]; size?: number; weight?: number; /** Without the ring. */ bare?: boolean }) {
   const line = path
     .map(({ x, y, move }, index) => `${index === 0 || move ? 'M' : 'L'} ${x * 40} ${y * 40}`)
     .join(' ')
-  const ring =
-    'M20.3 3.8c8.2-.4 15.2 6.5 15.5 14.7.4 8.5-6 15.9-14.5 16.5C12.9 35.6 5.2 29.4 4.5 21 3.7 12.7 10.1 5 18.4 4.2'
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40" fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* A dark edge, so the drawing reads over a pale road. */}
       <Path d={line} stroke="#000" strokeOpacity={0.6} strokeWidth={3.5 * weight} />
-      {!bare && <Path d={ring} stroke="#f1f0eb" strokeWidth={0.8 * weight} opacity={0.65} />}
+      {!bare && <Path d={RING} stroke="#f1f0eb" strokeWidth={0.8 * weight} opacity={0.65} />}
       <Path d={line} stroke="#f1f0eb" strokeWidth={1.5 * weight} />
     </Svg>
   )
@@ -151,8 +161,7 @@ export function FogSheet({
 /**
  * A haunt's picture in cards and lists.
  *
- * A photo when there is one. Otherwise the place's own sign or fog: the web app
- * shows a satellite tile here, whose license doesn't cover a released app.
+ * A photo when there is one. Otherwise the place's own sign or fog, as on the web.
  */
 export function Artwork({
   haunt,

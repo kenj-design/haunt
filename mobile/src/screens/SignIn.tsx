@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, Pressable, StyleSheet, Text } from 'react-native'
+import { BackHandler } from 'react-native'
 import { isValidUsername } from '@haunt/lib/username'
 import { lamp, nameplate } from '../art/generated'
 import FormScreen from '../components/FormScreen'
@@ -11,7 +11,6 @@ import type { FieldRef } from '../components/ui'
 import { InviteCard, useHeldInvite } from '../invites/InviteCard'
 import { InviteScreen } from '../invites/InviteScreen'
 import { useApp } from '../state/AppState'
-import { color } from '../theme'
 
 const cleanName = (text: string) => text.replace(/[^a-zA-Z0-9._]/g, '').slice(0, 30)
 
@@ -146,27 +145,9 @@ export default function SignIn() {
       )}
       <FormNote error={error} hint={hint} />
       {creating && <LegalLine />}
-      <InkButton alive busy={busy} disabled={!ready} onPress={() => void submit()}>{creating ? 'create account' : 'sign in'}</InkButton>
-      {!creating && <InkButton quiet disabled={busy} onPress={() => show(true)}>create an account</InkButton>}
-      {!creating && !held && (
-        // The one solid button here: for someone who was sent a place, it is the way in.
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="I have an invite"
-          disabled={busy}
-          onPress={() => setAtInvite(true)}
-          style={({ pressed }) => [styles.invite, pressed && styles.pressed]}
-        >
-          <MailIcon size={19} tint={color.bg} weight={1.9} />
-          <Text style={styles.inviteText}>I have an invite</Text>
-        </Pressable>
-      )}
+      <InkButton alive solid busy={busy} disabled={!ready} onPress={() => void submit()}>{creating ? 'create account' : 'sign in'}</InkButton>
+      {!creating && !held && <InkButton Icon={MailIcon} disabled={busy} onPress={() => setAtInvite(true)}>I have an invite</InkButton>}
+      {!creating && <InkButton quiet disabled={busy} onPress={() => show(true)}>new here? create an account</InkButton>}
     </FormScreen>
   )
 }
-
-const styles = StyleSheet.create({
-  invite: { marginTop: 6, minHeight: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: color.ink },
-  inviteText: { color: color.bg, fontSize: 16, fontWeight: '600' },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
-})

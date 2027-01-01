@@ -11,18 +11,21 @@ import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming
 import type { SharedValue } from 'react-native-reanimated'
 import type { Haunt } from '@haunt/domain'
 import { MAP_BEARING, hauntLatLng } from '@haunt/lib/geo'
-import { ArrivedRing, Fog, Sign } from './HauntArt'
+import { GROUP_SIZE } from '@haunt/lib/mapMarks'
+import { ArrivedRing, CountRing, Fog, Sign } from './HauntArt'
 import type { Size } from './HauntArt'
 import type { Box } from './camera'
 import { TOUCH, isHidden } from './places'
 
 const FRAME = TOUCH * 2
-/** A gathered group is a small composition, not a pile of full-size zones. */
-const GATHERED = 62
-const MAX_GATHERED = 4
 /** Room a name needs either side before it runs off the screen. */
 const NAME_HALF = 82
-const LABEL_WIDTH = 190
+export const LABEL_WIDTH = 190
+/** How far under the middle of its place a name hangs. */
+export const nameDrop = (height: number) => {
+  'worklet'
+  return Math.max(height * 0.42, 18) + 4
+}
 
 type Boxes = SharedValue<Record<string, Box>>
 const NOWHERE: Box = { x: 0, y: 0, width: 1, height: 1 }
@@ -48,7 +51,6 @@ export const HauntMarker = memo(function HauntMarker({
   const spots = haunts.map((haunt) => hauntLatLng(haunt.zone))
   const lat = spots.reduce((sum, spot) => sum + spot[0], 0) / spots.length
   const lng = spots.reduce((sum, spot) => sum + spot[1], 0) / spots.length
-  const ids = haunts.map((haunt) => haunt.id)
 
   const shown = useSharedValue(0)
   useEffect(() => {
@@ -70,11 +72,11 @@ export const HauntMarker = memo(function HauntMarker({
         onAccessibilityTap={() => onOpen(haunts)}
       >
         <Animated.View collapsable={false} style={[styles.frame, emerge]}>
-          {haunts.slice(0, MAX_GATHERED).map((haunt) => (
-            <Layer key={haunt.id} haunt={haunt} viewer={viewer} ids={ids} boxes={boxes} clock={clock} />
-          ))}
-          {only && named && (
-            <Name id={only.id} boxes={boxes} screenWidth={screenWidth}>
+          {only
+            ? <Place haunt={only} viewer={viewer} boxes={boxes} clock={clock} />
+            : <Gathered haunts={haunts} viewer={viewer} clock={clock} />}
+          {only && (
+            <Name id={only.id} shown={named} boxes={boxes} screenWidth={screenWidth}>
               {isHidden(only, viewer) ? '???' : only.name}
             </Name>
           )}
@@ -84,38 +86,14 @@ export const HauntMarker = memo(function HauntMarker({
   )
 })
 
-function Layer({
-  haunt,
-  viewer,
-  ids,
-  boxes,
-  clock,
-}: {
-  haunt: Haunt
-  viewer: string
-  ids: string[]
-  boxes: Boxes
-  clock: SharedValue<number>
-}) {
+function Place({ haunt, viewer, boxes, clock }: { haunt: Haunt; viewer: string; boxes: Boxes; clock: SharedValue<number> }) {
   const { id } = haunt
-  const alone = ids.length === 1
   const phase = (haunt.zone.x * 37) % 4
   const size = useDerivedValue<Size>(() => {
-    const box = boxes.value[id] ?? NOWHERE
-    const shrink = alone ? 1 : Math.min(1, GATHERED / Math.max(box.width, box.height, 1))
-    return { width: box.width * shrink, height: box.height * shrink }
+    const { width, height } = boxes.value[id] ?? NOWHERE
+    return { width, height }
   })
-  const style = useAnimatedStyle(() => {
-    const breath = 1 + 0.0225 * (1 - Math.cos(((clock.value + phase) / 5.5) * Math.PI * 2))
-    if (alone) return { transform: [{ translateX: 0 }, { translateY: 0 }, { scale: breath }] }
-    // Lean each one toward where it really is, just enough to read as several.
-    const all = ids.map((each) => boxes.value[each] ?? NOWHERE)
-    const box = boxes.value[id] ?? NOWHERE
-    const dx = box.x - all.reduce((sum, each) => sum + each.x, 0) / all.length
-    const dy = box.y - all.reduce((sum, each) => sum + each.y, 0) / all.length
-    const pull = Math.min(0.13, 9 / Math.max(Math.hypot(dx, dy), 1))
-    return { transform: [{ translateX: dx * pull }, { translateY: dy * pull }, { scale: breath }] }
-  })
+  const style = useBreath(clock, phase)
   const hidden = isHidden(haunt, viewer)
   if (haunt.status === 'visited' && !hidden) {
     return (
@@ -135,16 +113,46 @@ function Layer({
   )
 }
 
-function Name({ id, boxes, screenWidth, children }: { id: string; boxes: Boxes; screenWidth: number; children: string }) {
+/** Several places as one mark: how many, in fog if any of them still is. */
+function Gathered({ haunts, viewer, clock }: { haunts: Haunt[]; viewer: string; clock: SharedValue<number> }) {
+  const sealed = haunts.find((haunt) => haunt.status !== 'visited' || isHidden(haunt, viewer))
+  const size = useSharedValue<Size>({ width: GROUP_SIZE, height: GROUP_SIZE })
+  const style = useBreath(clock, 0)
+  return (
+    <>
+      {sealed && (
+        <Animated.View collapsable={false} style={[styles.layer, style]}>
+          <Fog haunt={sealed} size={size} clock={clock} />
+        </Animated.View>
+      )}
+      <View style={styles.layer}>
+        <CountRing />
+        <Text style={styles.count} allowFontScaling={false}>{haunts.length}</Text>
+      </View>
+    </>
+  )
+}
+
+function useBreath(clock: SharedValue<number>, phase: number) {
+  return useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + 0.0225 * (1 - Math.cos(((clock.value + phase) / 5.5) * Math.PI * 2)) }],
+  }))
+}
+
+function Name({ id, shown, boxes, screenWidth, children }: { id: string; /** Off while it would run into another. */ shown: boolean; boxes: Boxes; screenWidth: number; children: string }) {
+  const room = useSharedValue(shown ? 1 : 0)
+  useEffect(() => {
+    room.value = withTiming(shown ? 1 : 0, { duration: 180 })
+  }, [room, shown])
   const style = useAnimatedStyle(() => {
     const { x, height } = boxes.value[id] ?? NOWHERE
     const shift = Math.max(NAME_HALF - x, 0) - Math.max(x + NAME_HALF - screenWidth, 0)
     return {
       // A name goes when its place does, rather than clinging to the edge.
-      opacity: Math.max(0, Math.min(1, 1 + x / 24, 1 + (screenWidth - x) / 24)),
+      opacity: room.value * Math.max(0, Math.min(1, 1 + x / 24, 1 + (screenWidth - x) / 24)),
       transform: [
         { translateX: shift },
-        { translateY: Math.max(height * 0.42, 18) + 4 },
+        { translateY: nameDrop(height) },
         { rotate: `${MAP_BEARING / 2}deg` },
       ],
     }
@@ -178,5 +186,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
+  count: { color: '#f4f3ee', fontSize: 16, fontWeight: '600', letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
   nameText: { color: 'rgba(255,255,255,0.9)', fontSize: 11, fontWeight: '500' },
 })

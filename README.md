@@ -168,5 +168,5 @@ The largest pieces still missing:
 
 ## Attribution
 
-Map imagery is Esri World Imagery, free for development. Check its licensing
-before shipping anything.
+The map is OpenStreetMap data, prepared by OpenMapTiles and served by OpenFreeMap.
+All three must stay credited on every map.

@@ -21,7 +21,8 @@ import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 
 /** TileJSON for the planet. Free, keyless, and self-hostable if it ever isn't. */
 export const MAP_TILES_URL = 'https://tiles.openfreemap.org/planet'
-export const MAP_ATTRIBUTION = '© OpenStreetMap'
+/** What OpenFreeMap asks to be shown with its tiles. */
+export const MAP_ATTRIBUTION = 'OpenFreeMap © OpenMapTiles © OpenStreetMap'
 
 const SOURCE = 'basemap'
 

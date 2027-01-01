@@ -50,7 +50,6 @@ import { DistortionWave } from 'distortion-waves'
 const LocationPickerMap = lazy(() => import('../components/LocationPickerMap'))
 import { GRADIENT_SWATCHES, VIBE_TAGS } from '../domain'
 import type { Haunt, HauntDraft, NormalizedPoint } from '../domain'
-import { zonePreviewTileUrl } from '../lib/geo'
 import { BACK, usePhoneBack } from '../lib/phoneBack'
 
 const MAX_PHOTOS = 3
@@ -82,12 +81,6 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
  * fixture city.
  */
 const DEFAULT_ZONE_POINT = { x: 44, y: 44 }
-
-function zoneTileStyle(zone: { x: number; y: number; lat?: number; lng?: number }) {
-  return {
-    backgroundImage: `linear-gradient(145deg, rgba(35,44,54,.12), rgba(4,7,12,.62)), url(${zonePreviewTileUrl(zone)})`,
-  }
-}
 
 const WAVE_STYLE = { aberration: 0, particleCount: 4, amplitude: 16, rimStrength: 0.55, hairlineOpacity: 0.3, gatherGlow: 0.15 }
 
@@ -496,7 +489,6 @@ export default function DropHaunt() {
               {selectedLocation && !(zoneEditing || !location) && (
                 <span
                   className="notes-zone-thumb"
-                  style={zoneTileStyle({ ...zonePoint, lat: selectedLocation?.lat, lng: selectedLocation?.lng })}
                   aria-hidden="true"
                 >
                   <MapPin size={15} strokeWidth={1.55} />

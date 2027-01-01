@@ -373,7 +373,7 @@ export default function HauntDetail({ hauntId }: { hauntId: string }) {
         <div className="haunt-ink-hero mx-4 overflow-hidden rounded-[30px] border border-white/[0.12] shadow-[0_24px_58px_rgba(0,0,0,.34)]">
           <div
             className="relative flex flex-col justify-end p-5 transition-[aspect-ratio] duration-300 [transition-timing-function:var(--ease-out)]"
-            style={{ ...hauntArtworkStyle(haunt), aspectRatio: heroAspectRatio }}
+            style={{ ...hauntArtworkStyle(haunt, true), aspectRatio: heroAspectRatio }}
           >
             {photos.length > 0 && (
               <>

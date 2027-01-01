@@ -46,8 +46,7 @@ style are imported from there, not copied, so **a change in `src/domain`,
   `HauntShader.tsx`. Change them together.
 - OpenStreetMap's license requires a visible credit. It shows for five seconds,
   then stays under account → About the map. Keep both.
-- A place with no photo shows its own fog or sign. The web app uses Esri satellite
-  tiles there, which aren't cleared for a released app.
+- A place with no photo shows its own fog or sign, as on the web.
 
 ## Opening a haunt
 

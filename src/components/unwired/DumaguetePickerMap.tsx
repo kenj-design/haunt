@@ -10,13 +10,16 @@ import HauntShader from '../HauntShader'
 import {
   MAP_BOUNDS,
   MAP_MAX_ZOOM,
-  TILE_ATTRIBUTION,
-  TILE_URL_TEMPLATE,
   latLngToZone,
   nudgeZone,
   zoneDiameterPx,
   zoneToLatLng,
 } from '../../lib/geo'
+
+// Esri's licence doesn't cover a released app: use Haunt's own map style before wiring this in.
+const TILE_URL_TEMPLATE =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+const TILE_ATTRIBUTION = 'Tiles © Esri'
 
 type ZonePoint = { x: number; y: number }
 type ScreenPoint = { left: number; top: number }

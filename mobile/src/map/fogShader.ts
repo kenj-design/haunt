@@ -20,28 +20,50 @@ float hash(float2 point) {
   return fract(point.x * point.y);
 }
 
-float noise(float2 point) {
+// Each point of the noise swells and thins at its own pace, so the fog changes
+// where it stands instead of being carried across.
+float churn(float2 cell, float time) {
+  float value = hash(cell);
+  return abs(fract(value + time * (0.6 + 0.8 * fract(value * 17.0))) * 2.0 - 1.0);
+}
+
+float noise(float2 point, float time) {
   float2 cell = floor(point);
   float2 local = fract(point);
   local = local * local * (3.0 - 2.0 * local);
 
-  float a = hash(cell);
-  float b = hash(cell + float2(1.0, 0.0));
-  float c = hash(cell + float2(0.0, 1.0));
-  float d = hash(cell + float2(1.0, 1.0));
+  float a = churn(cell, time);
+  float b = churn(cell + float2(1.0, 0.0), time);
+  float c = churn(cell + float2(0.0, 1.0), time);
+  float d = churn(cell + float2(1.0, 1.0), time);
   return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
 }
 
-float fbm(float2 point) {
+float fbm(float2 point, float time) {
   float value = 0.0;
   float amplitude = 0.5;
   float2x2 turn = float2x2(0.80, -0.60, 0.60, 0.80);
   for (int octave = 0; octave < 5; octave++) {
-    value += amplitude * noise(point);
+    value += amplitude * noise(point, time);
     point = turn * point * 2.03 + 13.7;
     amplitude *= 0.5;
+    time *= 1.3;
   }
   return value;
+}
+
+// An eddy: turns what is near its middle, and leaves the rest alone.
+float2 eddy(float2 point, float2 middle, float angle) {
+  float2 from = point - middle;
+  angle *= exp(-dot(from, from) * 5.0);
+  float s = sin(angle);
+  float c = cos(angle);
+  return middle + float2(from.x * c - from.y * s, from.x * s + from.y * c);
+}
+
+// A slow loop, so nothing ever travels one way for good.
+float2 wander(float time, float start) {
+  return float2(sin(time * 0.13 + start), cos(time * 0.097 + start * 1.7)) * 0.3;
 }
 
 float segmentDistance(float2 point, float2 start, float2 end) {
@@ -77,21 +99,21 @@ half4 main(float2 at) {
   }
   float time = u_time * motionRate;
   float phase = u_seed * 1.73;
-  float2 wind = float2(
-    time * (0.058 + hash(float2(u_seed, 1.0)) * 0.022),
-    -time * (0.036 + hash(float2(u_seed, 2.0)) * 0.018)
-  );
+  float turnover = time * 0.03;
+  // Two eddies turning against each other, each in its own time.
+  float2 flow = eddy(point, float2(-0.24, 0.14), sin(time * 0.17 + phase) * 0.36);
+  flow = eddy(flow, float2(0.25, -0.16), sin(time * 0.125 + phase * 1.6) * -0.42);
 
-  float broad = fbm(point * 2.05 + wind + float2(u_seed * 0.73, -u_seed * 0.41));
+  float broad = fbm(flow * 2.05 + wander(time, phase) + float2(u_seed * 0.73, -u_seed * 0.41), turnover * 0.7);
   float2 warp = float2(
-    fbm(point * 2.8 + float2(broad * 1.5, time * 0.052) + u_seed),
-    fbm(point * 2.8 + float2(-time * 0.044, broad * 1.35) - u_seed)
+    fbm(flow * 2.8 + float2(broad * 1.5, 0.0) + wander(time, phase + 2.1) + u_seed, turnover),
+    fbm(flow * 2.8 + float2(0.0, broad * 1.35) + wander(time, phase + 4.2) - u_seed, turnover)
   );
   warp = (warp - 0.5) * 2.0;
 
-  float cloud = fbm(point * 3.4 + warp * 1.35 + wind * 0.82);
-  float veil = fbm(point * 6.2 - warp * 0.92 - wind * 1.18 + float2(u_seed * 1.9));
-  float vapor = fbm(point * 9.4 + warp * 0.52 + wind * 1.7 - u_seed);
+  float cloud = fbm(flow * 3.4 + warp * 1.35 + wander(time, phase + 1.0), turnover);
+  float veil = fbm(flow * 6.2 - warp * 0.92 + wander(time, phase + 3.1) + float2(u_seed * 1.9), turnover * 1.2);
+  float vapor = fbm(flow * 9.4 + warp * 0.52 + wander(time, phase + 5.2) - u_seed, turnover * 1.4);
 
   float2 fluidPoint = point * fieldScale + warp * 0.12;
   float2 lobeA = float2(-0.20, -0.13) + float2(

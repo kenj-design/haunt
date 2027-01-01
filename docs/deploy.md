@@ -114,8 +114,8 @@ of truth, and commit the fix.
 
 Both free tiers carry this comfortably. Watch two things: Supabase pauses a free
 project after a week of no activity, which looks exactly like an outage until you
-resume it from the dashboard; and Esri's map tiles are free for development, so
-check their licensing before this is anything other than a prototype.
+resume it from the dashboard; and OpenFreeMap, which supplies the map, is free and
+allows commercial use but promises no uptime.
 
 ## Going back to the mock backend
 

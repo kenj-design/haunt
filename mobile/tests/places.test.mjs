@@ -97,3 +97,28 @@ test('opening a group keeps every place on screen, and never lands between them'
   const strung = [[9.3, 123.28], [9.3, 123.3], [9.3, 123.321]]
   assert.deepEqual(openingView(lean, strung, 18), { center: [123.3, 9.3], zoom: 16 })
 })
+
+const { makeRoom, namesWithRoom } = await import('@haunt/lib/mapMarks')
+const mark = (x, y, width = 130) => ({ x, y, width, height: width * 0.7 })
+
+test('fog stops short of its neighbour, keeps its middle, and is never lost', () => {
+  const marks = { a: mark(100, 200, 400), b: mark(240, 200, 400), far: mark(900, 900) }
+  const made = makeRoom(marks, [['a'], ['b'], ['far']])
+  assert.ok((made.a.width + made.b.width) / 2 <= 140 * 1.15 + 0.01)
+  assert.deepEqual([made.a.x, made.a.y], [100, 200])
+  assert.ok(Math.abs(made.a.height / made.a.width - 0.7) < 1e-9)
+  assert.equal(made.far.width, 130)
+  assert.equal(makeRoom({ a: mark(0, 0), b: mark(1, 0) }, [['a'], ['b']]).a.width.toFixed(3), '64.000')
+  // Already smaller than that: left as it is, never grown.
+  assert.equal(makeRoom({ a: mark(0, 0, 20), b: mark(1, 0, 20) }, [['a'], ['b']]).a.width, 20)
+})
+
+test('a name gives way to an earlier one, and to another mark', () => {
+  const screen = { width: 400, longest: 190, below: () => 26 }
+  const named = (...ids) => ids.map((id) => ({ id, name: 'Somewhere by the sea' }))
+  const marks = { a: mark(150, 200), b: mark(270, 205), c: mark(200, 600) }
+  assert.deepEqual(namesWithRoom(named('a', 'b', 'c'), marks, [['a'], ['b'], ['c']], screen), ['a', 'c'])
+  assert.deepEqual(namesWithRoom(named('b', 'a'), marks, [['a'], ['b']], screen), ['b'])
+  const under = { a: mark(150, 200), b: mark(150, 245) }
+  assert.deepEqual(namesWithRoom(named('a', 'b'), under, [['a'], ['b']], screen), ['b'])
+})

@@ -36,7 +36,9 @@ import {
   geodesicCircle,
   hauntLatLng,
 } from '../lib/geo'
+import { GROUP_SIZE, makeRoom, namesWithRoom } from '../lib/mapMarks'
 import { MAP_ATTRIBUTION, hauntMapStyle } from '../lib/mapStyle'
+import { leaveMark } from '../lib/leaveMark'
 import { usePhoneBack } from '../lib/phoneBack'
 import { stringSeed } from '../lib/seed'
 import wordmark from '../art/brand/wordmark.svg?raw'
@@ -247,7 +249,7 @@ function HauntCluster({
   isExpanded: boolean
   onOpen: (trigger: HTMLButtonElement) => void
 }) {
-  const visibleMembers = members.slice(0, 4)
+  const sealed = members.find(({ haunt, isOwn }) => haunt.status !== 'visited' || (haunt.visibility === 'fof' && !isOwn))
 
   return (
     <button
@@ -260,36 +262,18 @@ function HauntCluster({
       aria-label={`Zoom in to choose between ${members.length} nearby haunts`}
     >
       <span className="map-cluster-glyph" aria-hidden="true">
-        {visibleMembers.map((member) => {
-          // Each haunt keeps its own shroud/orb state, but the cluster preview
-          // is a compact composition rather than a stack of full-size zones.
-          const extent = Math.max(member.position.width, member.position.height, 1)
-          const scale = Math.min(1, 62 / extent)
-          const artPosition = {
-            ...member.position,
-            width: member.position.width * scale,
-            height: member.position.height * scale,
-          }
-          const offsetX = member.position.left - left
-          const offsetY = member.position.top - top
-          const offsetLength = Math.hypot(offsetX, offsetY)
-          const offsetScale = offsetLength > 0 ? Math.min(0.13, 9 / offsetLength) : 0
-
-          return (
-            <span
-              key={member.haunt.id}
-              className="map-cluster-layer"
-              style={{
-                left: 36 + offsetX * offsetScale,
-                top: 36 + offsetY * offsetScale,
-                width: artPosition.width,
-                height: artPosition.height,
-              }}
-            >
-              <HauntArtwork haunt={member.haunt} isOwn={member.isOwn} position={artPosition} />
-            </span>
-          )
-        })}
+        {/* One mark that says how many, rather than all of them in a pile. */}
+        {sealed && (
+          <HauntArtwork
+            haunt={{ ...sealed.haunt, status: 'locked' }}
+            isOwn={sealed.isOwn}
+            position={{ ...sealed.position, width: GROUP_SIZE, height: GROUP_SIZE }}
+          />
+        )}
+        <svg className="map-cluster-ring" viewBox="0 0 40 40">
+          <path d="M20.3 3.8c8.2-.4 15.2 6.5 15.5 14.7.4 8.5-6 15.9-14.5 16.5C12.9 35.6 5.2 29.4 4.5 21 3.7 12.7 10.1 5 18.4 4.2" />
+        </svg>
+        <span className="map-cluster-count">{members.length}</span>
       </span>
     </button>
   )
@@ -565,7 +549,8 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
   const hauntsRef = useRef(haunts)
   const syncMarkersRef = useRef<() => void>(() => undefined)
   const [markerPositions, setMarkerPositions] = useState<Record<string, MarkerPosition>>({})
-  const [mapLabelsVisible, setMapLabelsVisible] = useState(true)
+  /** The places there is room to name. */
+  const [namedIds, setNamedIds] = useState<string[]>([])
   hauntsRef.current = mappableHaunts
 
   const closeSelectedPlace = () => {
@@ -686,7 +671,6 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     const labelsVisible = map.getZoom() >= MAP_LABEL_MIN_ZOOM
-    setMapLabelsVisible((current) => (current === labelsVisible ? current : labelsVisible))
     const next: Record<string, MarkerPosition> = {}
     hauntsRef.current.forEach((haunt) => {
       const [lat, lng] = hauntLatLng(haunt.zone, location ? [location.lat, location.lng] : undefined)
@@ -738,12 +722,34 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
         labelShift: overLeft - overRight,
       }
     })
-    setMarkerPositions(next)
     const nextClusters = findMarkerClusters(next, clusterGroupsRef.current)
     if (!sameClusters(clusterGroupsRef.current, nextClusters)) {
       clusterGroupsRef.current = nextClusters
       setClusterGroups(nextClusters)
     }
+    const clustered = new Set(nextClusters.flat())
+    const alone = hauntsRef.current.filter(({ id }) => next[id] && !clustered.has(id))
+    const groups = [...nextClusters, ...alone.map(({ id }) => [id])]
+    const marks = Object.fromEntries(
+      Object.entries(next).map(([id, { left, top, width: across, height: down }]) => [id, { x: left, y: top, width: across, height: down }]),
+    )
+    const roomy = makeRoom(marks, groups)
+    setMarkerPositions(
+      Object.fromEntries(Object.entries(next).map(([id, position]) => [id, { ...position, width: roomy[id].width, height: roomy[id].height }])),
+    )
+    const names = !labelsVisible ? [] : namesWithRoom(
+      // Somewhere still to go is named before somewhere already seen.
+      alone
+        .map((haunt) => {
+          const hidden = haunt.visibility === 'fof' && haunt.finderHandle !== user.handle
+          return { id: haunt.id, name: hidden ? '???' : haunt.name, rank: hidden ? 2 : haunt.status === 'visited' ? 1 : 0 }
+        })
+        .sort((a, b) => a.rank - b.rank),
+      roomy,
+      groups,
+      { width, longest: LABEL_HALF_WIDTH * 2, below: (mark) => mark.height / 2 + 4 },
+    )
+    setNamedIds((current) => (current.join() === names.join() ? current : names))
   }
 
   /**
@@ -1059,7 +1065,7 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
             haunt={h}
             isOwn={h.finderHandle === user.handle}
             position={position}
-            showLabel={mapLabelsVisible}
+            showLabel={namedIds.includes(h.id)}
             onOpen={() => openSelectedPlace(h)}
           />
         ) : null
@@ -1209,10 +1215,13 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
       <button
         type="button"
         onClick={() => navigate({ name: 'drop' })}
-        className="map-ink-drop pressable absolute right-5 bottom-[calc(1.25rem+var(--safe-bottom))] z-[45] flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full"
-        aria-label="drop a haunt"
+        className="map-ink-drop absolute right-3 bottom-[calc(1.125rem+var(--safe-bottom))] z-[45] h-[58px] w-[58px] cursor-pointer rounded-full"
+        aria-label="leave a haunt"
       >
-        <Plus size={20} strokeWidth={1.55} />
+        {/* Our own drawings, not user content. */}
+        {leaveMark.map((svg, index) => (
+          <span key={index} className="map-ink-drop-frame" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
+        ))}
       </button>
 
       {/* bottom sheet — draggable from the handle, tap still toggles */}

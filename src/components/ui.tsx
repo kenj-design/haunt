@@ -9,7 +9,8 @@
  */
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import type { Haunt, LineageRole } from '../domain'
-import { zonePreviewTileUrl } from '../lib/geo'
+import { placeArt, showsSign } from '../lib/placeArt'
+import type { PlaceArt } from '../lib/placeArt'
 import { stringSeed } from '../lib/seed'
 
 const VIBE_MESHES: Record<string, [string, string, string]> = {
@@ -45,23 +46,20 @@ type VibeMeshStyle = CSSProperties & {
 /**
  * Background style for a haunt's artwork.
  *
- * Falls back to a satellite tile near the zone when there is no photo, which
- * keeps the card looking like a place rather than an empty slot. Once media
- * lives in object storage this reads a real thumbnail URL instead.
+ * With no photo it is the place's own fog or sign, which needs no map service.
  */
-export function hauntArtworkStyle(
-  haunt: Pick<Haunt, 'photoUrls' | 'zone'>,
-  around?: [number, number],
-): CSSProperties {
-  const image = haunt.photoUrls[0] ?? zonePreviewTileUrl(haunt.zone, around)
-  const scrim = haunt.photoUrls[0]
-    ? 'rgba(0,0,0,.72), rgba(0,0,0,.08)'
-    : 'rgba(0,0,0,.74), rgba(0,0,0,.12)'
+export function hauntArtworkStyle(haunt: PlaceArt & Pick<Haunt, 'photoUrls'>, large = false): CSSProperties {
+  const photo = haunt.photoUrls[0]
+  const image = photo
+    ? `linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,.08)), url(${photo})`
+    : placeArt(haunt, large)
   return {
-    backgroundColor: '#111114',
-    backgroundImage: `linear-gradient(to top, ${scrim}), url(${image})`,
+    backgroundColor: '#111214',
+    backgroundImage: image,
     backgroundPosition: 'center',
-    backgroundSize: 'cover',
+    backgroundRepeat: 'no-repeat',
+    // A sign is shown whole, even in a wide strip.
+    backgroundSize: !photo && showsSign(haunt) ? 'contain' : 'cover',
   }
 }
 
@@ -77,7 +75,7 @@ export function HauntReferenceCard({
   className = '',
   artworkSize = 'compact',
 }: {
-  haunt: Pick<Haunt, 'name' | 'photoUrls' | 'zone'>
+  haunt: PlaceArt & Pick<Haunt, 'name' | 'photoUrls'>
   subtitle: ReactNode
   className?: string
   artworkSize?: 'compact' | 'medium'

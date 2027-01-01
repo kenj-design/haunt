@@ -14,6 +14,7 @@ import { color } from '../theme'
 const brightLine = cardLine.replace(/ (?:stroke-)?opacity=("|')[^"']*\1/g, '')
 /** The same shape, filled in and with no line. */
 const cardShape = cardLine.replace(/ stroke=("|')[^"']*\1/, '').replace(/fill=("|')none\1/, `fill="${color.panel}"`)
+const buttonShape = buttonLine.replace(/ stroke=("|')[^"']*\1/g, '').replace(/fill=("|')none\1/, 'fill="#f1f0eb"')
 const Drawn = ({ xml }: { xml: string }) => (
   <View style={StyleSheet.absoluteFill} pointerEvents="none">
     <SvgXml xml={xml} width="100%" height="100%" />
@@ -38,14 +39,17 @@ export function Panel({ children, bright = false, cut = false, style }: {
 }
 
 /** Three drawings of one line, taking turns. */
-function Shiver() {
-  const still = useReducedMotion()
+export function Shiver({ frames = buttonFrames, resting = false }: { frames?: string[]; /** Out of sight, so not worth moving. */ resting?: boolean }) {
+  const still = useReducedMotion() || resting
   const turn = useSharedValue(0)
   useEffect(() => {
     if (!still) turn.value = withRepeat(withTiming(3, { duration: 600, easing: Easing.linear }), -1)
-    return () => cancelAnimation(turn)
+    return () => {
+      cancelAnimation(turn)
+      turn.value = 0
+    }
   }, [still, turn])
-  return buttonFrames.map((xml, index) => <Frame key={index} xml={xml} index={index} turn={turn} />)
+  return frames.map((xml, index) => <Frame key={index} xml={xml} index={index} turn={turn} />)
 }
 function Frame({ xml, index, turn }: { xml: string; index: number; turn: SharedValue<number> }) {
   const style = useAnimatedStyle(() => ({ opacity: Math.floor(turn.value) % 3 === index ? 1 : 0 }))
@@ -61,6 +65,8 @@ export function InkButton({
   quiet = false,
   alive = false,
   harm = false,
+  solid = false,
+  Icon,
 }: {
   children: string
   /** For screen readers, when the words alone don't say enough. */
@@ -73,8 +79,13 @@ export function InkButton({
   alive?: boolean
   /** What it does can't be taken back. */
   harm?: boolean
+  /** Filled in: the one thing a page is for. */
+  solid?: boolean
+  Icon?: ComponentType<{ size?: number; tint?: string; weight?: number }>
 }) {
   const off = disabled || busy
+  const filled = solid && !disabled
+  const tint = filled ? color.bg : harm ? color.fof : quiet ? '#bdbdc2' : '#f2f2f4'
   return (
     <Pressable
       accessibilityRole="button"
@@ -84,8 +95,14 @@ export function InkButton({
       onPress={onPress}
       style={({ pressed }) => [styles.button, disabled && styles.faded, pressed && styles.pressed]}
     >
+      {filled && <Drawn xml={buttonShape} />}
       {!quiet && (alive && !disabled ? <Shiver /> : <Drawn xml={buttonLine} />)}
-      {busy ? <ActivityIndicator size="small" color={color.ink2} /> : <Text style={[styles.label, quiet && styles.quiet, harm && styles.harm]}>{children}</Text>}
+      {busy ? <ActivityIndicator size="small" color={filled ? color.bg : color.ink2} /> : (
+        <View style={styles.words}>
+          {Icon && <Icon size={18} tint={tint} weight={1.7} />}
+          <Text style={[styles.label, quiet && styles.quiet, { color: tint }, filled && styles.solid]}>{children}</Text>
+        </View>
+      )}
     </Pressable>
   )
 }
@@ -137,9 +154,10 @@ const styles = StyleSheet.create({
   button: { minHeight: 54, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   faded: { opacity: 0.4 },
   pressed: { opacity: 0.7, transform: [{ scale: 0.985 }] },
-  label: { color: '#f2f2f4', fontSize: 16, fontWeight: '500', letterSpacing: -0.2 },
-  quiet: { color: '#bdbdc2', fontSize: 15 },
-  harm: { color: color.fof },
+  words: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  label: { fontSize: 16, fontWeight: '500', letterSpacing: -0.2 },
+  quiet: { fontSize: 15 },
+  solid: { fontWeight: '600' },
   pill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 15, paddingVertical: 7 },
   pillFill: { borderRadius: 17, overflow: 'hidden', backgroundColor: '#232326' },
   pillText: { color: '#fff', fontSize: 12, fontWeight: '500' },

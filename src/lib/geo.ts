@@ -4,22 +4,10 @@
  * The prototype stores each zone as an `x`/`y` pair in 0–100 space. Real data
  * arrives as latitude/longitude, while mock data is projected around the
  * viewer's position (Dumaguete remains the no-permission fallback). Nothing
- * outside this module should hardcode a coordinate or tile URL.
+ * outside this module should hardcode a coordinate.
  */
 
 import type { HauntZone } from '../domain'
-
-/**
- * Esri World Imagery, still used for the *still* pictures — the zone thumbnail on
- * the drop screen and the stand-in artwork for a haunt with no photo. The live
- * map is vector tiles now; see `lib/mapStyle.ts`.
- *
- * Free for development; check licensing before shipping.
- */
-export const TILE_URL_TEMPLATE =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-
-export const TILE_ATTRIBUTION = 'Tiles © Esri'
 
 /** The prototype is set in Dumaguete City, Philippines. */
 export const MAP_CENTER: [number, number] = [9.3015, 123.3054]
@@ -292,31 +280,4 @@ export function zoneDiameterPx(
 ): number {
   const diameter = (radiusM * 2) / metresPerPixel(latitudeDegrees, zoom)
   return Math.max(min, Math.min(max, diameter))
-}
-
-/** Fixed zoom level of the still tile used as stand-in artwork. */
-const PREVIEW_TILE_ZOOM = 15
-
-/**
- * A single satellite tile near the zone, used as placeholder artwork for haunts
- * with no photo. Replace with a real thumbnail once media lives in storage.
- */
-export function zonePreviewTileUrl(
-  zone: Pick<HauntZone, 'x' | 'y' | 'lat' | 'lng'>,
-  around?: [number, number],
-): string {
-  const coordinates =
-    typeof zone.lat === 'number' && typeof zone.lng === 'number'
-      ? [zone.lat, zone.lng] as [number, number]
-      : zoneToLatLng(zone, around)
-  const [latitude, longitude] = coordinates
-  const worldTiles = 2 ** PREVIEW_TILE_ZOOM
-  const tileX = Math.floor(((longitude + 180) / 360) * worldTiles)
-  const latitudeRadians = (latitude * Math.PI) / 180
-  const tileY = Math.floor(
-    ((1 - Math.asinh(Math.tan(latitudeRadians)) / Math.PI) / 2) * worldTiles,
-  )
-  return TILE_URL_TEMPLATE.replace('{z}', String(PREVIEW_TILE_ZOOM))
-    .replace('{y}', String(tileY))
-    .replace('{x}', String(tileX))
 }

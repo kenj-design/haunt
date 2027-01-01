@@ -41,28 +41,50 @@ const FRAGMENT_SHADER = `
     return fract(point.x * point.y);
   }
 
-  float noise(vec2 point) {
+  // Each point of the noise swells and thins at its own pace, so the fog changes
+  // where it stands instead of being carried across.
+  float churn(vec2 cell, float time) {
+    float value = hash(cell);
+    return abs(fract(value + time * (0.6 + 0.8 * fract(value * 17.0))) * 2.0 - 1.0);
+  }
+
+  float noise(vec2 point, float time) {
     vec2 cell = floor(point);
     vec2 local = fract(point);
     local = local * local * (3.0 - 2.0 * local);
 
-    float a = hash(cell);
-    float b = hash(cell + vec2(1.0, 0.0));
-    float c = hash(cell + vec2(0.0, 1.0));
-    float d = hash(cell + vec2(1.0, 1.0));
+    float a = churn(cell, time);
+    float b = churn(cell + vec2(1.0, 0.0), time);
+    float c = churn(cell + vec2(0.0, 1.0), time);
+    float d = churn(cell + vec2(1.0, 1.0), time);
     return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
   }
 
-  float fbm(vec2 point) {
+  float fbm(vec2 point, float time) {
     float value = 0.0;
     float amplitude = 0.5;
     mat2 turn = mat2(0.80, -0.60, 0.60, 0.80);
     for (int octave = 0; octave < 5; octave++) {
-      value += amplitude * noise(point);
+      value += amplitude * noise(point, time);
       point = turn * point * 2.03 + 13.7;
       amplitude *= 0.5;
+      time *= 1.3;
     }
     return value;
+  }
+
+  // An eddy: turns what is near its middle, and leaves the rest alone.
+  vec2 eddy(vec2 point, vec2 middle, float angle) {
+    vec2 from = point - middle;
+    angle *= exp(-dot(from, from) * 5.0);
+    float s = sin(angle);
+    float c = cos(angle);
+    return middle + vec2(from.x * c - from.y * s, from.x * s + from.y * c);
+  }
+
+  // A slow loop, so nothing ever travels one way for good.
+  vec2 wander(float time, float start) {
+    return vec2(sin(time * 0.13 + start), cos(time * 0.097 + start * 1.7)) * 0.3;
   }
 
   float segmentDistance(vec2 point, vec2 start, vec2 end) {
@@ -96,21 +118,21 @@ const FRAGMENT_SHADER = `
     }
     float time = u_time * motionRate;
     float phase = u_seed * 1.73;
-    vec2 wind = vec2(
-      time * (0.058 + hash(vec2(u_seed, 1.0)) * 0.022),
-      -time * (0.036 + hash(vec2(u_seed, 2.0)) * 0.018)
-    );
+    float turnover = time * 0.03;
+    // Two eddies turning against each other, each in its own time.
+    vec2 flow = eddy(point, vec2(-0.24, 0.14), sin(time * 0.17 + phase) * 0.36);
+    flow = eddy(flow, vec2(0.25, -0.16), sin(time * 0.125 + phase * 1.6) * -0.42);
 
-    float broad = fbm(point * 2.05 + wind + vec2(u_seed * 0.73, -u_seed * 0.41));
+    float broad = fbm(flow * 2.05 + wander(time, phase) + vec2(u_seed * 0.73, -u_seed * 0.41), turnover * 0.7);
     vec2 warp = vec2(
-      fbm(point * 2.8 + vec2(broad * 1.5, time * 0.052) + u_seed),
-      fbm(point * 2.8 + vec2(-time * 0.044, broad * 1.35) - u_seed)
+      fbm(flow * 2.8 + vec2(broad * 1.5, 0.0) + wander(time, phase + 2.1) + u_seed, turnover),
+      fbm(flow * 2.8 + vec2(0.0, broad * 1.35) + wander(time, phase + 4.2) - u_seed, turnover)
     );
     warp = (warp - 0.5) * 2.0;
 
-    float cloud = fbm(point * 3.4 + warp * 1.35 + wind * 0.82);
-    float veil = fbm(point * 6.2 - warp * 0.92 - wind * 1.18 + vec2(u_seed * 1.9));
-    float vapor = fbm(point * 9.4 + warp * 0.52 + wind * 1.7 - u_seed);
+    float cloud = fbm(flow * 3.4 + warp * 1.35 + wander(time, phase + 1.0), turnover);
+    float veil = fbm(flow * 6.2 - warp * 0.92 + wander(time, phase + 3.1) + vec2(u_seed * 1.9), turnover * 1.2);
+    float vapor = fbm(flow * 9.4 + warp * 0.52 + wander(time, phase + 5.2) - u_seed, turnover * 1.4);
 
     vec2 fluidPoint = point * fieldScale + warp * 0.12;
     vec2 lobeA = vec2(-0.20, -0.13) + vec2(
@@ -188,6 +210,9 @@ const FRAGMENT_SHADER = `
     float pockets = smoothstep(0.18, 0.78, density + (veil - 0.5) * 0.36);
     float alpha = shapeMist * (0.12 + pockets * 0.82);
     alpha *= 0.82 + thinFog * 0.18;
+    // Nothing may reach the edge of its box, or the fog ends in a straight line.
+    vec2 edge = abs(2.0 * gl_FragCoord.xy / u_resolution - 1.0);
+    alpha *= 1.0 - smoothstep(0.72, 1.0, max(edge.x, edge.y));
     gl_FragColor = vec4(smoke * alpha, alpha);
   }
 `
