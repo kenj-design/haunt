@@ -3857,17 +3857,8 @@ input[type="range"] {
 }
 .map-ink-shell .map-ink-tools { border-radius: 17px 19px 16px 18px; }
 .map-ink-shell .map-ink-drop {
-  border: 0; background: radial-gradient(circle, rgba(8, 9, 12, .92) 67%, transparent 69%);
-  transition: transform 220ms var(--ease-out); -webkit-tap-highlight-color: transparent;
-}
-.map-ink-drop:active { transform: scale(.9) rotate(-7deg); transition-duration: 90ms; }
-@media (hover: hover) { .map-ink-drop:hover:not(:active) { transform: scale(1.05); } }
-.map-ink-drop-frame { position: absolute; inset: 0; animation: keep-line-frame 600ms steps(1, end) infinite; }
-.map-ink-drop-frame:nth-child(2) { animation-delay: -200ms; }
-.map-ink-drop-frame:nth-child(3) { animation-delay: -400ms; }
-@media (prefers-reduced-motion: reduce) {
-  .map-ink-drop, .map-ink-drop-frame { animation: none; transition: none; }
-  .map-ink-drop-frame:not(:first-child) { display: none; }
+  background: #0a0b0e; color: #f0f0f2; border: 1px solid rgba(245, 245, 247, .88);
+  border-radius: 48% 52% 47% 53% / 52% 47% 53% 48%; box-shadow: none;
 }
 .map-ink-shell .map-sheet { border: 1px solid rgba(236, 236, 239, .48); border-radius: 28px 30px 26px 28px; background: #090a0d; box-shadow: 0 14px 36px rgba(0, 0, 0, .38); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .map-ink-shell .map-sheet > button > div span.block { font-weight: 500; letter-spacing: 0; }

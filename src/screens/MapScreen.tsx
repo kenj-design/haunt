@@ -38,7 +38,6 @@ import {
 } from '../lib/geo'
 import { GROUP_SIZE, makeRoom, namesWithRoom } from '../lib/mapMarks'
 import { MAP_ATTRIBUTION, hauntMapStyle } from '../lib/mapStyle'
-import { leaveMark } from '../lib/leaveMark'
 import { usePhoneBack } from '../lib/phoneBack'
 import { stringSeed } from '../lib/seed'
 import wordmark from '../art/brand/wordmark.svg?raw'
@@ -1215,13 +1214,10 @@ export default function MapScreen({ sheetOpen, setSheetOpen, pendingNearby, show
       <button
         type="button"
         onClick={() => navigate({ name: 'drop' })}
-        className="map-ink-drop absolute right-3 bottom-[calc(1.125rem+var(--safe-bottom))] z-[45] h-[58px] w-[58px] cursor-pointer rounded-full"
+        className="map-ink-drop pressable absolute right-5 bottom-[calc(1.25rem+var(--safe-bottom))] z-[45] flex h-[46px] w-[46px] cursor-pointer items-center justify-center rounded-full"
         aria-label="leave a haunt"
       >
-        {/* Our own drawings, not user content. */}
-        {leaveMark.map((svg, index) => (
-          <span key={index} className="map-ink-drop-frame" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
-        ))}
+        <Plus size={20} strokeWidth={1.55} />
       </button>
 
       {/* bottom sheet — draggable from the handle, tap still toggles */}

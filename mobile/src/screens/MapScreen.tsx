@@ -24,12 +24,11 @@ import { hauntMapStyle } from '@haunt/lib/mapStyle'
 import { wordmark } from '../art/generated'
 import { chosen as chosenAlerts } from '../alerts/phone'
 import { TabBar } from '../components/TabBar'
-import { LocateIcon } from '../components/icons'
+import { LocateIcon, PlusIcon } from '../components/icons'
 import { OfflineLine, useOfflineWords } from '../components/OfflineLine'
 import { RoundButton } from '../components/ui'
 import { say } from '../dialog/say'
 import { HauntMarker, LABEL_WIDTH, nameDrop } from '../map/HauntMarker'
-import { LEAVE_SIZE, LeaveButton } from '../map/LeaveButton'
 import { MissedVisit } from '../map/MissedVisit'
 import { NearbySheet } from '../map/NearbySheet'
 import { PlaceCard } from '../map/PlaceCard'
@@ -62,8 +61,6 @@ const mapStyle = hauntMapStyle() as StyleSpecification
  */
 const CREDIT = '© OpenStreetMap · © OpenMapTiles'
 const CREDIT_MS = 5000
-/** How wide the tab bar is, which the leave button has to sit beside on a narrow phone. */
-const DOCK = 190
 
 export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
   const { location, locate } = useApp()
@@ -335,11 +332,11 @@ export default function MapScreen({ snapshot }: { snapshot: AppSnapshot }) {
 
       <View style={[styles.dock, { bottom: Math.max(16, insets.bottom) }]} pointerEvents="box-none">
         {!credited && <Animated.Text exiting={FadeOut.duration(600)} style={styles.credit} maxFontSizeMultiplier={1.4}>{CREDIT}</Animated.Text>}
-        <View style={[styles.tools, { right: Math.min(14, (screen.width - DOCK) / 2 - LEAVE_SIZE - 4) }]}>
+        <View style={styles.tools}>
           <RoundButton label="find me" onPress={() => void findMe()}>
             {locating ? <ActivityIndicator size="small" color={color.ink2} /> : <LocateIcon />}
           </RoundButton>
-          <LeaveButton onPress={leave} resting={!focused} />
+          <RoundButton label="leave a haunt" onPress={leave}><PlusIcon tint={color.ink} /></RoundButton>
         </View>
         <TabBar
           news={hasNews(snapshot)}
@@ -393,6 +390,6 @@ const styles = StyleSheet.create({
   offline: { position: 'absolute', left: 0, right: 0 },
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   credit: { position: 'absolute', bottom: 66, color: 'rgba(255,255,255,0.7)', fontSize: 11 },
-  tools: { position: 'absolute', bottom: 0, gap: 12, alignItems: 'center' },
+  tools: { position: 'absolute', right: 18, bottom: 6, gap: 12 },
   card: { position: 'absolute' },
 })
